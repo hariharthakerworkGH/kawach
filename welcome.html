@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+  <!-- What the browser is allowed to do.
+     Kawach's promise is that money data never leaves the phone, and this is
+     what makes the browser enforce it rather than trusting the code to be
+     careful: connect-src names the only four places anything may be sent,
+     so even injected script could not post a statement anywhere else.
+     form-action 'none' stops a planted form doing the same, and object-src
+     kills plugins outright. There is no frame-ancestors: that one only works
+     as an HTTP header, which GitHub Pages will not let us set, so a <meta>
+     policy carrying it is ignored and warns. -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' 'unsafe-inline';
+    style-src 'self' 'unsafe-inline';
+    img-src 'self' data:;
+    font-src 'self';
+    worker-src 'self' blob:;
+    connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://www.googleapis.com;
+    form-action 'none';
+    base-uri 'self';
+    object-src 'none';
+  ">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kawach</title>
+<meta name="description" content="A shield for your money. See what you can safely spend, plan for what's coming, and worry less. Your data stays on your phone.">
+<meta name="theme-color" content="#07090f">
+<!-- What a link to this page shows when it's pasted into WhatsApp or a message. -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://getkawach.com/welcome.html">
+<meta property="og:title" content="Kawach: a shield for your money">
+<meta property="og:description" content="See what you can safely spend this month. Free, and your data stays on your phone.">
+<meta property="og:image" content="https://getkawach.com/icons/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/kawach.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/kawach-touch-icon.png">
+<link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./css/tokens.css">
+<!-- The page you share to invite someone: what Kawach is, how to install it,
+     and what happens to their data. It installs the same app as the root
+     page, so the Install button here puts Kawach on their home screen. -->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  /* The same single light source the app has, from the same two colours. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -10% -20% auto -20%;
+    height: 46vh;
+    background:
+      radial-gradient(58% 66% at 16% 0%, color-mix(in oklch, var(--accent) 24%, transparent), transparent 70%),
+      radial-gradient(50% 62% at 94% 4%, color-mix(in oklch, var(--violet) 19%, transparent), transparent 72%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  main { position: relative; z-index: 1; }
+  main {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: var(--space-2xl) var(--space-sm) var(--space-2xl);
+  }
+  .brand { display: flex; align-items: center; gap: var(--space-sm); }
+  .brand img { width: 72px; height: 72px; border-radius: 18px; }
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+  }
+  .lead { font-size: var(--text-fig); margin: var(--space-md) 0 var(--space-lg); color: var(--text); }
+  .lead span { color: var(--text-muted); }
+  button, .open {
+    display: block;
+    width: 100%;
+    padding: var(--space-sm);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: inherit;
+    font-weight: 700;
+    font-size: var(--text-fig-sm);
+    min-height: var(--control-lg);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .open.secondary { background: none; color: var(--text); border: 1px solid var(--border-hi); margin-top: var(--space-xs); }
+  h2 { font-size: var(--text-label); margin: var(--space-xl) 0 var(--space-xs); color: var(--text-muted); font-weight: var(--weight-label); }
+  /* The same level-2 surface the app uses: one tone up, a hairline you can
+     just see, one pixel of light along the top. Not an outlined box. */
+  .card {
+    background: var(--surface);
+    border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
+    border-radius: var(--radius-lg);
+    padding: var(--space-sm) var(--space-md);
+    box-shadow: inset 0 1px 0 0 var(--edge-lum), var(--shadow-card);
+  }
+  ol, ul { margin: 0; padding-left: var(--space-md); }
+  li { margin: var(--space-3xs) 0; }
+  li strong { color: var(--text); }
+  .card p { margin: 0; }
+  .tour { display: block; width: 100%; aspect-ratio: 9 / 16; max-height: 86vh; border-radius: var(--radius-lg); background: #000; }
+  .small { font-size: 0.85rem; color: var(--text-muted); margin-top: var(--space-lg); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <img src="./icons/kawach-192.png" alt="" width="72" height="72">
+    <h1>Kawach</h1>
+  </div>
+  <p class="lead">A shield for your money. <span>See what you can safely spend, plan for what's coming, and worry less about the month.</span></p>
+
+  <button type="button" id="install" hidden>Install Kawach</button>
+  <a class="open" id="open" href="./">Open Kawach</a>
+
+  <h2 id="tour">See how it works</h2>
+  <video class="tour" src="./media/kawach-tour.mp4" poster="./media/kawach-tour.jpg" controls playsinline preload="none" aria-label="Kawach in two minutes"></video>
+
+  <h2>Put it on your home screen</h2>
+  <div class="card">
+    <p>Works on Chrome 111, Safari 15.5, Firefox 121 or newer.</p>
+    <p><strong>Android</strong> (Chrome)</p>
+    <ol>
+      <li>Open this page in <strong>Chrome</strong>.</li>
+      <li>Tap <strong>Install Kawach</strong> above, or Chrome's menu (three dots, top right) and then <strong>Install app</strong>.</li>
+    </ol>
+    <p style="margin-top: var(--space-sm)"><strong>iPhone</strong> (Safari)</p>
+    <ol>
+      <li>Open this page in <strong>Safari</strong>.</li>
+      <li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li>
+    </ol>
+  </div>
+
+  <h2>Your data stays yours</h2>
+  <div class="card">
+    <ul>
+      <li>Everything stays on <strong>your phone</strong>. There is no Kawach server, and nobody else can see your money.</li>
+      <li>Bank statements are read on the phone and never kept.</li>
+      <li>Backups are locked with a passphrase only you know.</li>
+      <li>No ads, no tracking, no bank logins.</li>
+    </ul>
+  </div>
+
+  <h2>Works best with</h2>
+  <div class="card">
+    <p>Statement PDFs from any Indian bank or credit card, and CSV downloads. Bank SMS alerts can be shared straight into the app on Android.</p>
+  </div>
+
+  <p class="small">Kawach helps you track and plan. It is not financial advice. <a href="./privacy.html" style="color: var(--text-muted)">Privacy policy</a> &middot; <a href="./terms.html" style="color: var(--text-muted)">Terms of use</a></p>
+</main>
+<script>
+  // Installing needs the app's service worker running, the same one the app
+  // itself uses.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+  const installBtn = document.getElementById('install');
+  const openLink = document.getElementById('open');
+  let offer = null;
+  // Chrome says when the app can be installed; only then is the button shown.
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    offer = e;
+    installBtn.hidden = false;
+    openLink.classList.add('secondary');
+  });
+  installBtn.addEventListener('click', async () => {
+    if (!offer) return;
+    offer.prompt();
+    await offer.userChoice;
+    offer = null;
+    installBtn.hidden = true;
+    openLink.classList.remove('secondary');
+  });
+  window.addEventListener('appinstalled', () => {
+    installBtn.hidden = true;
+    openLink.classList.remove('secondary');
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,5165 @@
+/* Hallmark · genre: modern-minimal · macrostructure: Stat-Led (Summary, Plan, Coach) + Index-First (Accounts, History, Categories) · design-system: design.md · designed-as-app */
+/* Hallmark · pre-emit critique: P4 H4 E3 S4 R4 V3 · slop test: fixed gradients (2), layout transitions (14), overflow clip (34), disabled inputs (26), dim-text contrast (40), raw radii (48), long figures (51); landing-page gates n/a */
+
+/* ==========================================================================
+   The app's look: dark-first, big numbers, plain surfaces, one lime accent.
+   Colour carries meaning (money in / money out / careful), never decoration.
+   Every colour, font, space, radius and easing comes from css/tokens.css by
+   name; this file never writes a raw one. The rules are in design.md.
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+/* clip, not hidden: nothing can push the page sideways on a phone, and unlike
+   hidden it doesn't turn the page into a scroll box that breaks sticky bars. */
+html, body {
+  min-height: 100%;
+  overflow-x: clip;
+}
+
+/* Reserve the scrollbar's width at all times. Without this, moving from a long
+   screen to a short one removes the scrollbar and every element jumps sideways
+   by its width. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Several components set an explicit `display`, which beats the `hidden`
+   attribute's user-agent `display: none`. Without this, anything toggled
+   with `hidden` (the custom date range, status messages) stays visible. */
+[hidden] {
+  display: none !important;
+}
+
+/* Nothing on screen is text to take away.
+ *
+ * Long-pressing a figure or a label brought up Copy / Select all / Web
+ * search / Share and, on Android, a dictionary card over the bottom of the
+ * screen - and the blue selection handles landed on top of the very numbers
+ * they were covering. None of it is text anyone wants to copy: it is the app
+ * talking. What you type into is a different matter and stays selectable, so
+ * a passphrase, an amount or a description can still be corrected, cut and
+ * pasted as normal. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+select,
+[contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  /* --nav-height is measured from the real nav at runtime (app.js) because a
+     hardcoded guess is wrong the moment the system font scale changes, and
+     the bottom nav then covers the last rows of every screen. */
+  padding-bottom: calc(var(--nav-height, 84px) + var(--space-lg));
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Money should line up in columns and never jitter as digits change. */
+.num, .txn-amount, .hero-amount, .totals-row span:last-child, .amounts,
+.budget-nums, .recap-stat-value {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active {
+  transform: scale(0.985);
+}
+
+/* ---------- Chrome ---------- */
+
+.app-header {
+  padding: max(var(--space-md), env(safe-area-inset-top)) var(--space-md) var(--space-xs);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.app-header h1 {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Only visible when sync is mid-flight or has failed - a permanent green tick
+   would be noise, but a silent failure would be a lie. */
+.sync-indicator .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sync-indicator {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-meta);
+  font-weight: 800;
+}
+
+/* The icon inside turns, not the box: on the Haven sky look the box carries a fixed translateY (ledger.css), and an animation on the box that
+   sets `transform` with no start frame blends from that offset, so the spinner drifted upward every turn (owner, 29 Nov 2026). */
+.sync-indicator.syncing {
+  color: var(--text-dim);
+}
+.sync-indicator.syncing .icon {
+  animation: sync-turn 1.1s linear infinite;
+}
+
+.sync-indicator.error {
+  background: var(--out);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.sync-indicator.ok { color: var(--in, #3ddc97); }
+.sync-indicator.ok .icon { animation: sync-ok 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes sync-ok { from { opacity: 0; transform: scale(0.8); } }
+.toast--action { pointer-events: auto; }
+.toast__action { margin-left: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* The sync icon's arrows chase each other anticlockwise, so that is the way it turns. */
+@keyframes sync-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-indicator.syncing .icon { animation: none; }
+}
+
+/* Numbered setup instructions, for the one screen where the user has to go
+   and do something on another website. */
+.setup-steps {
+  margin: 0 0 var(--space-sm);
+  padding-left: var(--space-md);
+  font-size: var(--text-label);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.setup-steps li {
+  margin-bottom: var(--space-2xs);
+}
+
+.setup-steps strong {
+  color: var(--text);
+}
+
+.setup-help summary {
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: var(--space-xs);
+}
+
+/* First-run setup */
+.setup {
+  padding-top: var(--space-2xs);
+}
+
+.setup-progress {
+  margin: 0 0 var(--space-2xs);
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.setup-title {
+  margin: 0 0 var(--space-2xs);
+  font-size: var(--text-display);
+  line-height: 1.2;
+}
+
+.setup-lead {
+  margin: 0 0 var(--space-md);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.setup-points {
+  list-style: none;
+  margin: 0 0 var(--space-sm);
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+  line-height: 1.45;
+}
+
+.setup-note {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-meta);
+  color: var(--text-dim);
+}
+
+.setup-skip {
+  margin-top: var(--space-xs);
+}
+
+.setup-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+}
+
+.setup-nav .btn-primary {
+  flex: 1;
+}
+
+.setup-actions {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+
+code {
+  font-size: var(--text-meta);
+  background: var(--surface-alt);
+  border-radius: 5px;
+  padding: var(--space-4xs) var(--space-3xs);
+  word-break: break-all;
+}
+
+.header-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+/* One gap under the header on every tab. The six screens had drifted to
+   0, 8, 8, 16, 16 and 0px, each set by whatever its first element happened
+   to be, and a different jump on every tab change is felt even when it
+   cannot be named. The padding is here; a screen's first child starts
+   flush against it. */
+.view-container {
+  padding: var(--space-sm) var(--space-sm) var(--space-xl);
+  max-width: 520px;
+  margin: 0 auto;
+  /* Stops a short screen (Add, Import) collapsing the page height so far that
+     the layout visibly snaps when you arrive from a long one. */
+  min-height: 70vh;
+}
+
+/* A screen arrives whole and at once (app.js builds it out of sight first).
+   It used to fade in from nothing, which on top of the old empty-then-fill
+   read as a blink on every tab. .view-enter now only fills the bars. */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  /* Opaque. It used to be 92% over a blur, which reads as frosted glass on
+     a still screen but lets a figure scroll up behind it and sit there
+     legible through the labels. A number half readable under "Accounts" is
+     just a mess - and the one place it matters most is the last row of a
+     list. */
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  padding: var(--space-2xs) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  z-index: 30;
+}
+
+.nav-btn {
+  /* Six labels have to fit 320px. Without this the buttons refuse to shrink
+     below their own text and the last one is cut in half. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: var(--space-2xs) 0 var(--space-2xs);
+  margin: var(--space-3xs) var(--space-3xs);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  font-family: inherit;
+  letter-spacing: -0.01em;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.nav-btn.active {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+/* The app's line icons (js/icons.js) are sized by the text around them: one
+   inside a sentence sits on the line like a word; the tab bar's are larger. */
+.icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.18em;
+  flex-shrink: 0;
+}
+
+/* The label never wraps, and ellipsis is the last resort rather than the
+   normal state - see the nav sizing rule below. */
+.nav-btn > span:not(.nav-icon) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Bounded so the largest text setting cannot grow six labels past the
+     width of the phone. At 320px this settles at about 11.5px, where the
+     six of them need 282px of the 320 and all read in full. */
+  font-size: min(var(--text-micro), 3.6vw);
+}
+
+/* Six equal buttons do not fit a 320px phone at the largest text: every one
+   gets 43px while "Accounts" needs 51px and "Add" needs 22px, so the long
+   labels are cut and the short ones waste the room. The six together need
+   282px of the 320, so the space was only ever distributed wrongly. Sizing
+   to content on a narrow screen gives each label what it actually needs;
+   wider screens keep the even spacing. */
+@media (max-width: 400px) {
+  .nav-btn { flex: 1 1 auto; }
+}
+
+.nav-icon {
+  font-size: var(--icon-md);
+  line-height: 1;
+  display: inline-flex;
+}
+
+.nav-icon .icon {
+  vertical-align: 0;
+}
+
+.header-btn .icon {
+  font-size: var(--icon-sm);
+  vertical-align: -0.2em;
+}
+
+/* ---------- Hero: the one number that matters ---------- */
+
+.hero {
+  /* THE PRIMARY OBJECT, on every screen that has one. The only translucent
+     surface in Kawach, with one pixel of light along its top edge and a
+     single soft pool of light behind the figure. Not a glow: a light source.
+     Summary had this to itself while it was being worked out; Plan, Accounts
+     and Coach now read as the same product. */
+  position: relative;
+  overflow: hidden;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--blur));
+  backdrop-filter: blur(var(--blur));
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-xl);
+  padding: var(--space-lg) var(--space-md) var(--space-md);
+  margin: var(--space-2xs) 0 var(--space-md);
+  box-shadow: inset 0 1px 0 0 var(--edge-lum), var(--shadow), var(--glow-blue);
+}
+
+/* The sheen: the pane is lit from above like everything else in the room.
+   It sits under the content and over the fill, and it is the difference
+   between a piece of glass and a grey rectangle. */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--glass-sheen);
+  pointer-events: none;
+}
+
+/* Over budget the figure and the sentence go red. The warning is in the
+   words and the number, where it belongs, not drawn as a box around
+   everything. */
+
+/* Labels are quiet sentence-case text, not tracked capitals: an uppercase
+   label above every section is the most recognisable generated-UI tell. */
+.hero-label {
+  font-size: var(--text-meta);
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  color: var(--text-muted);
+  margin: 0 0 var(--space-3xs);
+}
+
+.hero-amount {
+  /* The answer, at a size nothing else on the screen comes near. */
+  font-size: var(--text-hero);
+  font-weight: 800;
+  letter-spacing: var(--tracking-hero);
+  line-height: 0.94;
+  margin: var(--space-2xs) 0 var(--space-3xs);
+  overflow-wrap: anywhere;
+}
+
+.hero-amount.negative {
+  color: var(--out);
+}
+
+.hero-sub {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-label);
+  color: var(--text-muted);
+}
+
+
+
+
+
+
+/* ---------- Forms ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-sm);
+}
+
+.field span {
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="password"],
+/* 16px exactly on anything you type into: below that, iOS zooms the page
+   when the field takes focus, and the person loses their place. This is
+   the one place a raw size is right. */
+input[type="file"],
+input[type="search"],
+select,
+textarea {
+  font-size: 1rem;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  /* Inset, so a field reads as a place to put something into rather than
+     another card sitting on the screen. */
+  box-shadow: inset 0 1px 2px oklch(0% 0 0 / 0.12);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--accent);
+}
+
+/* A passphrase box with its show button (js/password-field.js). */
+.field span.pass-wrap {
+  position: relative;
+  display: block;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+
+.pass-wrap input {
+  width: 100%;
+  padding-right: var(--space-2xl);
+}
+
+.pass-eye {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--space-2xl);
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+input.invalid {
+  border-color: var(--out);
+}
+
+input.invalid:focus {
+  outline-color: var(--out);
+}
+
+.field-error-text {
+  margin: calc(-1 * var(--space-2xs)) 0 var(--space-sm);
+  color: var(--out);
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+/* A short note straight above a button shouldn't touch it. */
+.muted-note + .btn-primary,
+.muted-note + .btn-secondary {
+  margin-top: var(--space-xs);
+}
+
+/* Buttons stacked on their own, not inside a card. */
+
+input:focus, select:focus, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input:disabled, select:disabled, textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.add-form {
+  padding-top: var(--space-sm);
+}
+
+/* The amount is the whole point of this screen, so it gets typed at a size
+   you can read at arm's length rather than in a standard form field. */
+.amount-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.amount-input-wrap:focus-within {
+  border-color: var(--accent);
+}
+
+.amount-prefix {
+  font-size: var(--text-fig-lg);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.amount-input {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  border: none !important;
+  background: none !important;
+  padding: var(--space-2xs) 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount-input:focus {
+  outline: none;
+}
+
+.direction-toggle {
+  display: flex;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-sm);
+}
+
+.dir-btn {
+  flex: 1;
+  padding: var(--space-xs);
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dir-btn.active {
+  border-color: var(--accent);
+}
+
+.direction-toggle.small {
+  gap: var(--space-3xs);
+}
+
+.direction-toggle.small .dir-btn {
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--text-micro);
+}
+
+.chip {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  background: var(--chip-bg);
+  color: var(--text);
+}
+
+/* Button voice (design.md): the main action on a screen is one lime pill;
+   anything else is an outlined pill or a text link. Labels stay on one line -
+   a button whose words wrap reads as broken. Every button shows all its
+   states: hover, focus, pressed, disabled, busy, failed, done. */
+.btn-primary {
+  width: 100%;
+  padding: var(--space-sm);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: inherit;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.btn-primary:active {
+  box-shadow: inset 0 1px 0 0 oklch(100% 0 0 / 0.12), 0 1px 1px oklch(0% 0 0 / 0.3);
+}
+
+.btn-secondary {
+  flex: 1;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: 650;
+  font-family: inherit;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 0 var(--edge);
+}
+
+.btn-secondary:active,
+.btn-tiny:active,
+.chip:active,
+.hist-chip:active,
+.plan-chip:active {
+  background: var(--surface-press);
+}
+
+@media (hover: hover) {
+  .btn-primary:hover {
+    background: color-mix(in oklch, var(--accent) 88%, var(--text));
+  }
+  .btn-secondary:hover {
+    border-color: var(--text-muted);
+  }
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary[data-state="busy"],
+.btn-secondary[data-state="busy"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.btn-primary[data-state="failed"],
+.btn-secondary[data-state="failed"] {
+  background: var(--out);
+  border-color: var(--out);
+  color: var(--bg);
+}
+
+.btn-primary[data-state="done"],
+.btn-secondary[data-state="done"] {
+  background: var(--in);
+  border-color: var(--in);
+  color: var(--bg);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* A link that has to sit in a stack of buttons and look like one of them.
+   An <a> is not a <button>: it needs the centring and the line height that
+   button styling gives for free. */
+
+.btn-tiny {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  color: var(--text);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.btn-tiny.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-tiny.danger {
+  color: var(--out);
+  border-color: color-mix(in srgb, var(--out) 40%, transparent);
+  background: transparent;
+  width: 100%;
+  margin-top: var(--space-xs);
+  padding: var(--space-xs);
+}
+
+.icon-btn {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.icon-btn.danger {
+  color: var(--out);
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.status {
+  text-align: center;
+  color: var(--in);
+  margin-top: var(--space-xs);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.segmented {
+  display: flex;
+  gap: var(--space-3xs);
+  margin: var(--space-sm) 0;
+  background: var(--surface-alt);
+  border-radius: var(--radius-md);
+  padding: var(--space-3xs);
+}
+
+.seg-btn {
+  flex: 1;
+  padding: var(--space-xs) 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+}
+
+
+.custom-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: end;
+  margin-bottom: var(--space-sm);
+}
+
+.custom-range label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* The whole line is the label, so the tick box itself need not be big - but
+   the line it sits on is as tall as a fingertip. */
+.checkbox-row {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+  min-height: 44px;
+  font-size: var(--text-label);
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.checkbox-row input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+/* ---------- Cards & lists ---------- */
+
+.totals-card {
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.totals-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+
+/* The payments making up the line above: indented, quiet, not a line of the
+   sum itself. */
+.totals-row.sub {
+  padding-left: var(--space-sm);
+  padding-top: var(--space-4xs);
+  padding-bottom: var(--space-4xs);
+}
+
+.totals-row.net {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-2xs);
+  padding-top: var(--space-xs);
+  font-weight: 800;
+  font-size: var(--text-fig);
+  letter-spacing: -0.02em;
+}
+
+.in {
+  color: var(--in);
+}
+
+.out {
+  color: var(--out);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.muted-note {
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  margin: var(--space-2xs) 0 0;
+  line-height: 1.45;
+}
+
+h3 {
+  font-size: var(--text-body);
+  color: var(--text-muted);
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  margin: var(--space-lg) var(--space-3xs) var(--space-xs);
+}
+
+.group-subtitle {
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+  margin: calc(var(--space-3xs) * -1) var(--space-3xs) var(--space-xs);
+  line-height: 1.45;
+}
+
+.breakdown-list,
+.cat-list,
+.cat-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breakdown-list {
+  background: var(--surface);
+  padding: var(--space-4xs) var(--space-sm);
+}
+
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.breakdown-row:last-child {
+  border-bottom: none;
+}
+
+/* An account with no activity still gets a row, but shouldn't compete with
+   the ones that actually spent money. */
+.breakdown-idle {
+  opacity: 0.55;
+}
+
+.breakdown-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* A category's colour dot and emoji, so the eye sorts the list before the
+   brain reads it. */
+.cat-chip {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--chip-color, var(--accent)) 42%, transparent);
+}
+
+.breakdown-bar {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--chip-color, var(--accent));
+  margin-top: var(--space-2xs);
+  opacity: 0.85;
+}
+
+.amounts {
+  display: flex;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.empty {
+  color: var(--text-muted);
+  padding: var(--space-sm) 0;
+  font-size: var(--text-body);
+}
+
+.attention-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-label);
+  line-height: 1.4;
+}
+
+.totals-card .attention-row:last-child {
+  border-bottom: none;
+}
+
+.attention-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.upcoming-row {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--space-2xs);
+  margin-bottom: var(--space-3xs);
+}
+
+.upcoming-row .attention-row {
+  border-bottom: none;
+  padding-bottom: var(--space-3xs);
+}
+
+.upcoming-row:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+/* One commitment in "Commitments this cycle": its row, then a thin meter. */
+.tracker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  align-items: center;
+  margin-top: var(--space-2xs);
+}
+
+.tracker-match {
+  border-top: 1px solid var(--border);
+  padding: var(--space-2xs) 0 var(--space-2xs);
+}
+
+.tracker-match .tracker-actions {
+  margin-top: var(--space-4xs);
+}
+
+.warn-card {
+  border-color: color-mix(in srgb, var(--out) 45%, transparent);
+}
+
+.badge-warn {
+  color: var(--out) !important;
+}
+
+.bill-overdue {
+  color: var(--out);
+  font-weight: 700;
+}
+
+.bill-urgent {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.bill-tag {
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+
+/* ---------- Categories ---------- */
+
+.cat-list {
+  background: var(--surface);
+  padding: var(--space-4xs) var(--space-sm);
+  margin-bottom: var(--space-2xs);
+}
+
+.cat-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.cat-row:last-child {
+  border-bottom: none;
+}
+
+.cat-row-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.cat-name {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.cat-actions {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.cat-children {
+  margin-left: var(--space-sm);
+  margin-top: var(--space-2xs);
+}
+
+/* ---------- Accounts ---------- */
+
+/* One line, always. A wrapping name pushed the balance below it out of step
+   with the card beside it, which is most of what made the grid look busy.
+   The full name is still there on a long press (title). */
+
+/* "+ Spend" and "Edit", side by side in the card's top line. */
+.account-actions-inline {
+  display: flex;
+  align-items: baseline;
+  flex-shrink: 0;
+}
+
+.accounts-actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 var(--space-md);
+}
+
+/* "This card has a new number" (7.27): its own block, clear of the note above and the field below. */
+.account-form .af-switch { margin: var(--space-xs) 0 var(--space-sm); }
+.account-form .af-switch-panel { margin-top: var(--space-xs); }
+.account-form .af-switch-go { margin-top: var(--space-2xs); }
+.account-form .segmented {
+  margin: 0 0 var(--space-sm);
+}
+
+.account-form .field:last-of-type {
+  margin-bottom: var(--space-md);
+}
+
+/* ---------- Import ---------- */
+
+.import-intro {
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  margin: var(--space-sm) var(--space-3xs) var(--space-md);
+  line-height: 1.55;
+}
+
+/* The check table is a row group, not a stack of cards: the list is the card,
+   its rows divided by hairlines (design.md section 6). Denser, so more of the
+   statement is on screen at once, and the workflow is untouched. */
+.import-row-list {
+  margin: var(--space-sm) 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.import-row-list:empty {
+  display: none;
+}
+
+/* Choose, Check, Done: where you are, always visible at the top. */
+.import-steps {
+  list-style: none;
+  display: flex;
+  gap: var(--space-2xs);
+  margin: var(--space-2xs) 0 var(--space-md);
+  padding: 0;
+}
+
+.import-steps li {
+  flex: 1;
+  text-align: center;
+  font-size: var(--text-meta);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+  padding-top: var(--space-2xs);
+  border-top: 3px solid var(--border);
+}
+
+.import-steps li.past {
+  color: var(--text-muted);
+  border-top-color: var(--accent-line);
+}
+
+.import-steps li.current {
+  color: var(--text);
+  border-top-color: var(--accent);
+}
+
+/* One big target: tap it, or drop a file on it on a computer. */
+.import-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2xs);
+  text-align: center;
+  padding: var(--space-xl) var(--space-md);
+  margin-bottom: var(--space-sm);
+  border: 2px dashed var(--border-hi);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.import-drop:hover,
+.import-drop.dragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.import-drop strong {
+  font-size: var(--text-fig);
+}
+
+.import-drop-icon {
+  font-size: var(--icon-lg);
+  line-height: 1;
+}
+
+.import-privacy {
+  text-align: center;
+  margin-top: var(--space-md);
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: var(--space-3xs) 0;
+  margin-bottom: var(--space-xs);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+/* The answer first: how much is new. */
+.import-big {
+  font-size: var(--text-fig-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: var(--space-3xs) 0 var(--space-4xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.import-headline .totals-row:first-of-type {
+  margin-top: var(--space-xs);
+}
+
+
+/* Save stays in reach however long the list is, just above the tab bar. */
+.import-save-bar {
+  position: sticky;
+  bottom: calc(var(--nav-height, 84px) + 10px);
+  z-index: 5;
+  margin-top: var(--space-sm);
+  padding: var(--space-xs);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.import-save-bar .btn-tiny {
+  margin-top: var(--space-2xs);
+}
+
+.import-done-head {
+  text-align: center;
+  margin: var(--space-md) 0 var(--space-md);
+}
+
+.import-done-head h2 {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-head);
+}
+
+.import-done-icon {
+  display: inline-flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--icon-lg);
+  font-weight: 800;
+}
+
+.import-done-note {
+  text-align: center;
+  margin: var(--space-xs) 0 var(--space-md);
+}
+
+#import-done .btn-block + .btn-block {
+  margin-top: var(--space-xs);
+}
+
+.import-row {
+  padding: var(--space-2xs) var(--space-sm);
+  border-top: 1px solid var(--border);
+  position: relative;
+}
+
+.import-row-list > .import-row:first-child {
+  border-top: 0;
+}
+
+/* A row the app matched to a commitment: tinted, and marked by a left edge
+   now that the rows no longer have borders of their own. */
+.import-row-matched {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent-line);
+}
+
+.import-row-duplicate {
+  opacity: 0.55;
+}
+
+.import-row-badge {
+  display: inline-block;
+  font-size: var(--text-meta);
+  font-weight: 700;
+  color: var(--accent-text);
+  margin-bottom: var(--space-2xs);
+}
+
+.import-row-top {
+  display: flex;
+  gap: var(--space-3xs);
+  align-items: center;
+  margin-bottom: var(--space-3xs);
+}
+
+.import-row-top .ir-date {
+  flex: 0 0 116px;
+  font-size: var(--text-meta);
+  padding: var(--space-3xs) var(--space-2xs);
+}
+
+/* The check table is the one screen where forty rows have to be read in a
+   sitting, so its fields are sized for scanning rather than for typing into
+   comfortably: the full-size field treatment belongs on a form, not on a
+   list you are checking. */
+.import-row .ir-field {
+  font-size: var(--text-label);
+  padding: var(--space-3xs) var(--space-2xs);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.import-row-top .ir-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-label);
+  padding: var(--space-2xs);
+}
+
+.import-row-bottom {
+  display: flex;
+  gap: var(--space-3xs);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.import-row-bottom .ir-amount {
+  /* min-width: 0, or the box keeps its natural ~20-character width (204 px at 390) and squeezes the category until its word is cut.
+     100 px holds the longest amount a statement can show (9999999.99). */
+  flex: 0 0 100px;
+  min-width: 0;
+  padding: var(--space-2xs);
+  font-size: var(--text-label);
+}
+
+.import-row-bottom .ir-category {
+  flex: 1;
+  min-width: 110px;
+  padding: var(--space-2xs);
+  font-size: var(--text-meta);
+}
+
+/* ---------- Transactions ---------- */
+
+.txn-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: var(--space-xs) var(--space-4xs) var(--space-xs);
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.txn-check {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.txn-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4xs);
+  border: none;
+  background: none;
+  padding: var(--space-3xs) 0;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+}
+
+.txn-amount {
+  font-weight: 800;
+  font-size: var(--text-body);
+  flex-shrink: 0;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+.txn-cat {
+  width: 100%;
+  margin-top: var(--space-2xs);
+  font-size: var(--text-meta);
+  padding: var(--space-2xs) var(--space-xs);
+  background: var(--surface-alt);
+  border-color: var(--border);
+}
+
+.txn-cat.needs-category {
+  border-color: color-mix(in srgb, var(--out) 50%, var(--border));
+  color: var(--out);
+}
+
+.txn-expanded {
+  margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.txn-edit-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  flex-wrap: wrap;
+}
+
+.txn-edit-row .rv-field[type="date"] {
+  flex: 0 0 130px;
+  font-size: var(--text-meta);
+  padding: var(--space-2xs);
+}
+
+.bulk-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--nav-height, 84px) + 10px);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  background: var(--surface-hi);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lift);
+  padding: var(--space-xs) var(--space-xs);
+  z-index: 20;
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.bulk-bar select {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-label);
+  padding: var(--space-2xs);
+}
+
+/* ---------- Split editor ---------- */
+
+.split-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin: var(--space-2xs) 0;
+}
+
+.split-row {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: center;
+}
+
+.split-row select {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-meta);
+  padding: var(--space-2xs);
+}
+
+.split-row input {
+  flex: 0 0 100px;
+  font-size: var(--text-meta);
+  padding: var(--space-2xs);
+}
+
+.split-remainder {
+  font-size: var(--text-meta);
+  font-weight: 700;
+  padding: var(--space-3xs) 0;
+}
+
+.split-remainder.bad {
+  color: var(--out);
+}
+
+.split-remainder.good {
+  color: var(--in);
+}
+
+.split-badge {
+  font-size: var(--text-meta);
+  font-weight: 700;
+  color: var(--violet);
+}
+
+/* ---------- Budgets ---------- */
+
+.budget-card {
+  background: var(--surface);
+  padding: var(--space-sm) var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.budget-nums {
+  font-size: var(--text-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.budget-meter {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  overflow: hidden;
+  margin-top: var(--space-xs);
+}
+
+.budget-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--chip-color, var(--accent));
+}
+
+.budget-fill.warn {
+  background: var(--warn);
+}
+
+.budget-fill.over {
+  background: var(--out);
+}
+
+/* ---------- Recap ---------- */
+
+.recap-deck {
+  position: relative;
+}
+
+.recap-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: var(--space-lg) var(--space-md);
+  /* Tall enough that the strongest insight owns the screen rather than
+     floating in it: the deck is the content, not a widget on a page. */
+  min-height: min(56vh, 420px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  animation: recap-in var(--dur-slow) var(--ease-out);
+}
+
+.recap-card .cat-bars {
+  margin-top: var(--space-sm);
+}
+
+@keyframes recap-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-card { animation: none; }
+  .hero-meter-fill, .budget-fill { transition: none; }
+  button:active { transform: none; }
+}
+
+.recap-kicker {
+  font-size: var(--text-meta);
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  color: var(--text-muted);
+  margin: 0 0 var(--space-2xs);
+}
+
+.recap-stat-value {
+  font-size: var(--text-fig-xl);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  margin: 0 0 var(--space-xs);
+  word-break: break-word;
+}
+
+.recap-stat-value.small {
+  font-size: var(--text-fig-lg);
+}
+
+.recap-line {
+  font-size: var(--text-body);
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.recap-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.recap-dots {
+  display: flex;
+}
+
+.recap-dot {
+  width: 7px;
+  height: 7px;
+  box-sizing: content-box;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  background-clip: content-box;
+  border: none;
+  padding: 0 var(--space-3xs);
+}
+
+.recap-dot.active {
+  background: var(--accent);
+  width: 20px;
+}
+
+/* A row of dots says "there is more" only if you already knew that, so the
+   count says it in words as well. */
+.recap-count {
+  margin-left: var(--space-2xs);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-dots {
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+.fixed-row-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+/* ---------- Coach ---------- */
+
+.coach-questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-sm);
+}
+
+.coach-q {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  text-align: left;
+  padding: var(--space-sm) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.coach-q.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.coach-q-icon {
+  font-size: var(--icon-sm);
+  line-height: 1;
+}
+
+.coach-panel {
+  background: var(--surface-alt);
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  animation: recap-in var(--dur) var(--ease-out);
+}
+
+.coach-panel .totals-card {
+  margin-bottom: var(--space-xs);
+}
+
+.coach-answer {
+  margin-top: var(--space-sm);
+}
+
+.coach-verdict {
+  font-size: var(--text-fig-lg);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 var(--space-2xs);
+}
+
+.coach-verdict.good {
+  color: var(--in);
+}
+
+.coach-verdict.warn {
+  color: var(--warn);
+}
+
+.coach-verdict.bad {
+  color: var(--out);
+}
+
+/* Things the coach noticed. The kind (careful / good / for your
+   information) is carried by the icon's colour, not a stripe down the side
+   of the card - a coloured side-stripe is a stock generated-UI tell. */
+.coach-note {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+  background: var(--surface);
+  padding: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.coach-note-warn .coach-note-icon {
+  color: var(--warn);
+}
+
+.coach-note-good .coach-note-icon {
+  color: var(--in);
+}
+
+.coach-note-info .coach-note-icon {
+  color: var(--violet);
+}
+
+.coach-note strong {
+  display: block;
+  font-size: var(--text-body);
+  margin-bottom: var(--space-3xs);
+}
+
+.coach-note .muted-note {
+  margin: 0;
+}
+
+.coach-note-icon {
+  flex-shrink: 0;
+  font-size: var(--icon-md);
+  line-height: 1;
+  padding-top: var(--space-4xs);
+}
+
+/* What a repeating amount works out to per month, shown as you type it. */
+.freq-preview {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-xs);
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-label);
+  color: var(--text);
+}
+
+.freq-per-month {
+  font-size: var(--text-micro);
+  margin-left: var(--space-4xs);
+}
+
+/* ---------- Free to spend breakdown ---------- */
+
+.fts-breakdown {
+  margin-top: var(--space-sm);
+}
+
+.fts-breakdown summary {
+  cursor: pointer;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: var(--space-3xs) 0;
+}
+
+.fts-breakdown .totals-card {
+  background: var(--bg);
+  margin: var(--space-xs) 0 var(--space-2xs);
+}
+
+.fts-breakdown .muted-note {
+  margin: var(--space-2xs) var(--space-4xs) 0;
+}
+
+/* ---------- Bank alert inbox ---------- */
+
+.inbox-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: var(--space-sm) var(--space-4xs) var(--space-xs);
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.alert-card {
+  background: var(--surface);
+  padding: var(--space-sm) var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.alert-unreadable {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+}
+
+.alert-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+
+.alert-kind {
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.alert-unreadable .alert-kind {
+  color: var(--warn);
+  font-size: var(--text-body);
+}
+
+.alert-amount {
+  font-size: var(--text-fig-xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.alert-note {
+  font-size: var(--text-meta);
+  line-height: 1.45;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2xs) var(--space-xs);
+  margin: 0 0 var(--space-sm);
+}
+
+.alert-note.warn {
+  color: var(--text);
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+}
+
+.alert-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xs);
+}
+
+.alert-grid .field {
+  min-width: 0;
+}
+
+.alert-card .al-direction {
+  margin-bottom: var(--space-sm);
+}
+
+.alert-original {
+  margin: var(--space-xs) 0 var(--space-3xs);
+  font-size: var(--text-meta);
+  color: var(--text-dim);
+}
+
+.alert-original summary {
+  cursor: pointer;
+}
+
+.alert-raw-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-micro);
+  line-height: 1.5;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-xs);
+  margin: var(--space-2xs) 0 0;
+  color: var(--text-muted);
+}
+
+.alert-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-top: var(--space-sm);
+}
+
+textarea {
+  font-size: var(--text-body);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  resize: vertical;
+  width: 100%;
+}
+
+/* ---------- Version / update ---------- */
+
+.update-banner {
+  /* Not sticky: the header already sticks to top:0, and two stacked sticky
+     bars fight over the same spot and overlap as you scroll. */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin: 0 var(--space-sm) var(--space-xs);
+  /* A slim strip, not a coloured slab: it is a notice, not the news of the day. */
+  padding: var(--space-3xs) var(--space-xs) var(--space-3xs) var(--space-sm);
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  max-width: 520px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.update-banner button {
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: var(--space-2xs) var(--space-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+
+.version-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin: var(--space-lg) var(--space-3xs) 0;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-micro);
+  color: var(--text-dim);
+}
+
+.version-line .stale {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+/* ---------- Toast ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-height, 84px) + 12px);
+  /* One quiet line, as wide as its words and never wider than the screen. It used to be the accent colour and
+     only half the screen wide, so a sentence wrapped into a two-line slab over the figures. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  background: var(--text);
+  color: var(--bg);
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+  box-shadow: var(--shadow-lift);
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ==========================================================================
+   Readable Summary (v40): numbers first, one line per item, detail on tap.
+   ========================================================================== */
+
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.hero-top .hero-label {
+  margin: 0;
+}
+
+/* A label is metadata. It should never carry the same weight as the figure
+   beside it: that is most of what makes a screen look cheap. */
+.hero-figures {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-label);
+  font-weight: var(--weight-body);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-figures span {
+  color: var(--text);
+  font-weight: var(--weight-fig);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-figures .muted {
+  font-size: var(--text-meta);
+  color: var(--text-dim);
+}
+
+.hero-figures .muted {
+  font-weight: 500;
+  margin-right: var(--space-3xs);
+}
+
+/* Money put aside leaves the budget but is not money gone. */
+.saved-row {
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-status {
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  background: none;
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* A warning is a sentence, not a box. Tinting the strip behind it put a
+   second red object on a screen that already has a red figure, which is how
+   red stops meaning anything. The words carry it. */
+.hero-status.level-warning {
+  color: var(--warn);
+}
+
+.hero-status.level-critical,
+.hero-status.level-over {
+  color: var(--out);
+}
+
+.bank-card {
+  margin-top: calc(var(--space-2xs) * -1);
+}
+
+/* That tuck is right when the block above ends with its own edge. When it
+   ends with a note instead - "the bill ... is estimated from your entries",
+   say - the tuck pulls this card up over the note's last line and hides it.
+   No tuck in that case. */
+details:has(> .muted-note:last-child) + .bank-card,
+.hero-under:has(> .muted-note:last-child) + .bank-card {
+  margin-top: 0;
+}
+
+.bank-figures {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-xs);
+}
+
+/* Where the money actually sits, under the total. */
+.bank-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-md);
+  margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-label);
+}
+
+.bank-account {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: baseline;
+}
+
+.bank-account span:last-child {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-figures .hero-label {
+  display: block;
+  margin: 0;
+}
+
+.bank-after {
+  text-align: right;
+}
+
+.bank-amount {
+  margin: var(--space-3xs) 0 0;
+  font-size: var(--text-fig-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-amount.small {
+  font-size: var(--text-fig);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.bank-amount.small.out,
+.bank-amount.small.warn {
+  font-weight: 800;
+}
+
+.bank-amount.out {
+  color: var(--out);
+}
+
+.bank-amount.warn {
+  color: var(--warn);
+}
+
+.bank-card.level-warning {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--border));
+}
+
+.bank-card.level-over {
+  border-color: color-mix(in srgb, var(--out) 60%, var(--border));
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2xs);
+  margin: var(--space-lg) var(--space-3xs) var(--space-xs);
+}
+
+.section-head h3 {
+  margin: 0;
+}
+
+.section-note {
+  font-size: var(--text-micro);
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.commitment-list {
+  padding-top: var(--space-3xs);
+  padding-bottom: var(--space-3xs);
+}
+
+.commitment-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.commitment-row:last-child,
+.commitment-done .commitment-row:last-child {
+  border-bottom: none;
+}
+
+.commitment-row > summary,
+.section-fold > summary,
+.commitment-done > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.commitment-row > summary::-webkit-details-marker,
+.section-fold > summary::-webkit-details-marker,
+.commitment-done > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Name and figures on one line, the bar under both at the full width: with
+   the bar beside the figures, every row's bar was a different length. */
+.commitment-row > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-xs);
+  min-height: 52px;
+  padding: var(--space-xs) 0;
+}
+
+.commitment-row > summary > .commitment-bar {
+  grid-column: 1 / -1;
+}
+
+.commitment-name {
+  display: block;
+  font-size: var(--text-body);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commitment-bar {
+  display: block;
+  height: 4px;
+  margin-top: var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  overflow: hidden;
+}
+
+.commitment-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.commitment-bar span.warn {
+  background: var(--warn);
+}
+
+.commitment-bar span.over {
+  background: var(--out);
+}
+
+.commitment-side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.commitment-amount {
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  display: inline-block;
+  padding: var(--space-3xs) var(--space-2xs);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.pill.ok {
+  background: color-mix(in srgb, var(--in) 16%, transparent);
+  /* A little of the page's own ink in it, so it reads on its own tint. */
+  color: color-mix(in srgb, var(--in) 66%, var(--text));
+}
+
+.pill.warn {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  /* A little of the page's own ink in it, so it reads on its own tint. */
+  color: color-mix(in srgb, var(--warn) 66%, var(--text));
+}
+
+.pill.over {
+  background: color-mix(in srgb, var(--out) 16%, transparent);
+  /* A little of the page's own ink in it, so it reads on its own tint. */
+  color: color-mix(in srgb, var(--out) 66%, var(--text));
+}
+
+.commitment-row.is-skipped .commitment-name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.commitment-detail {
+  padding: 0 0 var(--space-xs);
+}
+
+.commitment-detail > .muted-note:first-child {
+  margin-top: 0;
+}
+
+.commitment-done > summary {
+  padding: var(--space-xs) 0;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+}
+
+/* The fold arrow is drawn, the same stroke as the icons, rather than a
+   text triangle that each phone's font draws differently. It turns over
+   when the section is open. */
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 48px;
+  padding: var(--space-2xs) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+
+.todo-icon {
+  width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.todo-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-body);
+}
+
+.todo-text .muted-note {
+  margin: var(--space-4xs) 0 0;
+}
+
+.todo-row select {
+  max-width: 130px;
+  padding: var(--space-2xs) var(--space-2xs);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hi);
+  background: var(--surface-hi);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-meta);
+}
+
+
+
+.section-fold > summary .muted {
+  font-weight: 500;
+  margin-left: var(--space-2xs);
+}
+
+/* A figure under a folded section's heading, on its own line so a long one
+   never wraps into the heading. */
+.section-fold > summary .summary-sub {
+  display: block;
+  margin-top: var(--space-4xs);
+  font-weight: 500;
+}
+
+.section-fold[open] > summary {
+  margin-bottom: var(--space-xs);
+}
+
+.in-out {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+
+.in-out p {
+  margin: var(--space-3xs) 0 0;
+  font-size: var(--text-fig-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-note {
+  margin: calc(var(--space-2xs) * -1) var(--space-3xs) var(--space-xs);
+}
+
+/* Anything focusable shows where focus is, for keyboard and switch users. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.loan-detail summary {
+  cursor: pointer;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--accent-text);
+  padding: var(--space-2xs) 0 var(--space-3xs);
+}
+
+/* The app's own question box, instead of the browser's, which puts the
+   website address at the top as if the warning came from somewhere else. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  /* Above the app lock (10000): "Forgot PIN?" asks its questions over the lock screen. */
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 340px;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lift);
+  padding: var(--space-md);
+}
+
+/* The one-minute tour, played over the app (js/tour.js). */
+.tour-box {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+}
+
+.tour-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 80vh;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.tour-close {
+  position: absolute;
+  top: calc(-1 * var(--space-2xl));
+  right: 0;
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: var(--text-fig-sm);
+  font-weight: 700;
+}
+
+.dialog-message {
+  margin: var(--space-2xs) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: var(--space-md);
+}
+
+.dialog-actions .btn-primary {
+  width: auto;
+  padding: var(--space-xs) var(--space-md);
+}
+
+.dialog-actions .btn-primary.danger {
+  background: var(--out);
+  color: var(--bg);
+}
+
+/* A secret shown to be kept (5.39): a recovery key or a passphrase, large and easy to select, with ways to keep it. */
+.secret-dialog { max-width: 380px; }
+.secret-dialog .dialog-actions { flex-wrap: wrap; }
+.secret-text {
+  margin: var(--space-sm) 0 var(--space-xs);
+  padding: var(--space-sm);
+  border: 1px dashed var(--border-hi);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  font: 600 20px/1.35 ui-monospace, "Geist Mono", Consolas, monospace;
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.secret-tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.secret-said { margin: var(--space-2xs) 0 0; min-height: 1.4em; font-size: var(--text-label); color: var(--text-muted); }
+.secret-said.is-error { color: var(--out); }
+.secret-choices { display: grid; gap: var(--space-xs); margin-top: var(--space-sm); }
+.secret-choices .btn-primary, .secret-choices .btn-secondary { width: 100%; }
+.secret-choices .danger { color: var(--out); }
+.secret-input {
+  width: 100%;
+  margin-top: var(--space-sm);
+  padding: 12px;
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  font: 600 18px/1.2 ui-monospace, "Geist Mono", Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* A dangerous question is confirmed by holding the button: a darker fill sweeps across it, under
+   its words (a pseudo-element, so no look's own button background can paint over it). */
+.dialog-actions .btn-primary.is-hold {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dialog-actions .btn-primary.is-hold::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: scaleX(var(--hold, 0));
+  transform-origin: left;
+  background: color-mix(in srgb, var(--bg) 42%, transparent);
+  pointer-events: none;
+}
+
+/* Accounts: one per row, full width. */
+.account-group {
+  display: block;
+}
+
+.account-move {
+  display: flex;
+  gap: var(--space-4xs);
+}
+
+/* A loan's small print: plain rows separated by a hairline, label left and
+   value right, rather than a stack of bordered boxes. */
+.loan-lines {
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  font-size: var(--text-label);
+}
+
+.loan-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding: var(--space-2xs) 0;
+  border-top: 1px solid var(--border);
+}
+
+.loan-line dt {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.loan-line dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The loan card: one status line, the EMI line, the last payment as a bar. */
+.tag {
+  display: inline-block;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  padding: var(--space-4xs) var(--space-2xs);
+  margin-left: var(--space-3xs);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hi);
+  color: var(--text-muted);
+  vertical-align: 1px;
+}
+
+.loan-pay-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+  font-weight: 600;
+}
+
+.loan-last {
+  margin-top: var(--space-xs);
+}
+
+/* Pay it off faster: pick an amount, two figures answer. It sits flat on the
+   loan card under a hairline - a box inside the card was a card in a card. */
+.loan-planner {
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+}
+
+.loan-planner-title {
+  font-weight: 700;
+  margin-bottom: var(--space-xs);
+}
+
+.plan-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+
+.plan-chip {
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--text);
+  padding: var(--space-2xs) var(--space-3xs);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.plan-chip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.plan-other-input {
+  width: 100%;
+  margin-top: var(--space-xs);
+}
+
+.plan-result {
+  margin-top: var(--space-2xs);
+}
+
+.plan-result .muted-note {
+  margin: var(--space-2xs) 0 0;
+}
+
+.loan-recent {
+  margin-top: var(--space-2xs);
+  padding-top: var(--space-2xs);
+  border-top: 1px solid var(--border);
+}
+
+.split-bar {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--in);
+  overflow: hidden;
+  display: flex;
+}
+
+.split-bar .split-interest {
+  display: block;
+  height: 100%;
+  background: var(--out);
+}
+
+.split-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  margin-top: var(--space-2xs);
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+}
+
+.split-legend .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  margin-right: var(--space-3xs);
+}
+
+.split-legend .dot.interest {
+  background: var(--out);
+}
+
+.split-legend .dot.principal {
+  background: var(--in);
+}
+
+/* Choosing an icon for a category. */
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: var(--space-2xs);
+  margin-top: var(--space-2xs);
+}
+
+.icon-choice {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  font-size: var(--icon-sm);
+  line-height: 1;
+  padding: var(--space-2xs) 0;
+}
+
+.icon-choice.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ---------- Motion ----------
+   Kept to what tells you something (design.md): a screen fades in, a pressed
+   button gives, a bar fills to its value, a folded section unfolds, a
+   question box settles. Nothing springs or bounces, nothing rises piece by
+   piece, and every movement uses one of the three named easings in
+   tokens.css. All of it is off for anyone whose phone asks for less motion.
+
+   Bars fill only when a screen arrives: .view-enter comes off again once it
+   has (app.js), so a screen redrawing itself doesn't replay them. Every
+   animation fills "backwards", leaving nothing transformed afterwards - a
+   leftover transform would pin the fixed bars (bulk actions, Save) to the
+   card instead of the screen. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Bars fill from empty when a screen arrives - the drawings included, so
+     every bar in the app moves the same way and stops the same way. They
+     start after the hero figure has counted (600ms in js/ui.js): two things
+     moving at once reads as fidgeting, one after the other reads as arriving. */
+  .view-enter .hero-meter-fill,
+  .view-enter .committed-bar i,
+  .view-enter .cat-bar-track i,
+  .view-enter .cat-share-track i,
+  .view-enter .runway-bar i,
+  .view-enter .budget-fill {
+    transform-origin: left center;
+    animation: fill-in var(--dur-slow) var(--ease-out) 600ms backwards;
+  }
+
+  /* The pace line draws itself in over the same beat. */
+  .view-enter .chart path[stroke],
+  .view-enter .goal-ring .chart-ring-fill {
+    animation: draw-in var(--dur-slow) var(--ease-out) 600ms backwards;
+  }
+
+  /* Import: each step fades in as it's reached. */
+  .import-stage:not([hidden]) {
+    animation: fade-in var(--dur) var(--ease-out) backwards;
+  }
+  .import-steps li {
+    transition: color var(--dur) var(--ease-out), border-top-color var(--dur) var(--ease-out);
+  }
+  .import-done-icon {
+    animation: settle-in var(--dur) var(--ease-out) backwards;
+  }
+  .import-drop {
+    transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  }
+  .import-drop:active {
+    transform: scale(0.985);
+  }
+
+  /* A tap gives a little and comes back. */
+  button {
+    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  }
+  button:active {
+    transform: scale(0.97);
+  }
+
+  /* What's folded away unfolds when you tap it (app.js adds .unfolding). */
+  details.unfolding[open] > :not(summary) {
+    animation: fade-in var(--dur) var(--ease-out) backwards;
+  }
+
+  /* The question box: the screen dims, the box settles in. */
+  .dialog-backdrop {
+    animation: fade-in var(--dur-fast) var(--ease-out) backwards;
+  }
+  .dialog {
+    animation: settle-in var(--dur) var(--ease-out) backwards;
+  }
+}
+
+@keyframes fill-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A line or a ring arriving: it fades in rather than drawing end to end,
+   because a dash-offset animation on a path this small reads as a flicker. */
+@keyframes draw-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes settle-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* A card inside a card reads as clutter. Anything nested - the breakdown
+   under a headline, an answer inside a question panel - sits flat on its
+   parent, divided from what's above by a hairline. */
+.hero .totals-card,
+.totals-card .totals-card,
+.coach-panel .totals-card {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--space-sm) 0 0;
+  margin: var(--space-sm) 0 0;
+}
+/* ---------- Shared: figures and "tap to open" links ---------- */
+
+/* A figure at the end of a row never breaks: "−₹10,000" split over two
+   lines read as a dash and a positive number. */
+.totals-row > span:last-child:not(:first-child) {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The note under a row's label lines up with the label above it. */
+.totals-row span.muted-note {
+  margin: 0;
+}
+
+/* Every "tap to open" link inside a card looks and behaves the same: quiet,
+   one size, and the same small arrow as the folded sections, after the words.
+   A way in is not an action, and lime is for actions (design.md section 3). */
+.fts-breakdown > summary,
+.loan-detail > summary,
+.setup-help > summary,
+.import-all > summary,
+.import-more > summary,
+.alert-original > summary {
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+  padding: var(--space-2xs) 0;
+}
+
+.fts-breakdown > summary::-webkit-details-marker,
+.loan-detail > summary::-webkit-details-marker,
+.setup-help > summary::-webkit-details-marker,
+.import-all > summary::-webkit-details-marker,
+.import-more > summary::-webkit-details-marker,
+.alert-original > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Two ways a fund can grow, each under its own small heading. */
+.pf-case {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-label);
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+/* ---------- Add: the amount is the answer ----------
+   PART G. The field is the point of this screen, so it is written the way
+   every other answer in Kawach is written: no box around it, the figure at
+   hero size with the rupee sign in front, and the label above it as quiet
+   metadata. The box came off because the hero it now sits in is already the
+   surface; a field inside a card inside a card was two containers doing one
+   job. The caret and the keyboard behave exactly as before. */
+.amount-hero {
+  padding-bottom: var(--space-md);
+}
+
+.amount-hero .field {
+  margin: 0;
+}
+
+.amount-hero .amount-input-wrap {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  gap: var(--space-3xs);
+  align-items: baseline;
+}
+
+.amount-hero .amount-input-wrap:focus-within {
+  border: 0;
+}
+
+/* The line that says where the caret is, since the box no longer does. */
+.amount-hero .amount-input-wrap::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background var(--dur) var(--ease-out);
+}
+
+.amount-hero .field {
+  position: relative;
+  padding-bottom: var(--space-xs);
+}
+
+.amount-hero .amount-input-wrap::after {
+  left: 0;
+  right: 0;
+}
+
+.amount-hero .amount-input-wrap:focus-within::after {
+  background: var(--accent);
+}
+
+.amount-hero .amount-prefix {
+  font-size: var(--text-fig-lg);
+  color: var(--text-muted);
+}
+
+.amount-hero .amount-input {
+  font-size: var(--text-hero);
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: var(--tracking-hero);
+  padding: var(--space-2xs) 0 var(--space-3xs) !important;
+}
+
+.amount-hero .amount-input::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+/* Spent or received sits under the figure, inside the hero, as the one
+   thing that changes what the figure means. */
+.amount-hero .direction-toggle {
+  margin: var(--space-sm) 0 0;
+}
+
+/* ---------- History ---------- */
+
+/* Search and Select on one line, above the month. */
+.hist-top {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: center;
+  margin: var(--space-sm) 0 var(--space-xs);
+}
+
+.hist-search {
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+}
+
+.hist-select-btn {
+  flex: 0 0 auto;
+  width: auto;
+  padding-inline: var(--space-md);
+}
+
+/* One month at a time: the arrows step between them. */
+.hist-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.hist-month-name {
+  font-size: var(--text-fig);
+  font-weight: 750;
+  letter-spacing: var(--tracking-display, -0.02em);
+}
+
+/* Filters as a row of small pills. */
+.hist-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-3xs);
+}
+
+/* The two lists share the first line; the "need a category" pill sits
+   under them. */
+.hist-chip {
+  flex: 1 1 40%;
+  min-width: 0;
+  width: auto;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.hist-needs {
+  flex: 0 0 auto;
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+}
+
+.hist-needs.on {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.hist-month-head {
+  margin-top: var(--space-md);
+}
+
+/* A day: its date and total, then its payments in one card. */
+.hist-day-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-3xs) var(--space-2xs);
+  font-size: var(--text-meta);
+  font-weight: 650;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+
+.hist-row + .hist-row {
+  border-top: 1px solid var(--border);
+}
+
+.hist-row.selected {
+  background: var(--accent-soft);
+  margin-inline: calc(var(--space-xs) * -1);
+  padding-inline: var(--space-xs);
+}
+
+.hist-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* The whole line is the button: icon, name and account, amount. */
+.hist-main {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  min-height: 52px;
+  cursor: pointer;
+}
+
+
+.hist-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hist-name {
+  font-size: var(--text-body);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hist-sub {
+  font-size: var(--text-micro);
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.txn-amount.muted {
+  color: var(--text-muted);
+}
+
+.hist-raw {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A category is one tap: the ones you use most, and the rest in a list. */
+
+
+.hist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-xs);
+}
+
+.hist-edit .rv-field {
+  width: 100%;
+  margin-top: var(--space-2xs);
+}
+
+.hist-older {
+  display: block;
+  margin: var(--space-md) auto 0;
+}
+
+.link-btn.danger {
+  color: var(--out);
+}
+
+/* ---------- Category icons ---------- */
+
+/* A drawn icon in its category's colour, on a tint of that colour. */
+.cat-chip {
+  color: var(--chip-color, var(--accent));
+  overflow: hidden;
+}
+
+.cat-chip .icon {
+  width: 17px;
+  height: 17px;
+  vertical-align: 0;
+}
+
+/* Your own picture fills the chip, round. */
+.cat-chip .cat-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.cat-chip:has(.cat-img) {
+  border-radius: 50%;
+}
+
+.cat-emoji {
+  font-size: var(--text-body);
+  line-height: 1;
+}
+
+.cat-chip-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.cat-chip-lg .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.cat-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-sm);
+}
+
+.icon-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--text-muted);
+}
+
+.icon-choice .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.icon-choice.active {
+  color: var(--accent-text);
+}
+
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-top: var(--space-2xs);
+}
+
+.color-choice {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--chip-color);
+  background-clip: content-box;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.color-choice.active {
+  border-color: var(--text);
+}
+
+.own-picture {
+  margin: var(--space-sm) 0;
+}
+
+.own-picture-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px dashed var(--border-hi);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.own-picture-pick .cat-chip {
+  color: var(--text-muted);
+  --chip-color: var(--text-muted);
+}
+
+.own-picture-title {
+  font-weight: 600;
+}
+
+/* Drawn icons inside small icon buttons (remove, move, edit). */
+.icon-btn .icon {
+  width: 18px;
+  height: 18px;
+  vertical-align: -0.25em;
+}
+/* ---------- Accounts: tap an account to see its latest payments ---------- */
+
+/* The figures of a card, bank or cash account are one big button. */
+.account-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Figures shown without the button (FDs) sit on their own lines too. */
+.account-open > span {
+  display: block;
+}
+
+/* The same small turning arrow as a folded section, after the last line. */
+.account-recent {
+  margin-top: var(--space-xs);
+  padding-top: var(--space-2xs);
+  border-top: 1px solid var(--border);
+}
+
+.account-recent .totals-row > span:last-child.muted {
+  color: var(--text-muted);
+}
+
+/* ---------- Categories: checking the payments a new category is for ---------- */
+
+.cat-review {
+  margin-bottom: var(--space-sm);
+}
+
+.cat-review-title {
+  margin: 0;
+  font-size: var(--text-fig-sm);
+  font-weight: 650;
+}
+
+.cat-review-find {
+  display: flex;
+  gap: var(--space-2xs);
+  margin: var(--space-sm) 0;
+}
+
+.cat-review-find input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-review-find .btn-secondary {
+  flex: 0 0 auto;
+  width: auto;
+  padding-inline: var(--space-md);
+}
+
+.cat-review-list {
+  margin-bottom: var(--space-sm);
+}
+
+/* One payment per line: tick, name and date, amount. The whole line ticks. */
+.cat-review-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 52px;
+  padding: var(--space-2xs) 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-review-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cat-review-row > span:last-child {
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.cat-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-sm);
+}
+
+/* ---------- Install card (Summary, while Kawach runs in a browser tab) ---------- */
+
+.install-card {
+  margin-bottom: var(--space-sm);
+}
+
+.install-steps {
+  margin: 0 0 var(--space-2xs);
+}
+
+/* ---------- Google Drive restore: pick a backup ---------- */
+
+.drive-restore {
+  margin: var(--space-sm) 0;
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+}
+
+.drive-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.drive-file input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- How money comes in (Setup, Plan) ---------- */
+
+.income-kinds {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-md);
+}
+
+.income-kind {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-md);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.income-kind input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.income-kind > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.income-kind:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.income-kind:has(input:checked) > .icon {
+  color: var(--accent-text);
+}
+
+.income-kind:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.business-pill {
+  display: inline-block;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+/* ---------- Backup and sync: one row per place ---------- */
+
+.backup-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-body);
+  line-height: 1.35;
+  text-align: left;
+}
+
+.backup-row > span {
+  flex: 1;
+}
+
+.backup-row > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.backup-row.solo {
+  border-bottom: 0;
+}
+
+/* Restore is a row you tap, not a button that looks like one. */
+.backup-row-btn {
+  background: none;
+  border: 0;
+  border-bottom: 0;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.restore-panel {
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+}
+
+/* By id, not :first-child: the copies kept on this phone can sit above the button. */
+.restore-panel > #drive-restore-btn {
+  margin-bottom: var(--space-sm);
+}
+
+.backup-foot {
+  margin: var(--space-2xs) var(--space-xs) 0;
+}
+
+#backup-card .btn-secondary {
+  margin-top: var(--space-xs);
+}
+
+/* ---------- Your money (Settings): how money comes in ---------- */
+
+.money-label {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.money-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2xs);
+}
+
+.money-kind {
+  padding: var(--space-xs) var(--space-2xs);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.money-kind.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* An on/off switch: a checkbox drawn as a track and a knob. */
+.switch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 48px;
+  margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+.af-business-field {
+  margin-bottom: var(--space-sm);
+}
+
+.setup-side {
+  margin: calc(-1 * var(--space-xs)) 0 var(--space-sm);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  border: 1px solid var(--border-hi);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.switch:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch:checked::after {
+  transform: translateX(18px);
+  background: var(--accent-ink);
+}
+
+/* The guessed category on an import review row. Fixed size and never
+   allowed to shrink, so a long description cannot squash it and it cannot
+   squash anything either. It sits on the row's top line; the amount is on
+   the bottom line and is untouched by it. */
+.ir-cat-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+.ir-cat-mark .icon { font-size: var(--icon-sm); }
+
+/* On a narrow phone the date field alone takes 151px of a 254px row, which
+   left the description 18px wide - a sliver you cannot read or edit. It was
+   already down to about 48px before the mark was added. Giving the
+   description the whole of the next line fixes both: the mark, the date and
+   the delete button sit on the first line, and the description gets room to
+   actually be a description. The amount is on its own line below and is
+   untouched. */
+@media (max-width: 400px) {
+  .import-row-top { flex-wrap: wrap; }
+  /* Last in the visual order, so the delete button stays up on the first
+     line with the date instead of taking a third line to itself. */
+  .import-row-top .ir-desc { flex: 1 1 100%; min-width: 0; order: 9; }
+}
+
+/* ---------- What's new (js/whats-new.js) ---------- */
+
+.notes-backdrop {
+  align-items: flex-end;
+  padding: var(--space-sm);
+}
+
+.notes-sheet {
+  width: 100%;
+  max-width: 440px;
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lift);
+  padding: var(--space-md);
+}
+
+/* The list scrolls; the title above it and the button below it stay in view. */
+.notes-body {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.notes-title {
+  margin: 0;
+  font-size: var(--text-fig);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.notes-version {
+  margin: var(--space-sm) 0 var(--space-3xs);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.notes-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.notes-icon .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--accent-text);
+}
+
+.notes-text {
+  flex: 1;
+  /* Without this a flex child will not shrink below its longest word, so at
+     320px with the largest text the row grew wider than the sheet and pushed
+     "Show me" off the right edge. */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.35;
+}
+
+.notes-text strong {
+  font-weight: 650;
+}
+
+.notes-text span {
+  font-size: var(--text-label);
+  color: var(--text-muted);
+}
+
+.notes-show {
+  flex-shrink: 0;
+}
+
+/* On the narrowest phone at the largest text there is no room for a button
+   beside the line, so it takes a line of its own rather than being clipped. */
+@media (max-width: 360px) {
+  .notes-item { flex-wrap: wrap; }
+  .notes-show { margin-left: auto; margin-top: var(--space-2xs); }
+}
+
+.notes-close {
+  margin-top: var(--space-md);
+  flex: none;
+}
+
+/* ---------- A guide on the real screen (js/guide.js) ---------- */
+
+.guide-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+
+/* The ring around the thing, and everything else dimmed around it. */
+.guide-ring {
+  position: fixed;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 9999px var(--scrim);
+  transition: top var(--dur) var(--ease-out), left var(--dur) var(--ease-out), width var(--dur) var(--ease-out), height var(--dur) var(--ease-out);
+}
+
+.guide-tip {
+  position: fixed;
+  left: var(--space-sm);
+  right: var(--space-sm);
+  max-width: 420px;
+  margin: 0 auto;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lift);
+  pointer-events: auto;
+}
+
+.guide-text {
+  margin: 0 0 var(--space-xs);
+  line-height: 1.45;
+}
+
+.guide-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.guide-count {
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+}
+
+.guide-buttons {
+  display: flex;
+  gap: var(--space-2xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-ring,
+  .switch,
+  .switch::after {
+    transition: none;
+  }
+}
+
+/* One place that says it for the whole app: when the phone asks for less
+   motion, nothing eases anywhere - fields, tabs, folds and all (design.md
+   section 10). The state still changes; it simply stops sliding into it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Home and each business (js/business.js, spaces) ---------- */
+
+.space-toggle {
+  display: flex;
+  gap: var(--space-3xs);
+  margin-bottom: var(--space-sm);
+  padding: var(--space-3xs);
+  background: var(--surface-alt);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.space-btn {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.space-btn .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.space-btn.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.space-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  max-width: 45%;
+  margin: 0 auto 0 var(--space-2xs);
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.space-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.space-chip .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.money-label-gap {
+  margin-top: var(--space-md);
+}
+
+.biz-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-2xs);
+}
+
+.biz-row > .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.biz-row input,
+.biz-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.biz-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.biz-fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+/* The common costs offered below Plan's Add button. */
+.common-costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-top: var(--space-sm);
+}
+
+.af-savings-fields {
+  margin-top: var(--space-sm);
+}
+
+.biz-gst {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+}
+
+/* ---------- Shared blocks and drawings ----------
+   The parts every screen is built from (design.md sections 6, 9, 11 and 12):
+   the three cards, the six drawings, and the empty state. A screen assembles
+   these rather than writing a layout of its own. */
+
+/* Every drawing fills the width it is given and keeps its proportions. */
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+
+/* The sentence that does a legend's job (design.md section 9). */
+
+.chart-note b {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: var(--space-3xs);
+}
+
+.key-must {
+  background: var(--accent);
+}
+
+.key-flex {
+  background: var(--violet);
+}
+
+.key-free {
+  background: var(--emerald);
+}
+
+.key-in {
+  background: var(--in);
+}
+
+.key-out {
+  background: var(--out);
+}
+
+/* 04 Committed bar: must go out, can flex, free - always in that order. */
+.committed-bar {
+  display: flex;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface-hi);
+}
+
+.committed-bar i {
+  display: block;
+  height: 100%;
+}
+
+.committed-must {
+  background: var(--accent);
+}
+
+.committed-flex {
+  background: var(--violet);
+}
+
+.committed-free {
+  background: var(--emerald);
+}
+
+.committed-legend,
+.in-out-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-xs);
+  align-items: center;
+}
+
+/* 06 Where it went: name, bar, figure. Longest first, never a pie. */
+.cat-bar-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 104px) 1fr auto;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding: var(--space-4xs) 0;
+  font-size: var(--text-label);
+}
+
+.cat-bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.cat-bar-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  overflow: hidden;
+}
+
+.cat-bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.cat-bar-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+/* On Categories the bar only ranks the row: the list stays the point. */
+.cat-share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin-top: var(--space-4xs);
+  padding-left: calc(var(--space-sm) + var(--space-2xs));
+}
+
+.cat-share-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  overflow: hidden;
+  max-width: 140px;
+}
+
+.cat-share-track i {
+  display: block;
+  height: 100%;
+  opacity: 0.75;
+}
+
+.cat-share-value {
+  font-size: var(--text-micro);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 11 Goal progress: the only ring in the app. */
+.goal-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.goal-ring {
+  flex-shrink: 0;
+}
+
+.goal-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4xs);
+  min-width: 0;
+  flex: 1;
+}
+
+.goal-name {
+  font-weight: 650;
+}
+
+/* 12 Runway: one segment per month covered, fading out. */
+.runway-bar {
+  display: flex;
+  gap: var(--space-4xs);
+  height: 12px;
+}
+
+.runway-bar i {
+  display: block;
+  flex: 1;
+  background: var(--emerald);
+  border-radius: var(--radius-sm);
+}
+
+/* 20 Empty state: what happened, why it matters, what to do. One action. */
+.empty-state {
+  background: var(--surface);
+  padding: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.empty-state-what {
+  margin: 0;
+  font-weight: 650;
+}
+
+.empty-state-why {
+  margin: var(--space-3xs) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-label);
+}
+
+.empty-state-btn {
+  margin-top: var(--space-xs);
+}
+
+/* ---------- Touch targets ----------
+   Anything you tap is at least 44px high to the finger (design.md section 13).
+   The visible control keeps its size: an invisible strip centred on it does
+   the catching, so the screens stay as dense as they were. Only the height is
+   stretched, never the width, so two controls side by side can never end up
+   claiming each other's taps. */
+/* A fold's summary is tapped like a button and was never measured like one:
+   every one of them is a fingertip tall. */
+summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.icon-btn,
+.btn-tiny,
+.chip,
+.hist-chip,
+.plan-chip,
+.link-btn,
+.seg-btn,
+.cat-scope,
+.space-btn,
+.empty-state-btn {
+  position: relative;
+  touch-action: manipulation;
+}
+
+.recap-dot::after,
+.icon-btn::after,
+.btn-tiny::after,
+.chip::after,
+.hist-chip::after,
+.plan-chip::after,
+.link-btn::after,
+.seg-btn::after,
+.cat-scope::after,
+.space-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* An icon on its own has no text to widen it, so it gets real padding until
+   it is as wide as a fingertip. */
+.icon-btn {
+  min-height: 32px;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs) var(--space-2xs);
+}
+
+/* Two of them in a row keep clear of each other. */
+.cat-actions,
+.account-actions-inline,
+.attention-actions {
+  gap: var(--space-2xs);
+}
+
+/* ---------- List rhythm ----------
+   A row group's last row has nothing below it to divide, so it keeps no
+   line; and a row you press answers you (design.md section 7). */
+.commitment-list > .commitment-row:last-child,
+.cat-list > .cat-row:last-child,
+.todo-list > .todo-row:last-child,
+.commitment-done > .commitment-row:last-child {
+  border-bottom: 0;
+}
+
+.import-row:active,
+.hist-row:active {
+  background: var(--surface-press);
+}
+
+/* The bottom bar is the one piece of glass in the app: it sits over the
+   content it is scrolling past, so it needs to be seen through (its rule is
+   in Chrome, above). Everything else stays an opaque surface. */
+
+/* ---------- Summary: the composed screen ----------
+   Three levels of surface, not one repeated nine times (design.md section 6).
+   Most information lies flush on the background; a subtle surface groups only
+   what genuinely reads better grouped; the hero alone is a primary object.
+   Scoped to #dashboard so the other screens keep their own shape until each
+   is taken in turn. */
+
+/* PRIMARY OBJECT. The only translucent thing on the screen, with one pixel of
+   light along its top edge and a single soft pool of light behind the figure.
+   Not a glow: a light source. */
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -45% 15% auto -25%;
+  height: 170px;
+  background: radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.hero > * {
+  position: relative;
+}
+
+/* The answer, at a size nothing else on the screen comes near. */
+
+/* Supporting figures sit under a hairline and stay support. */
+
+/* The burn line belongs to the figure above it, so it runs to both edges of
+   the card instead of sitting in a box of its own. */
+.hero .chart-block {
+  margin: var(--space-2xs) calc(var(--space-md) * -1) 0;
+  width: calc(100% + var(--space-md) * 2);
+}
+
+.hero .chart-note {
+  padding: 0 var(--space-md);
+}
+
+/* SUBTLE SURFACE. The bank position and what needs you: grouped because the
+   grouping means something, but flatter than the hero. */
+.bank-card,
+.due-soon,
+.install-card,
+.totals-card {
+  box-shadow: none;
+  background: var(--surface-alt);
+  border-color: transparent;
+}
+
+/* Same rule for the screens still on the base styling: a card drawn inside
+   a card is a box-in-a-box, never intended. See css/dna.css for the long
+   version of why. */
+.totals-card .totals-card {
+  background: none;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+
+/* DISCLOSURE. Detail waits behind a row that looks like a row, not a card. */
+.disclose {
+  margin: 0 var(--space-3xs);
+  border-bottom: 1px solid var(--border);
+}
+
+.disclose:first-of-type {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-xl);
+}
+
+.disclose > summary {
+  padding: var(--space-2xs) 0;
+  font-size: var(--text-body);
+}
+
+.disclose > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Pressing a row answers, so the tap is felt as well as seen. */
+.disclose > summary:active,
+.section-fold > summary:active {
+  background: var(--surface-press);
+  border-radius: var(--radius-md);
+}
+
+
+.disclose-t {
+  flex: 1;
+}
+
+.disclose-c {
+  font-size: var(--text-meta);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.disclose-body {
+  padding-bottom: var(--space-2xs);
+}
+
+/* Inside a disclosure the section heading is redundant - the summary said it. */
+.disclose-body > .section-head {
+  display: none;
+}
+
+.disclose-body > .totals-card:last-child {
+  margin-bottom: var(--space-2xs);
+}
+
+/* Upcoming and the older folds speak the same language as the new rows:
+   one disclosure pattern on the screen, not two. */
+.section-fold {
+  margin: 0 var(--space-3xs);
+  border-bottom: 1px solid var(--border);
+}
+
+.section-fold > summary {
+  padding: var(--space-2xs) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+
+.section-fold > summary .muted,
+.section-fold > summary .summary-sub {
+  color: var(--text-dim);
+  font-size: var(--text-meta);
+  margin: 0 0 0 auto;
+}
+
+/* ---------- Must be paid, or set aside ----------
+   One question with two answers, each explaining itself in a line, because
+   the difference between "I owe this" and "I have kept this back" is the
+   whole reason the app can tell you when something is late. Two rows, each
+   a finger tall, and the chosen one is lit the way every chosen thing in
+   Kawach is lit. */
+.type-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.type-field legend {
+  padding: 0;
+  margin-bottom: var(--space-2xs);
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+  color: var(--text-muted);
+}
+
+.type-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-height: var(--tap);
+  padding: var(--space-xs);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.type-choice + .type-choice {
+  margin-top: var(--space-2xs);
+}
+
+.type-choice input {
+  margin-top: 0.15em;
+  flex: none;
+  accent-color: var(--accent);
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.type-choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4xs);
+  font-size: var(--text-body);
+}
+
+.type-choice .muted-note {
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.type-choice:has(input:checked) {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.type-choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The third figure under the hero is a button, because it opens the list
+   that explains it. It must not look like one: it is a stat like the two
+   beside it, and only the arrow says it does something. */
+
+.view-container > :first-child,
+#dashboard > :first-child {
+  margin-top: 0;
+}
+
+/* ---------- History ----------
+   PART F. A day was a bordered card, and a month is twenty of them stacked,
+   so the screen read as a column of boxes with the actual payments inside.
+   A day is a heading and its rows now: the grouping is the date and the
+   space around it, and the only lines are the hairlines between rows, which
+   is the one place a line is doing work. */
+.hist-day-card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 var(--space-3xs);
+}
+
+.hist-day-head {
+  padding-top: var(--space-md);
+}
+
+/* The bars belong to the hero above them, so they run to both edges of it
+   the way the burn line does on Summary, instead of sitting in a box. */
+.hero .in-out-legend {
+  justify-content: flex-start;
+  gap: var(--space-xs);
+}
+
+.chart-tick {
+  font-size: 10.5px;
+  fill: var(--text-dim);
+}
+
+/* ---------- One control family ----------
+   PART H. Five geometries had grown up: a filled pill, an outlined pill, a
+   chip, a segmented button and Add's half-width pair. They keep their
+   different jobs and stop looking like different products: one height, one
+   corner, one type, one way of being chosen, one way of being pressed. */
+.chip,
+.plan-chip,
+.hist-chip,
+.cat-chip,
+.seg-btn,
+.dir-btn {
+  min-height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+  font-family: inherit;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+/* Chosen is a tint and a ring, never a slab of accent: a filled control is
+   the main action, and a screen has at most one of those. */
+.chip.active,
+.chip.selected,
+.plan-chip.active,
+.plan-chip.selected,
+.cat-chip.selected,
+.dir-btn.active,
+.seg-btn.active {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--weight-fig);
+}
+
+.chip:active,
+.plan-chip:active,
+.hist-chip:active,
+.cat-chip:active,
+.seg-btn:active,
+.dir-btn:active {
+  background: var(--surface-press);
+}
+
+/* ---------- PART I: a select is a Kawach control ----------
+   The browser draws its own arrow, which was the one disclosure in the app
+   that did not match the others. The native element stays exactly as it is
+   for the keyboard and the screen reader; only its skin changes, and the
+   arrow is the app's own, drawn once here. */
+select.hist-chip,
+select.chip,
+.field select,
+.todo-row select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: calc(var(--space-sm) + 0.6em);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:
+    right calc(var(--space-sm) + 0.28em) center,
+    right var(--space-sm) center;
+  background-size: 0.3em 0.3em, 0.3em 0.3em;
+  background-repeat: no-repeat;
+}
+
+select.hist-chip,
+select.chip {
+  min-height: var(--control-md);
+}
+
+/* ---------- The rest of the room ----------
+
+   Everything below follows from the three things above it: the room is lit,
+   a surface is a pane, and light marks what leads. These are the places
+   where a screen still had its own idea about one of them. */
+
+/* A button is a pane too. The outlined one was a rectangle of border on
+   black; it is glass now, like everything else you can put a finger on. */
+.btn-secondary,
+.hist-search,
+.field input,
+.field select,
+.field textarea {
+  background-color: var(--glass-hi);
+  background-image: var(--glass-sheen);
+  border-color: var(--glass-edge);
+}
+
+/* The main action keeps its filled cyan and gains the light that goes with
+   being the one thing on the screen you are meant to press. */
+.btn-primary {
+  box-shadow: inset 0 1px 0 0 oklch(100% 0 0 / 0.22), var(--glow-cyan);
+}
+
+/* PART 18. A category's colour belongs on its icon, not in a filled tile
+   behind it. The tile was a saturated block at every size, which is a lot of
+   colour for a thing whose job is to be recognised at a glance in a list. */
+.cat-chip {
+  background: color-mix(in srgb, var(--chip-color, var(--accent)) 11%, transparent);
+  border-color: color-mix(in srgb, var(--chip-color, var(--accent)) 26%, transparent);
+}
+
+/* PART 12. A payment is content on the surface. The day is the group, the
+   hairline is the only line, and nothing is boxed. */
+.hist-row + .hist-row {
+  border-top-color: var(--glass-edge);
+}
+
+/* PART 14. Plan's commitments are one composed list rather than a column of
+   separate objects: they already share a pane, so the rows inside it only
+   need the hairline between them. */
+.commitment-list > * + *,
+.attention-row + .attention-row {
+  border-top-color: var(--glass-edge);
+}
+
+/* A raised strip inside a pane (a meter track, a bar's ground) is part of
+   the pane, so it is a tint of it rather than a second opaque surface. */
+.hero-meter,
+.budget-meter,
+.committed-bar,
+.cat-bar-track,
+.cat-share-track,
+.runway-bar {
+  background: color-mix(in srgb, var(--surface-hi) 55%, transparent);
+}
+
+/* The filled part of any bar is lit, the same way a chart line is. One rule
+   for every meter in the app. */
+.hero-meter-fill,
+.budget-fill,
+.committed-must,
+.cat-bar-track > i,
+.cat-share-track > i,
+.runway-part {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.committed-flex {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--violet) 30%, transparent);
+}
+
+.committed-free {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--emerald) 30%, transparent);
+}
+
+/* The bar at the bottom is the one piece of glass that sits over moving
+   content, so it is the one place the blur is worth its cost. */
+.bottom-nav {
+  background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  border-top-color: var(--glass-edge);
+}
+
+/* The header sits on the room rather than covering it, so it fades the
+   content out beneath itself instead of drawing a line under it. */
+.app-header {
+  /* Solid for almost its whole height, with only the last sliver softening.
+     At 62% the fade began level with the title, so a figure scrolling under
+     it stayed perfectly readable behind the word "Summary" and the two
+     collided. The soft edge is kept; it just starts below the type. */
+  background: linear-gradient(
+    180deg,
+    var(--bg) 0%,
+    var(--bg) 88%,
+    color-mix(in srgb, var(--bg) 0%, transparent) 100%
+  );
+}
+
+/* ---------- Light on the few things that lead ----------
+   The figure throws light rather than sitting in a lit box: it is the thing
+   being pointed at, so the light comes off the digits. Over budget the light
+   turns with the figure, because a warning that glows cyan is a warning
+   nobody reads. */
+.hero-amount {
+  text-shadow: var(--glow-text);
+}
+
+.hero-amount.negative,
+.hero.level-over .hero-amount {
+  text-shadow: 0 0 30px color-mix(in srgb, var(--out) 20%, transparent);
+}
+
+/* Where you are, and what you have chosen. Two places, and they are the two
+   places a glow earns its keep. */
+.nav-btn.active .nav-icon {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+
+.chip.active,
+.chip.selected,
+.plan-chip.active,
+.plan-chip.selected,
+.cat-chip.selected,
+.dir-btn.active,
+.seg-btn.active {
+  box-shadow: inset 0 0 0 1px var(--accent-line), var(--glow-blue);
+}
+
+/* ---------- One family of lines ----------
+   Every drawing in Kawach is made of the same four strokes, set here rather
+   than in the markup so they cannot drift apart: the line that carries the
+   answer, the quieter line it is measured against, a hairline for a
+   baseline, and a ring. Cyan is information. Red is kept for money that has
+   actually gone, so a chart never reaches for it to look lively. */
+.chart-ring-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--surface-hi) 70%, transparent);
+  stroke-width: var(--chart-ring);
+}
+
+
+/* Bars are light standing up. Money in and money out keep their meanings,
+   softened to the strength the rest of the app uses for a filled bar, each
+   standing in a track so the empty part of a month is still legible. */
+.bar-track {
+  fill: color-mix(in srgb, var(--surface-hi) 45%, transparent);
+}
+
+.bar-in {
+  fill: color-mix(in srgb, var(--in) 72%, transparent);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--in) 40%, transparent));
+}
+
+.bar-out {
+  fill: color-mix(in srgb, var(--out) 68%, transparent);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--out) 36%, transparent));
+}
+
+/* A drawing that is part of its pane, not a widget pasted onto it. */
+.hero .chart {
+  overflow: visible;
+}
+
+/* A drawing explains the figure above it, so it gets room on both sides and
+   its sentence is set like every other piece of metadata in the app. */
+.chart-block {
+  margin-top: var(--space-sm);
+}
+
+.chart-note {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-label);
+  color: var(--text-muted);
+}
+
+/* ---------- Four surfaces, and nothing in between ----------
+   The app had grown 45 card-like rules and every one of them drew a full
+   border, so a screen read as a stack of outlined boxes rather than as
+   information with some of it grouped. The reference is calm because it
+   uses surface and light for depth and keeps the outline almost invisible.
+
+   LEVEL 1  flush on the background. Most things. No surface at all.
+   LEVEL 2  a soft panel, for information that genuinely reads better
+            grouped. One tone up, a hairline, one pixel of light on top.
+   LEVEL 3  the hero: the one primary object on a screen (its rule is above).
+   LEVEL 4  a dialog, lifted off everything.
+
+   These are the level 2 surfaces. They now agree about all four of tone,
+   corner, edge and depth, which is most of what "one product" means. */
+.totals-card,
+.budget-card,
+.alert-card,
+.coach-panel,
+.coach-note,
+.breakdown-list,
+.cat-list,
+.import-row-list,
+.empty-state {
+  position: relative;
+  /* A pane, not a grey rectangle: a fill the room shows through, a sheen
+     across the top because the light comes from up there, an edge that
+     catches it, and a soft shadow underneath. The outline is almost gone -
+     with a lit edge and a shadow already saying "this is a group", a fourth
+     way of saying it is what turned every screen into a stack of boxes.
+     These do not blur what is behind them. A dozen blurred panes in a
+     scrolling list costs frames on the phones this app is for, and the
+     translucent fill alone carries the light through. */
+  background-color: var(--glass);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 0 var(--edge-lum), var(--shadow-card);
+}
+
+/* The review cards are a screen's whole point, so they keep the hero's
+   corner and its deeper shadow. */
+.recap-card {
+  border-radius: var(--radius-xl);
+  box-shadow: inset 0 1px 0 0 var(--edge-lum), var(--shadow);
+}
+
+/* ---------- One rule about touching things ----------
+   The small controls were eight different heights - 29, 32, 34, 36, 37, 41
+   and a 7px dot - and none of them was a finger. Rather than growing every
+   pill and changing the density of every screen, each keeps the size it
+   looks and gains the size it needs: an invisible strip, centred on the
+   control, at least as tall as a fingertip. Nothing moves, everything can
+   be hit. A glyph may be small; its target may not. */
+.btn-tiny,
+.icon-btn,
+.link-btn,
+.chip,
+.plan-chip,
+.hist-chip,
+.seg-btn,
+.recap-dot {
+  position: relative;
+}
+
+.btn-tiny::before,
+.icon-btn::before,
+.link-btn::before,
+.chip::before,
+.plan-chip::before,
+.hist-chip::before,
+.seg-btn::before,
+.recap-dot::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--tap);
+  transform: translateY(-50%);
+  /* The strip is only for the finger: it must never sit over the label, and
+     it must never catch a tap meant for the row behind it. */
+  pointer-events: auto;
+}
+
+/* An icon button carries no label to give it width, so it takes the width
+   too. These sit at the end of a row with room beside them. */
+.icon-btn {
+  min-width: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- One disclosure, everywhere ----------
+   Four different turning arrows had grown up in the app: one floated right
+   with a top-margin nudge, two sat inline against the last word, one pushed
+   itself to the row end. Same intent, four geometries, which is why the
+   arrow looked jammed against "Where it went" and well placed on "How it's
+   worked out" on the same screen.
+
+   One rule now. The row is a flex line with the arrow last, so the arrow is
+   always at the trailing edge whatever the row contains; the whole row is
+   the target and it is at least a finger tall; closed it is quiet, open it
+   turns up and takes the accent, which is the only colour change on the
+   screen that says "this is what you opened". */
+.disclose > summary,
+.section-fold > summary,
+.commitment-done > summary,
+.fts-breakdown > summary,
+.loan-detail > summary,
+.setup-help > summary,
+.import-all > summary,
+.import-more > summary,
+.alert-original > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: var(--tap);
+}
+
+.disclose > summary::-webkit-details-marker,
+.section-fold > summary::-webkit-details-marker,
+.commitment-done > summary::-webkit-details-marker,
+.fts-breakdown > summary::-webkit-details-marker,
+.loan-detail > summary::-webkit-details-marker,
+.setup-help > summary::-webkit-details-marker,
+.import-all > summary::-webkit-details-marker,
+.import-more > summary::-webkit-details-marker,
+.alert-original > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclose > summary::after,
+.section-fold > summary::after,
+.commitment-done > summary::after,
+.fts-breakdown > summary::after,
+.loan-detail > summary::after,
+.setup-help > summary::after,
+.import-all > summary::after,
+.import-more > summary::after,
+.alert-original > summary::after,
+.account-open > span.muted-note:last-child::after {
+  content: "";
+  flex: none;
+  width: 0.42em;
+  height: 0.42em;
+  margin-left: auto;
+  border-right: 1.75px solid var(--text-muted);
+  border-bottom: 1.75px solid var(--text-muted);
+  transform: rotate(45deg) translate(-0.1em, -0.1em);
+  transition: transform var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+
+.disclose[open] > summary::after,
+.section-fold[open] > summary::after,
+.commitment-done[open] > summary::after,
+.fts-breakdown[open] > summary::after,
+.loan-detail[open] > summary::after,
+.setup-help[open] > summary::after,
+.import-all[open] > summary::after,
+.import-more[open] > summary::after,
+.alert-original[open] > summary::after,
+.account-open[aria-expanded="true"] > span.muted-note:last-child::after {
+  border-color: var(--accent);
+  transform: rotate(-135deg) translate(-0.1em, -0.1em);
+}
+
+/* Inside a button the arrow has no flex row to sit in, so it keeps its own
+   small gap instead of being pushed to an edge that isn't there. */
+.account-open > span.muted-note:last-child::after {
+  display: inline-block;
+  margin-left: var(--space-2xs);
+  vertical-align: 0.08em;
+}
+
+/* ---------- Summary: calibration against the references ----------
+   What the references get right that the first pass did not: one ambient
+   light source for the whole screen rather than per-card glow, labels far
+   quieter than their values, and air around a drawing instead of a line
+   jammed against the figure above it. */
+
+/* One light source, at the top of the app, behind everything. It is what
+   makes a dark screen read as a lit room rather than a black rectangle -
+   and it is the only ambient light in the app. */
+/* Four lights in one room, fixed to the viewport so they stay put while the
+   page moves past them: cyan high on the left, violet high on the right,
+   a deeper blue through the middle, and a warm field low and to the right.
+   Each is enormous and weak, which is what makes it read as a lit room
+   rather than as a picture painted behind the app. Measured against the
+   darkest text on the app: every one of them lands under two per cent of
+   the way to the foreground, so nothing here can be read as a shape. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -10% -20% auto -20%;
+  height: 52vh;
+  background:
+    radial-gradient(66% 72% at 12% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 72%),
+    radial-gradient(58% 68% at 98% 2%, color-mix(in srgb, var(--violet) 9%, transparent), transparent 74%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* The light did not reach the rest of the screen. It lit the top 46vh and
+   everything below the fold was flat black, so scrolling down left the
+   reference's lit room and arrived somewhere else.
+   
+   This is the same two colours, an order of magnitude fainter, bleeding in
+   from the two side edges for the full height. It is not a background: at
+   these strengths you cannot point at it, you only notice its absence. Very
+   wide and very soft on purpose, because a tight gradient would band as the
+   page scrolls past it. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(82% 46% at -18% 30%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 74%),
+    radial-gradient(74% 42% at 120% 58%, color-mix(in srgb, var(--violet) 8%, transparent), transparent 72%),
+    radial-gradient(78% 40% at 112% 100%, color-mix(in srgb, var(--amb-warm) 5%, transparent), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Only the scrolling content needs lifting off the wash. The header is
+   already sticky and the nav already fixed, both above z-index 0: giving
+   them `position: relative` here is what un-stuck the whole shell, so the
+   page scrolled the navigation away with it. */
+.view-container {
+  position: relative;
+  z-index: 1;
+}
+
+/* A label is metadata. It should never carry the same weight as the figure
+   beside it - that is most of what makes a screen look cheap. */
+
+/* Air around the drawing: it explains the figure above it and needs room to
+   be read as a line rather than as texture behind the words. */
+
+.hero .chart-note {
+  margin-top: var(--space-xs);
+  font-size: var(--text-label);
+}
+
+/* The subtle surfaces get the proportions the references use: more inner
+   room, a slightly softer corner, and nothing fighting for attention. */
+.bank-card,
+.due-soon,
+.install-card {
+  padding: var(--space-md);
+  border-radius: var(--radius-xl);
+}
+
+.bank-figures .hero-label {
+  font-size: var(--text-meta);
+  color: var(--text-dim);
+}
+
+/* ---------- Summary: the hero holds four things ----------
+   Label, figure, the picture that explains it, one sentence. Everything else
+   true about the month sits underneath, flush on the background. Seven rows
+   inside one card is what stopped the figure reading as the answer. */
+
+/* Stacked label over value, the way the references pair a stat: the label is
+   metadata and looks like it, the value carries the weight. Side by side on
+   one baseline they argue; stacked they read in one glance. */
+.hero-under {
+  display: flex;
+  gap: var(--space-xl);
+  margin: var(--space-sm) var(--space-md) 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.stat-k {
+  font-size: var(--text-micro);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.stat-v {
+  font-size: var(--text-fig-sm);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-work {
+  margin: var(--space-2xs) var(--space-md) 0;
+}
+
+/* Depth carries the hero, not an outline. Over budget the figure and the
+   sentence go red - the warning is in the words and the number, where it
+   belongs, not drawn as a box around everything. */
+
+.hero.level-warning,
+.hero.level-critical {
+  border-color: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+
+.hero.level-over {
+  border-color: color-mix(in srgb, var(--out) 26%, transparent);
+}
+
+/* Room under the figure before the picture starts, and room after it before
+   the sentence: a drawing needs air on both sides to read as a line. */
+.hero .chart-block {
+  margin-top: var(--space-md);
+  margin-bottom: var(--space-2xs);
+}
+
+/* ---------- Plan: the rows explain the bar ----------
+   One dot per row, the same three colours the bar uses. The bar shows the
+   proportion, the row names it and gives the figure: said once each. */
+.seg-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  margin-right: var(--space-2xs);
+  vertical-align: 0.08em;
+}
+
+.seg-must {
+  background: var(--accent);
+}
+
+.seg-flex {
+  background: var(--violet);
+}
+
+.seg-free {
+  background: var(--emerald);
+}
+
+/* A commitment's name and its second line each take one line. "Demo home loan
+   EMI / 7th · Demo Salary Account" was wrapping to four, which turned a list
+   into a wall. The figure and the buttons keep their room. */
+.attention-row .breakdown-label > span:last-child {
+  min-width: 0;
+}
+
+/* The name may take a second line if it needs one - it is the point of the
+   row. Only the metadata under it is held to one line, and that alone was
+   what turned these rows into four. */
+.attention-row .breakdown-label .muted-note {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Recap: the content is louder than the chrome ----------
+   The month picker and Next were filled cyan - the two brightest objects on a
+   screen whose job is to show one insight. Cyan still marks where you are,
+   as a quiet tint rather than a beacon. */
+#view .recap-months .seg-btn.active,
+.segmented .seg-btn.active {
+  background: var(--surface-hi);
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.recap-nav .btn-tiny.primary {
+  background: var(--surface-hi);
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+.tour-box .tour-look { margin: var(--space-2xs) 0 0; text-align: center; }
+
+/* Changing screen fades (5.36) with the browser's view transitions: the screen cross-fades while
+   the header and the tab bar stay exactly where they are. Where the browser has no such thing,
+   nothing here applies and screens swap as before. */
+@supports (view-transition-name: none) {
+  .app-header { view-transition-name: kv-header; }
+  .bottom-nav { view-transition-name: kv-nav; }
+  ::view-transition-group(kv-header), ::view-transition-group(kv-nav),
+  ::view-transition-old(kv-header), ::view-transition-new(kv-header),
+  ::view-transition-old(kv-nav), ::view-transition-new(kv-nav) { animation: none; }
+  ::view-transition-old(root) { animation: kv-out 120ms ease-in both; }
+  ::view-transition-new(root) { animation: kv-in 220ms cubic-bezier(.16, 1, .3, 1) both; }
+}
+@keyframes kv-out { to { opacity: 0; } }
+@keyframes kv-in { from { opacity: 0; } }
+
+
+/* A card named under a bar or beside it (5.10): its name, then its last four
+   digits a shade quieter. Every style uses the same tag. */
+.card-tag { display: inline-grid; gap: 1px; min-width: 0; line-height: 1.2; }
+.card-tag__name, .card-tag__digits { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-tag__digits {  font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+
+/* A chooser that holds a select (Add's account) is the field itself: in a
+   style, the select inside must not be drawn as a second field (5.10). */
+:root[data-style] .k .k-picker--select select { background: none; border: 0; box-shadow: none; }
+
+/* --- Add, arranged as the Tactile mockups do (5.12) ---
+   add.js arrangeAdd() groups the same fields into cards: the amount with
+   the merchant, the category, then account, date and repeats as rows with
+   an icon each. These are the shared bones; each style's sheet paints them. */
+:root[data-style] .k .add-form > .direction-toggle { width: 100%;  }
+:root[data-style] .k .accounts-actions .k-btn--ghost { font-size: 14px; }
+
+/* --- Plan in the styles (5.14, plan-looks.js): the shared bones ---------
+   The steps of the month: a row that scrolls sideways when there are many,
+   each step drawing the stretch of line to the next one (lit once paid), so
+   the line is right however many there are. */
+.pl-top { margin-bottom: var(--k-3); }
+.pl-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 12px; font-size: 13px; color: var(--k-text-2); }
+.pl-legend > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.pl-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; }
+.pl-legend b { font-weight: 700; color: var(--k-text); font-variant-numeric: tabular-nums; }
+.pl-legend small { color: var(--k-text-3); }
+.pl-top .is-negative { color: var(--k-negative); }
+.pl-legend em { flex-basis: 100%; font-style: normal; padding-left: 15px; }
+
+/* --- Coach in the styles (5.16): shared bones ---------------------------- */
+.ct-top { margin-bottom: var(--k-4); }
+
+/* --- Tap a name to see what it means (5.19, js/explain.js) ---------------
+   A quiet dotted line under a name says there is a sentence behind it; the
+   sentence opens in a small bubble beside it. */
+.explainable { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.explainable:focus-visible { outline: 2px solid var(--k-accent, var(--accent)); outline-offset: 2px; border-radius: 4px; }
+.explainable[aria-expanded="true"] { text-decoration-color: currentColor; }
+.explain-pop { position: fixed; z-index: 60; max-width: min(320px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; font: 400 14px/1.45 var(--k-font, inherit); color: var(--k-text, var(--text)); background: var(--k-surface-elev, var(--surface)); border: 1px solid var(--k-border, var(--border)); box-shadow: 0 12px 28px rgb(0 0 0 / 0.35); text-transform: none; letter-spacing: 0; }
+.explain-pop b { font-weight: 650; }
+.explain-pop span { color: var(--k-text-2, var(--text-muted)); }
+@media (prefers-reduced-motion: no-preference) { .explain-pop { animation: explain-in 160ms ease-out both; } }
+@keyframes explain-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* --- For your CA (5.21): the two file buttons --------------------------- */
+.k .ca-card .field, .k .ca-card .muted-note { margin: 0; }
+.k .ca-actions { display: flex; gap: var(--k-3); flex-wrap: wrap; }
+.k .ca-actions .k-btn { flex: 1; gap: 8px; }
+.k .ca-actions svg { width: 16px; height: 16px; }
+
+/* --- Safety (5.43.1): the card for a screen that could not be drawn, and a clock note ------------------ */
+.broken-more { display: flex; gap: var(--space-xs); justify-content: center; flex-wrap: wrap; margin-top: var(--space-sm); }
+.broken-more .btn-secondary { min-height: 44px; }
+.warn-note { color: var(--warn); }
+
+/* Pages are locked: the browser's own sideways overscroll / edge swipe never moves them. */
+html, body { overscroll-behavior-x: none; }

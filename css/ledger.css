@@ -1,0 +1,1015 @@
+/* Kawach 7.0, "Ledger": the look shown in mockups/7.0-ledger (index.html, sky.html, orbs.html), built from those files' own values.
+ *
+ * Haven is still the only style; this sheet is the last one loaded and gives it the Ledger palette, header, sky, tab bar and parts
+ * (buttons, grouped tools, segmented controls, tags, rows, steppers). Everything is written under :root[data-style="haven"] and takes its
+ * colours from the --lg-* tokens below, which also re-point the older --hv-*, --k-* and base tokens so the screens the mockups do not show
+ * (Settings, Import, Coach ...) wear the same colours.
+ */
+
+/* ---------------------------------------------------------------- tokens: night and day */
+html:root[data-style="haven"][data-colour="haven-night"] {
+  --lg-bg: #0A0F1A; --lg-dock: #0D1320; --lg-s1: #111827; --lg-s2: #182236; --lg-s3: #243350; --lg-line: rgba(255, 255, 255, 0.08);
+  --lg-ink: #EAF0FA; --lg-ink2: #A8B4CC; --lg-ink3: #8392AD;
+  --lg-tide: #3FD8C6; --lg-tide-ink: #04231F; --lg-tide-soft: rgba(63, 216, 198, 0.14);
+  --lg-amber: #F4B541; --lg-amber-soft: rgba(244, 181, 65, 0.16); --lg-coral: #FF8080; --lg-coral-soft: rgba(255, 128, 128, 0.14);
+  --lg-ok: #62E3A5; --lg-ok-soft: rgba(98, 227, 165, 0.14); --lg-hero1: #18366A; --lg-hero2: #0E2249; --lg-scrim: rgba(4, 8, 16, 0.62);
+  --lg-blue: #9DB4FF; --lg-seg-on-line: rgba(255, 255, 255, 0.07);
+}
+html:root[data-style="haven"][data-colour="haven-day"] {
+  --lg-bg: #F2F0EA; --lg-dock: #FBFAF7; --lg-s1: #FFFFFF; --lg-s2: #ECE9E1; --lg-s3: #FFFFFF; --lg-line: rgba(16, 24, 40, 0.10);
+  --lg-ink: #101828; --lg-ink2: #475467; --lg-ink3: #5A6578;
+  --lg-tide: #08695F; --lg-tide-ink: #FFFFFF; --lg-tide-soft: rgba(8, 105, 95, 0.12);
+  --lg-amber: #8F5300; --lg-amber-soft: rgba(190, 120, 0, 0.15); --lg-coral: #BB2D2D; --lg-coral-soft: rgba(187, 45, 45, 0.10);
+  --lg-ok: #0D7446; --lg-ok-soft: rgba(13, 116, 70, 0.12); --lg-hero1: #18366A; --lg-hero2: #0E2249; --lg-scrim: rgba(16, 24, 40, 0.40);
+  --lg-blue: #3453C8; --lg-seg-on-line: rgba(16, 24, 40, 0.10);
+}
+
+/* The older token families take the Ledger colours, so every screen is on the same palette. */
+html:root[data-style="haven"][data-colour] {
+  --hv-paper: var(--lg-bg); --hv-sky: var(--lg-bg); --hv-core: var(--lg-s1); --hv-core-2: var(--lg-s1); --hv-shell: transparent; --hv-well: var(--lg-s2);
+  --hv-hair: var(--lg-line); --hv-hair-strong: color-mix(in srgb, var(--lg-ink) 16%, transparent);
+  --hv-ink: var(--lg-ink); --hv-ink-2: var(--lg-ink2); --hv-ink-3: var(--lg-ink3);
+  --hv-link: var(--lg-tide); --hv-good: var(--lg-ok); --hv-good-tile: var(--lg-ok-soft); --hv-bad: var(--lg-coral); --hv-bad-tile: var(--lg-coral-soft);
+  --hv-warn: var(--lg-amber); --hv-warn-tile: var(--lg-amber-soft);
+  --hv-primary: var(--lg-tide); --hv-on-primary: var(--lg-tide-ink); --hv-tab-on: var(--lg-tide); --hv-bar-bg: var(--lg-dock);
+  --hv-fab: var(--lg-tide); --hv-on-fab: var(--lg-tide-ink); --hv-scrim: var(--lg-scrim); --hv-stage: var(--lg-bg);
+  --hv-toast-bg: var(--lg-s3); --hv-blob: var(--lg-tide-soft); --hv-grain-op: 0;
+  --hv-tide-a: var(--lg-tide); --hv-tide-b: color-mix(in srgb, var(--lg-tide) 70%, #fff);
+  --hv-lift: none; --hv-lift-hero: none; --hv-card-edge: transparent;
+  --k-bg: var(--lg-bg); --k-bg-elev: var(--lg-dock); --k-surface: var(--lg-s1); --k-surface-elev: var(--lg-s2); --k-surface-hero: var(--lg-s1); --k-surface-press: var(--lg-s2);
+  --k-text: var(--lg-ink); --k-text-2: var(--lg-ink2); --k-text-3: var(--lg-ink3);
+  --k-hairline: var(--lg-line); --k-border-subtle: var(--lg-line); --k-border: color-mix(in srgb, var(--lg-ink) 14%, transparent);
+  --k-border-emphasis: color-mix(in srgb, var(--lg-ink) 24%, transparent);
+  --k-accent-text: var(--lg-tide); --k-accent-ink: var(--lg-tide-ink); --k-positive: var(--lg-ok); --k-negative: var(--lg-coral); --k-warning: var(--lg-amber);
+  --bg: var(--lg-bg); --bg-elevated: var(--lg-dock); --surface: var(--lg-s1); --surface-alt: var(--lg-s2); --surface-hi: var(--lg-s3);
+  --text: var(--lg-ink); --text-muted: var(--lg-ink2); --text-dim: var(--lg-ink3); --border: var(--lg-line); --border-hi: color-mix(in srgb, var(--lg-ink) 20%, transparent);
+  --accent: var(--lg-tide); --accent-text: var(--lg-tide); --accent-ink: var(--lg-tide-ink); --accent-soft: var(--lg-tide-soft);
+  --in: var(--lg-ok); --out: var(--lg-coral); --warn: var(--lg-amber); --emerald: var(--lg-ok);
+}
+
+/* ---------------------------------------------------------------- the page */
+html:root[data-style="haven"] body { background: var(--lg-bg); color: var(--lg-ink); }
+html:root[data-style="haven"] body::before, html:root[data-style="haven"] body::after { display: none; }
+/* the sky is 112px (mockups/8.0-full) and the header's own box is 62px: the first card starts 14px under the sky, at 126px as in the mockup */
+html:root[data-style="haven"][data-sky-real] .view-container { padding-top: 64px; }
+/* The screens that are not one of the four tabs start a little lower */
+html:root[data-style="haven"][data-sky-real] body:has(.app-header:is([data-hv-view="settings"], [data-hv-view="categories"], [data-hv-view="bills"], [data-hv-view="policies"], [data-hv-view="inbox"], [data-hv-view="appearance"], [data-hv-view="import"], [data-hv-view="recap"], [data-hv-view="coach"], [data-hv-view="setup"])) .view-container { padding-top: 74px; }
+
+/* ---------------------------------------------------------------- the header and the sky behind it */
+html:root[data-style="haven"] .app-header,
+html:root[data-style="haven"] body:has(#view-container.k) .app-header {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: calc(62px + env(safe-area-inset-top)); padding: calc(6px + env(safe-area-inset-top)) 14px 0; background: none; border: 0; box-shadow: none; transition: none;
+}
+html:root[data-style="haven"] .app-header.is-scrolled, html:root[data-style="haven"] body:has(#view-container.k) .app-header.is-scrolled { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-style="haven"] .app-header::after { display: none; }
+html:root[data-style="haven"] .hv-hdr__who { margin-right: auto; display: grid; line-height: 1.1; min-width: 0; }
+html:root[data-style="haven"] .hv-hdr__hi {  color: var(--lg-ink2); line-height: 1.1; }
+html:root[data-style="haven"] body .app-header #view-title, html:root[data-style="haven"] body .app-header h1 {  flex: none;    line-height: 1.1; color: var(--lg-ink); transform: none; }
+html:root[data-style="haven"] .app-header .lg-right { display: flex; align-items: center; gap: 8px; flex: none; }
+/* The sky is 112px behind a 62px header, so while it is open the title and the buttons sit at the bottom of the sky (14px up, as in the mockup)
+   and slide back into the header's box when it folds. The title is the page's own ink: the mockup's sky is as light or as dark as the page. */
+html:root[data-style="haven"][data-sky-real] .app-header, html:root[data-style="haven"][data-sky-real] body:has(#view-container.k) .app-header { align-items: flex-end; }
+html:root[data-style="haven"][data-sky-real] .app-header > :not(.hv-sky) { transform: translateY(36px); transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+html:root[data-style="haven"][data-sky-real] .app-header.lg-fold > :not(.hv-sky) { transform: translateY(-8px); }
+html:root[data-style="haven"][data-sky-real] body .app-header #view-title { color: var(--lg-ink); }
+html:root[data-style="haven"][data-sky-real] body .app-header .hv-hdr__hi { color: var(--lg-ink2); }
+
+.hv-sky { position: absolute; left: 0; right: 0; top: 0; height: calc(112px + env(safe-area-inset-top)); z-index: -1; pointer-events: none; overflow: hidden; contain: paint; max-width: 100%;
+  background: linear-gradient(180deg, var(--sky-top, transparent), var(--sky-hz, transparent));
+  background-size: 100% calc(112px + env(safe-area-inset-top)); background-repeat: no-repeat; transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* The glow round the sun or moon, its own layer so it can fade out before the top edge: the phone's bar above the app is one plain colour (the sky's top),
+   and light that ran up to the edge was cut flat against it. */
+.hv-sky::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 62% 70% at var(--gx, 50%) var(--gy, 80px), var(--glow, transparent), transparent 72%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30px); mask-image: linear-gradient(180deg, transparent 0, #000 30px); }
+.hv-sky i, .hv-sky svg, .hv-sky canvas { position: absolute; display: block; }
+.hv-sky i { border-radius: 50%; }
+.hv-sky__art { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); height: 112px; transition: opacity 200ms ease; }
+.hv-sky__stars { position: absolute; inset: 0; width: 100%; height: 100%; fill: #dbe6ff; opacity: var(--stars, 0); transition: opacity 260ms ease; }
+/* the one hill of the mockup: the bottom 40px of its 112px sky */
+.hv-sky__ridge { left: 0; bottom: 0; width: 100%; height: 40px; transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.hv-sky__far { fill: var(--hill, transparent); }
+/* folded: the sun, the moon and most of the stars go, a slim hill stays */
+.app-header.lg-fold .hv-sky { height: calc(62px + env(safe-area-inset-top)); }
+.app-header.lg-fold .hv-sky__ridge { height: 22px; }
+.app-header.lg-fold .hv-orb { opacity: 0 !important; }
+.app-header.lg-fold .hv-sky__stars { opacity: calc(var(--stars, 0) * 0.5); }
+
+/* the one orb of "Follow the sun" (sized and placed in css/v8.css; the rays, bloom and drawn moon surface of 7.x are gone) */
+.hv-orb { position: absolute; width: 0; height: 0; }
+
+/* ---------------------------------------------------------------- grouped tools in the header */
+.lg-tools { display: flex;   background: var(--lg-s2); box-shadow: inset 0 0 0 1px var(--lg-line); flex: none; }
+.lg-tools > button, .lg-tools > .lg-tool { position: relative;   padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: grid; place-items: center; color: var(--lg-ink2); }
+.lg-tools > button + button::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; background: var(--lg-line); }
+.lg-tools > button::after { content: ""; position: absolute;  }
+.lg-tools > button[aria-pressed="true"] { color: var(--lg-tide); }
+.lg-tools > button:active { background: var(--lg-s3); transform: none; }
+.lg-tools .icon, .lg-tool .icon {   stroke-width: 1.5; }
+.lg-tools svg.hv-ic, .lg-tools .icon { display: block; }
+.lg-back { position: relative;     box-shadow: inset 0 0 0 1px var(--lg-line); border: 0; display: grid; place-items: center; color: var(--lg-ink2); margin-right: 4px; flex: none; }
+.lg-back::after { content: ""; position: absolute;  }
+.lg-coach { position: relative;  padding: 0 12px;  border: 0; background: var(--lg-s2); box-shadow: inset 0 0 0 1px var(--lg-line); display: inline-flex; align-items: center; gap: 6px; font: inherit;   color: var(--lg-ink); }
+.lg-coach::after { content: ""; position: absolute;  }
+.lg-coach .hv-ic { width: 18px; height: 18px; }
+html:root[data-style="haven"] #sync-indicator { flex: none; }
+html:root[data-style="haven"] #space-chip { flex: none; }
+
+/* ---------------------------------------------------------------- the tab bar: one flat bar, the + part of it */
+html:root[data-style="haven"] #tabs.bottom-nav {
+  left: 0; right: 0; bottom: 0;  margin: 0; padding: 0 0 env(safe-area-inset-bottom); border: 0; border-radius: 0; overflow: visible;
+  display: grid;  align-items: stretch;
+   -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 -1px 0 var(--lg-line);
+}
+html:root[data-style="haven"] #tabs .nav-btn {  padding: 0;  align-content: center;    letter-spacing: 0; }
+html:root[data-style="haven"] #tabs .nav-btn > span:not(.nav-icon) {   letter-spacing: 0; }
+html:root[data-style="haven"] #tabs .nav-btn.active .nav-icon { transform: none; }
+html:root[data-style="haven"] #tabs .nav-btn[data-view="add"] { align-self: stretch; margin-top: 0;  align-content: center; }
+html:root[data-style="haven"] #tabs .nav-btn[data-view="add"] .nav-icon {
+    margin-top: 0;  background: var(--lg-tide); color: var(--lg-tide-ink); box-shadow: none;
+}
+html:root[data-style="haven"][data-theme="dark"] #tabs .nav-btn[data-view="add"] .nav-icon { box-shadow: none; }
+html:root[data-style="haven"] #tabs .nav-btn[data-view="add"][data-waiting] .nav-icon::after { top: -5px; right: -5px; }
+/* the lit tab is a short bar on the top edge of the bar, not a pill behind it */
+html:root[data-style="haven"] #tabs .nav-ind {
+  display: block; position: absolute; z-index: 0; left: 0; top: 0; width: 22px; height: 3px; border-radius: 0 0 3px 3px;
+  transform: translateX(calc(var(--bx, 0px) + (var(--bw, 0px) - 22px) / 2)); background: var(--lg-tide); box-shadow: none;
+}
+html:root[data-style="haven"] #tabs .nav-ind.is-ready { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease; }
+@media (max-width: 359px) {
+  html:root[data-style="haven"] #tabs.bottom-nav { left: 0; right: 0; }
+}
+
+/* ================================================================ the parts (mockups/7.0-ledger, css.mjs) ================================================== */
+/* buttons: 44px to touch, a smaller 36px with the same reach */
+:root[data-style=haven] .lg-btn { position: relative;  padding: 0 16px; border: 0; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit;   white-space: nowrap; color: var(--lg-ink); background: none; cursor: pointer; }
+:root[data-style=haven] .lg-btn.sm {  padding: 0 12px;  }
+:root[data-style=haven] .lg-btn.sm::after { content: ""; position: absolute;  }
+:root[data-style=haven] .lg-btn.p { background: var(--lg-tide); color: var(--lg-tide-ink); }
+:root[data-style=haven] .lg-btn.s {   color: var(--lg-ink); }
+:root[data-style=haven] .lg-btn.q { color: var(--lg-tide); padding: 0 8px; }
+:root[data-style=haven] .lg-btn.d {  color: var(--lg-coral); }
+:root[data-style=haven] .lg-btn .icon { width: 18px; height: 18px; }
+:root[data-style=haven] .lg-btn:active { filter: brightness(0.88); transform: translateY(1px); }
+:root[data-style=haven] .lg-btn:disabled { opacity: 0.4; pointer-events: none; }
+:root[data-style=haven] .lg-x { position: relative; width: 36px; height: 36px; padding: 0; border: 0; background: none; border-radius: 10px; display: grid; place-items: center; color: var(--lg-ink2); flex: none; }
+:root[data-style=haven] .lg-x::after { content: ""; position: absolute; inset: -4px -4px; }
+:root[data-style=haven] .lg-x .icon { width: 18px; height: 18px; }
+
+/* segmented controls and the count on a tab */
+:root[data-style=haven] .lg-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px;   background: var(--lg-s2);  }
+:root[data-style=haven] .lg-seg > button, :root[data-style=haven] .lg-seg > b { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit;   color: var(--lg-ink2); cursor: pointer; }
+:root[data-style=haven] .lg-seg > button::after { content: ""; position: absolute;  }
+:root[data-style=haven] .lg-seg > .on {  color: var(--lg-ink);  }
+:root[data-style=haven][data-theme="light"] .lg-seg > .on { box-shadow: 0 0 0 1px var(--lg-line), 0 1px 2px rgba(16, 24, 40, 0.12); }
+:root[data-style=haven] .lg-count { min-width: 18px; height: 18px; padding: 0 5px;  background: var(--lg-amber); color: #2A1A00; font-size: 11px;  display: inline-grid; place-items: center; }
+:root[data-style=haven][data-theme="light"] .lg-count { color: #fff; }
+:root[data-style=haven] .lg-count[hidden] { display: none; }
+
+/* tags say one state in one word */
+:root[data-style=haven] .lg-tag { display: inline-flex; align-items: center; gap: 4px;    font-size: 12px;  background: var(--lg-s2); color: var(--lg-ink2); white-space: nowrap; }
+:root[data-style=haven] .lg-tag .icon, :root[data-style=haven] .lg-tag svg { width: 12px; height: 12px; }
+:root[data-style=haven] .lg-tag.ok { background: var(--lg-ok-soft); color: var(--lg-ok); }
+:root[data-style=haven] .lg-tag.warn { background: var(--lg-amber-soft); color: var(--lg-amber); }
+:root[data-style=haven] .lg-tag.bad { background: var(--lg-coral-soft); color: var(--lg-coral); }
+:root[data-style=haven] .lg-tag.tide { background: var(--lg-tide-soft); color: var(--lg-tide); }
+
+/* the month stepper (in the hero it is translucent; elsewhere it is a flat control) */
+:root[data-style=haven] .lg-stepper { display: flex; align-items: center;  margin: 0; padding: 0;    width: auto; max-width: none; grid-template-columns: none;  }
+:root[data-style=haven] .lg-stepper > button { position: relative;   min-height: 0; padding: 0; border: 0; background: none; border-radius: 0; display: grid; place-items: center;  cursor: pointer; }
+:root[data-style=haven] .lg-stepper > button::after { content: ""; position: absolute;  }
+:root[data-style=haven] .lg-stepper > button:disabled { opacity: 0.3; pointer-events: none; }
+:root[data-style=haven] .lg-stepper > button .icon { width: 18px; height: 18px; }
+:root[data-style=haven] .lg-stepper > span {   padding: 0 2px; white-space: nowrap; color: inherit; }
+:root[data-style=haven] .lg-stepper.flat { background: var(--lg-s2); color: var(--lg-ink); box-shadow: inset 0 0 0 1px var(--lg-line); }
+:root[data-style=haven] .lg-stepper.flat > button { color: var(--lg-ink2); }
+
+/* cards, rows, tiles */
+:root[data-style=haven] .lg-card { margin: 10px 0 0; background: var(--lg-s1);  box-shadow: 0 0 0 1px var(--lg-line); position: relative; color: var(--lg-ink); }
+:root[data-style=haven] .lg-pad { padding: 0 8px; }
+:root[data-style=haven] .lg-ico {    display: grid; place-items: center;   flex: none; }
+:root[data-style=haven] .lg-ico svg { width: 16px; height: 16px; }
+:root[data-style=haven] .lg-row { position: relative; display: grid;  gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: none; font: inherit; text-align: left; color: var(--lg-ink); cursor: pointer; }
+:root[data-style=haven] .lg-row .n { display: block;  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style=haven] .lg-row .n i { font-style: normal; font-weight: 400;   margin-left: 6px; }
+/* Summary's latest payments: the category sits under the name, so a long name can never cut it off (it read "Uncategoris…"). */
+:root[data-style=haven] .hv-lp .lg-row .n i { display: block; margin: 2px 0 0; }
+:root[data-style=haven] .lg-row .amt.in { color: var(--lg-ok); }
+:root[data-style=haven] .hv-lp + .hv-lp .lg-row::before { content: ""; position: absolute;  right: 0; top: 0; height: 1px; background: var(--lg-line); }
+:root[data-style=haven] .lg-more { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px; border: 0; background: none; font: inherit;   text-align: left; cursor: pointer; }
+:root[data-style=haven] .lg-more .icon, :root[data-style=haven] .lg-more svg { width: 16px; height: 16px; }
+:root[data-style=haven] .lg-more--link { height: 40px;  }
+:root[data-style=haven] .lg-pbar { display: block;   background: var(--lg-s2); overflow: hidden; flex: 1; }
+:root[data-style=haven] .lg-pbar > i { display: block; height: 100%;  background: var(--lg-tide); }
+:root[data-style=haven] .lg-calm { margin: 0; padding: 12px 14px; font-size: 14px; color: var(--lg-ink2); }
+
+/* ================================================================ Summary ================================================================== */
+:root[data-style=haven] .lg-screen, :root[data-style=haven] .k details.sum-more, :root[data-style=haven] .lg-install, :root[data-style=haven] .app-header { line-height: 1.3; }
+:root[data-style=haven] .lg-screen.hv-screen { display: block; padding: 0; margin: 0; gap: 0; }
+:root[data-style=haven] .lg-screen > .hv-rise { margin: 10px 0 0; }
+:root[data-style=haven] .lg-screen > .hv-rise:first-child, :root[data-style=haven] .lg-screen > .hv-peek + .hv-rise { margin-top: 4px; }
+:root[data-style=haven] .lg-screen > .hv-rise > .lg-card { margin-top: 0; }
+:root[data-style=haven] .k #dashboard > * { margin-bottom: 0; }
+:root[data-style=haven] .k #dashboard > details.sum-more, :root[data-style=haven] .k #dashboard > .lg-install { margin-top: 10px; }
+
+:root[data-style=haven] .lg-hero { margin: 0;      }
+:root[data-style=haven] .lg-hero .r1 { display: flex; align-items: center; justify-content: space-between;  }
+:root[data-style=haven] .lg-hero .lab {   display: inline-flex; align-items: center; gap: 6px; }
+:root[data-style=haven] .lg-hero .figrow { display: flex; align-items: center; justify-content: space-between;  }
+:root[data-style=haven] .lg-hero .hv-vault__fig {   margin: 0; }
+:root[data-style=haven] .lg-hero .hv-fig .hv-cur {     letter-spacing: 0; vertical-align: baseline; }
+:root[data-style=haven] .lg-hero .tide {   flex: none; cursor: default; }
+:root[data-style=haven] .lg-hero .tide:not([data-mood="watch"]):not([data-mood="low"]) { --hv-tide-a: #3FD8C6; --hv-tide-b: #7FEBDD; }
+:root[data-style=haven][data-theme="dark"] .lg-hero .tide svg { filter: none; }
+/* the water is cut to the shield by clip-path; on a phone's graphics chip that cut was lost while the screen was pulled down (the water showed as a teal block), so the svg's own edge cuts it too */
+:root[data-style=haven] .lg-hero .tide svg { overflow: hidden; }
+:root[data-style=haven] .lg-hero .sub { display: flex; align-items: center; justify-content: space-between; gap: 8px;    min-height: 22px; }
+:root[data-style=haven] .lg-hero .lg-tag { flex: none;   }
+:root[data-style=haven] .lg-hero .hv-vault__cap, :root[data-style=haven] .lg-hero .hv-vault__sleep, :root[data-style=haven] .lg-hero .hv-vault__bank { margin-top: 3px; font-size: 13px;  }
+:root[data-style=haven] .lg-hero .hv-vault__bank { text-wrap: balance; }
+/* The bank line opens into the forecast and the paid-ahead note ("Details", a word and not an arrow). The padding gives the line a 44 px
+   reach; the negative margin keeps it the height of one line. */
+:root[data-style=haven] .lg-hero .hv-vault__more > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; list-style: none; cursor: pointer; padding: 13px 0; margin: -10px 0; }
+:root[data-style=haven] .lg-hero .hv-vault__more > summary::-webkit-details-marker { display: none; }
+:root[data-style=haven] .lg-hero .hv-vault__more > summary u { text-decoration: underline; text-underline-offset: 3px; color: var(--lg-ink2, currentColor); }
+:root[data-style=haven] .lg-hero .hv-vault__more[open] > summary { margin-bottom: -7px; }
+:root[data-style=haven] .lg-hero .hv-vault__eve { display: none; }
+:root[data-style=haven] .lg-hero .lg-chartbox { position: relative;  }
+:root[data-style=haven] .lg-hero svg.lg-chart { display: block; width: 100%; height: auto; }
+:root[data-style=haven] .lg-hero svg.lg-chart { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+:root[data-style=haven] .lg-hero .lg-chartread { position: absolute; left: 6px; top: calc(100% + 2px); margin: 0; padding: 3px 8px; border-radius: 8px;  font-size: 12px; font-weight: 600;  pointer-events: none; }
+:root[data-style=haven] .lg-hero .lg-chartread[hidden] { display: none; }
+:root[data-style=haven] .lg-hero .hv-kept { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+:root[data-style=haven] .lg-hero .stats { display: grid; grid-template-columns: repeat(3, 1fr);   border-top: 1px solid rgba(255, 255, 255, 0.13); }
+:root[data-style=haven] .lg-hero .stats > div { padding: 0 10px; min-width: 0; }
+:root[data-style=haven] .lg-hero .stats > div:first-child { padding-left: 0; }
+:root[data-style=haven] .lg-hero .stats > div + div { border-left: 1px solid rgba(255, 255, 255, 0.13); }
+:root[data-style=haven] .lg-hero .stats span { display: flex; align-items: center; gap: 3px;   }
+:root[data-style=haven] .lg-hero .stats b { display: block;   letter-spacing: -0.01em;  }
+:root[data-style=haven] .lg-hero .hv-kept__cell { padding: 0; }
+:root[data-style=haven] .lg-hero .hv-kept__head { position: relative; display: block; width: 100%; min-height: 0; padding: 0; text-align: left; color: inherit; }
+:root[data-style=haven] .lg-hero .hv-kept__head::after { content: ""; position: absolute; inset: -8px -6px; }
+:root[data-style=haven] .lg-hero .hv-kept__head > span { display: flex; align-items: center; gap: 3px; }
+:root[data-style=haven] .lg-hero .hv-kept__in { padding: 8px 0 2px; }
+:root[data-style=haven] .lg-hero .hv-kept__item { padding: 6px 0 4px; }
+:root[data-style=haven] .lg-hero .hv-kept__left {  opacity: 1; }
+:root[data-style=haven] .lg-hero .closed-note { margin: 8px 0 0; font-size: 13px;  }
+:root[data-style=haven] .lg-hero .hv-medal { display: inline-grid; place-items: center; width: 16px; height: 16px; }
+:root[data-style=haven] .lg-hero .hv-streak {   height: 22px; padding: 0 7px; font-size: 12px; }
+
+/* the goal strip */
+:root[data-style=haven] .lg-goal { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px 11px; border: 0; font: inherit; text-align: left; cursor: pointer; }
+:root[data-style=haven] .lg-goal .lg-ico { width: 30px; height: 30px; }
+:root[data-style=haven] .lg-goal__body { flex: 1; min-width: 0; display: block; }
+:root[data-style=haven] .lg-goal__top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;  color: var(--lg-ink2); }
+:root[data-style=haven] .lg-goal__top > b {   color: var(--lg-ink); }
+:root[data-style=haven] .lg-goal__top > b > span { font-weight: 500; color: var(--lg-ink3); font-size: 13px; }
+:root[data-style=haven] .lg-goal__top > span b { color: var(--lg-ink); font-weight: 650; }
+:root[data-style=haven] .lg-goal__bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--lg-ink2); }
+
+/* Latest and To do: one card, two tabs */
+:root[data-style=haven] .lg-act {  overflow: hidden; }
+:root[data-style=haven] .lg-act [data-lg-panel][hidden] { display: none; }
+:root[data-style=haven] .hv-lp__d { height: 0; overflow: hidden; }
+:root[data-style=haven] .hv-lp__in { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px 10px 50px; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .hv-lp__in b { color: var(--lg-ink); font-weight: 600; }
+:root[data-style=haven] .lg-todo { padding: 0; }
+:root[data-style=haven] .lg-todo .todo-row, :root[data-style=haven] .lg-todo .need-row { position: relative; display: grid;  gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; font: inherit; color: var(--lg-ink); }
+:root[data-style=haven] .lg-todo .todo-row + .todo-row::before, :root[data-style=haven] .lg-todo .need-row + .need-row::before { content: ""; position: absolute; left: 50px; right: 0; top: 0; height: 1px; background: var(--lg-line); }
+:root[data-style=haven] .lg-todo .todo-icon, :root[data-style=haven] .lg-todo .need-row__ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--lg-amber-soft); color: var(--lg-amber); }
+:root[data-style=haven] .lg-todo .todo-row.is-alert .todo-icon, :root[data-style=haven] .lg-todo .todo-row.bill-overdue .todo-icon { background: var(--lg-coral-soft); color: var(--lg-coral); }
+:root[data-style=haven] .lg-todo .todo-icon svg, :root[data-style=haven] .lg-todo .need-row__ic svg { width: 16px; height: 16px; }
+:root[data-style=haven] .lg-todo .todo-text, :root[data-style=haven] .lg-todo .need-row__t { display: block; min-width: 0;   }
+:root[data-style=haven] .lg-todo .todo-text > span:first-child { display: block; overflow-wrap: anywhere; }
+:root[data-style=haven] .lg-todo .todo-text .muted-note { display: block; margin: 2px 0 0; font-size: 12px; line-height: 1.35; font-weight: 400; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-todo .attention-actions .icon-btn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-todo .attention-actions .icon-btn::after { content: ""; position: absolute; inset: -4px; }
+:root[data-style=haven] .lg-todo .todo-row.is-alert .muted-note, :root[data-style=haven] .lg-todo .todo-row.is-soon .muted-note, :root[data-style=haven] .lg-todo .todo-row.bill-overdue .muted-note, :root[data-style=haven] .lg-todo .todo-row.bill-urgent .muted-note { display: block; }
+:root[data-style=haven] .lg-todo .attention-actions { display: flex; align-items: center; gap: 6px; }
+/* Two buttons do not fit beside the words on a narrow phone: they go on their own line under them. */
+:root[data-style=haven] .lg-todo .todo-row:has(.btn-tiny + .btn-tiny) .attention-actions { grid-column: 2 / -1; justify-self: start; margin-top: 2px; }
+/* Not seen yet: a dot on the icon. Seen rows stay, without it (js/todo-seen.js). */
+:root[data-style=haven] .lg-todo .todo-row.is-new .todo-icon { position: relative; }
+:root[data-style=haven] .lg-todo .todo-row.is-new .todo-icon::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--lg-coral); box-shadow: 0 0 0 2px var(--lg-s1); }
+:root[data-style=haven] .lg-todo .btn-tiny, :root[data-style=haven] .lg-todo select.assign-card, :root[data-style=haven] .lg-todo select.assign-lump, :root[data-style=haven] .lg-todo .btn-secondary { position: relative; height: 36px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px;   color: var(--lg-ink); font: inherit; font-size: 14px;  }
+:root[data-style=haven] .lg-todo .btn-tiny::after { content: ""; position: absolute; inset: -4px -2px; }
+:root[data-style=haven] .lg-todo select.assign-card, :root[data-style=haven] .lg-todo select.assign-lump { appearance: none; -webkit-appearance: none; padding-right: 12px; }
+/* A commitment's name can be long: the box stays one size and cuts it short, never widening the row. */
+:root[data-style=haven] .lg-todo select.assign-lump { width: 112px; min-width: 0; text-overflow: ellipsis; }
+:root[data-style=haven] .lg-todo .lg-todo-pre { width: 100%; cursor: pointer; }
+:root[data-style=haven] .lg-todo .lg-todo-go { color: var(--lg-ink3); display: grid; }
+:root[data-style=haven] .lg-todo .lg-todo-go svg { width: 16px; height: 16px; }
+:root[data-style=haven] .lg-todo .sum-needs { padding: 0; }
+:root[data-style=haven] .lg-todo .sum-needs__head, :root[data-style=haven] .lg-todo .section-head { display: none; }
+:root[data-style=haven] .lg-todo .sum-calm { margin: 0; padding: 12px 14px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-todo #attention-section { display: block; }
+
+/* More about this month, and the install card */
+:root[data-style=haven] .k details.sum-more { margin: 10px 0 0; background: var(--lg-s1); border: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--lg-line); }
+:root[data-style=haven] .k details.sum-more > summary { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 14px; gap: 0; list-style: none; cursor: pointer; font-weight: 600; color: var(--lg-ink2); background: none; }
+:root[data-style=haven] .k details.sum-more > summary::-webkit-details-marker { display: none; }
+:root[data-style=haven] .k details.sum-more > summary::after, :root[data-style=haven] .k details.sum-more[open] > summary::after { content: none; }
+:root[data-style=haven] .k details.sum-more > summary .sum-more__t {   color: var(--lg-ink2); }
+:root[data-style=haven] details.sum-more .lg-plus { display: grid; width: 16px; height: 16px; transition: transform 200ms ease; }
+:root[data-style=haven] details.sum-more .lg-plus svg { width: 16px; height: 16px; }
+:root[data-style=haven] details.sum-more[open] .lg-plus { transform: rotate(45deg); }
+:root[data-style=haven] .k details.sum-more > .sum-more__body { padding: 0 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+:root[data-style=haven] .lg-link { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; color: var(--lg-ink); text-align: left; cursor: pointer; }
+:root[data-style=haven] .lg-link .n i { font-style: normal; font-weight: 400; font-size: 13px; color: var(--lg-ink3); margin-left: 6px; }
+:root[data-style=haven] .lg-link svg { width: 16px; height: 16px; color: var(--lg-ink3); }
+:root[data-style=haven] .lg-install { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 8px 8px 12px; margin: 10px 0 0; }
+:root[data-style=haven] .lg-install .lg-ico { width: 30px; height: 30px; }
+:root[data-style=haven] .lg-install__t { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; }
+:root[data-style=haven] .lg-install .install-steps { flex-basis: 100%; margin: 0 0 4px; padding: 0 4px; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-install .install-steps[hidden] { display: none; }
+
+/* ================================================================ Accounts ================================================================== */
+:root[data-style=haven] .lg-hold-wrap { display: block; margin: 0; }
+:root[data-style=haven] .lg-hold { margin: 4px 0 0;  }
+:root[data-style=haven] .lg-hold__row {  justify-content: space-between;  }
+:root[data-style=haven] .lg-hold__row small { display: block;   }
+:root[data-style=haven] .lg-hold__row b { display: block;     font-variant-numeric: tabular-nums; }
+:root[data-style=haven] .lg-mbar {  gap: 3px; height: 8px; margin-top: 8px; }
+:root[data-style=haven] .lg-mbar > i { display: block; border-radius: 4px; min-width: 6px; background: var(--lg-tide); }
+:root[data-style=haven] .lg-mbar > i.owe { background: var(--lg-amber); }
+:root[data-style=haven] .hv-filter.lg-seg {  grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr;    overflow: visible; }
+:root[data-style=haven] .hv-filter.lg-seg > [data-f] { position: relative;  width: auto; min-height: 0;   margin: 0; border: 0;  background: none; box-shadow: none; transform: none; font: inherit;    display: flex; align-items: center; justify-content: center; }
+:root[data-style=haven] .hv-filter.lg-seg > [data-f]::after { content: ""; position: absolute;  }
+:root[data-style=haven] .hv-filter.lg-seg > [data-f].on {    transform: none; }
+:root[data-style=haven][data-theme="light"] .hv-filter.lg-seg > [data-f].on { box-shadow: 0 0 0 1px var(--lg-line), 0 1px 2px rgba(16, 24, 40, 0.12); }
+
+:root[data-style=haven] .lg-acclist {  padding: 0;  }
+:root[data-style=haven] .lg-acclist .account-group-sec { margin: 0; padding: 0; }
+:root[data-style=haven] .lg-acclist .account-group-label { display: none; }
+:root[data-style=haven] .lg-acclist .account-group.k-pane, :root[data-style=haven] .k .lg-acclist .account-group { display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root[data-style=haven] .lg-acclist .account-block { position: relative; margin: 0; border-radius: 0; background: none; box-shadow: none; border: 0; overflow-anchor: none; }
+:root[data-style=haven] .lg-acclist .account-block::before { content: ""; position: absolute;  right: 0; top: 0; height: 1px; background: var(--lg-line); z-index: 1; pointer-events: none; }
+:root[data-style=haven] .lg-acclist .account-block.lg-first::before { display: none; }
+:root[data-style=haven] .lg-acclist .account-block .k-row.account-row, :root[data-style=haven] .lg-acclist .account-block .account-row { position: relative; display: grid;  gap: 10px; align-items: center; width: 100%;   margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--lg-ink); font: inherit; text-align: left; transition: none; }
+:root[data-style=haven] .lg-acclist .account-block.is-open .account-row { background: none; color: var(--lg-ink); }
+:root[data-style=haven] .lg-acclist .account-block.is-open .account-row :is(.k-row__title, .k-row__value, .account-balance) { color: var(--lg-ink); }
+:root[data-style=haven] .lg-acclist .account-block.is-open .account-row .k-row__meta { color: var(--lg-ink2); }
+:root[data-style=haven] .lg-acclist .account-row .k-row__body { display: block; min-width: 0; }
+:root[data-style=haven] .lg-acclist .account-row .k-row__title { display: block;   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--lg-ink); }
+:root[data-style=haven] .lg-acclist .account-row .k-row__meta { display: block; margin-top: 1px;     text-overflow: ellipsis; }
+:root[data-style=haven] .lg-acclist .account-row .account-balance, :root[data-style=haven] .lg-acclist .account-row .k-row__value {   color: var(--lg-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root[data-style=haven] .lg-acclist .account-row .account-row__chev { display: none; }
+:root[data-style=haven] .lg-acclist .account-row[role="button"]:focus-visible, :root[data-style=haven] .lg-acclist .account-row.account-open:focus-visible { outline: 2px solid var(--lg-tide); outline-offset: -2px; }
+:root[data-style=haven] .lg-edge { position: absolute; left: 12px; right: 12px; bottom: 0;   background: var(--lg-s2); }
+:root[data-style=haven] .lg-edge > i { display: block; height: 100%; border-radius: 3px; background: var(--lg-tide); }
+:root[data-style=haven] .lg-edge.warn > i { background: var(--lg-amber); }
+:root[data-style=haven] .lg-acclist .account-note { margin: 0; padding: 6px 12px 8px 50px; border: 0; border-radius: 0; background: var(--lg-amber-soft);  font-size: 12.5px; line-height: 1.3; }
+:root[data-style=haven] .lg-acclist .account-block > .account-detail { margin: 0;   }
+:root[data-style=haven] .lg-acclist .account-block > :not(.account-row):not(.account-detail):not(.account-note) { padding-inline: 12px 12px; }
+:root[data-style=haven] .lg-acclist .account-detail.account-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+:root[data-style=haven] .lg-acclist .account-recent-rows { flex: 1 0 100%; display: block; }
+:root[data-style=haven] .lg-acclist .account-recent-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font: inherit; text-align: left; color: var(--lg-ink); }
+:root[data-style=haven] .lg-acclist .account-recent-row + .account-recent-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--lg-line); }
+:root[data-style=haven] .lg-acclist .account-recent-row .k-row__body { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+:root[data-style=haven] .lg-acclist .account-recent-row .k-row__title { flex: 0 1 auto; font-size: 14px; font-weight: 600; min-width: 0; }
+:root[data-style=haven] .lg-acclist .account-recent-row .k-row__meta { flex: none; margin: 0; font-size: 13px; color: var(--lg-ink3); }
+:root[data-style=haven] .lg-acclist .account-recent-row .k-row__value { font-size: 14px; }
+:root[data-style=haven] .lg-acclist .account-recent-row .k-row__value.in { color: var(--lg-ok); }
+:root[data-style=haven] .lg-acclist .account-see-all { position: relative; display: inline-flex; align-items: center; flex: 1 1 auto; width: auto; min-height: 36px; margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--lg-tide); font: inherit; font-size: 14px;  text-align: left; }
+:root[data-style=haven] .lg-acclist .account-see-all::after { content: ""; position: absolute; inset: -4px -2px; }
+:root[data-style=haven] .lg-acclist .account-actions-inline { display: flex; gap: 6px; flex: none; margin: 2px 0 0; padding: 0; }
+:root[data-style=haven] .lg-acclist .account-actions-inline .k-btn, :root[data-style=haven] .lg-acclist .account-detail .account-actions-inline .k-btn { position: relative; height: 36px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--lg-s1); box-shadow: inset 0 0 0 1px var(--lg-line); color: var(--lg-ink); font: inherit; font-size: 14px; font-weight: 600; }
+:root[data-style=haven] .lg-acclist .account-actions-inline .k-btn::after { content: ""; position: absolute; inset: -4px -2px; }
+:root[data-style=haven] .lg-acclist .account-detail > .totals-row, :root[data-style=haven] .lg-acclist .account-detail .totals-row { padding-block: 6px; font-size: 14px; }
+:root[data-style=haven] .lg-accbtns { display: flex; gap: 8px; margin: 10px 0 0; }
+:root[data-style=haven] .lg-accbtns > .lg-btn { flex: 1; }
+:root[data-style=haven] .lg-accquiet { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; margin: 4px 0 0; }
+:root[data-style=haven] .lg-accquiet select.hv-sortsel { height: 36px; min-height: 36px;  border: 0; background-color: transparent;  background-repeat: no-repeat;  color: var(--lg-ink2); font: inherit; font-size: 14px; font-weight: 600; appearance: none; -webkit-appearance: none; box-shadow: none; border-radius: 8px; }
+:root[data-style=haven] .lg-accquiet .lg-btn.q { padding: 0 4px; }
+:root[data-style=haven] .people-sec .account-group-label { display: block; margin: 14px 4px 6px; font-size: 13px; font-weight: 600; color: var(--lg-ink2); }
+
+/* ================================================================ every card the app draws wears the ledger skin =========================== */
+:root[data-style=haven] .k .totals-card, :root[data-style=haven] .k .tl-card, :root[data-style=haven] .k .tl-list, :root[data-style=haven] .k .k-pane, :root[data-style=haven] .k .add-card,
+:root[data-style=haven] .k .account-group, :root[data-style=haven] .k .hist-day-card, :root[data-style=haven] .k .hist-days-card, :root[data-style=haven] .k .setup-card,
+:root[data-style=haven] .k .sum-needs, :root[data-style=haven] .k .owed-list, :root[data-style=haven] .k .hero, :root[data-style=haven] .k .empty-state, :root[data-style=haven] .k .pl-top, :root[data-style=haven] .k .coach-q {
+  background: var(--lg-s1); border: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--lg-line); margin-inline: 0; color: var(--lg-ink);
+}
+:root[data-style=haven] .k .totals-card .totals-card { box-shadow: none; background: none; margin-inline: 0; }
+:root[data-style=haven] .k .totals-card.plan-month { background: none; box-shadow: none; padding: 0; margin-inline: 0; }
+:root[data-style=haven] .k-icon, :root[data-style=haven] .tl-ibox, :root[data-style=haven] .k .need-row__ic, :root[data-style=haven] .k .k-context__mark {
+  width: 32px; height: 32px; border-radius: 8px; box-shadow: none; color: var(--k-tint, var(--lg-tide)); background: color-mix(in srgb, var(--k-tint, var(--lg-tide)) 16%, transparent);
+}
+:root[data-style=haven] .k-icon svg, :root[data-style=haven] .tl-ibox svg, :root[data-style=haven] .k .need-row__ic svg { width: 16px; height: 16px; }
+:root[data-style=haven] .k .k-context, :root[data-style=haven] .k .warn-card, :root[data-style=haven] .k .attention-row { border-radius: 14px; background: var(--lg-amber-soft); }
+:root[data-style=haven] .k .k-context--alert { background: var(--lg-coral-soft); }
+/* section headings: a small quiet line, with its action on the right */
+:root[data-style=haven] .k .section-head, :root[data-style=haven] .lg-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 2px 6px; min-height: 0; }
+:root[data-style=haven] .k .section-head h3, :root[data-style=haven] .lg-sec h2, :root[data-style=haven] #view-container .section-head h3 { margin: 0;     }
+:root[data-style=haven] .lg-addlink, :root[data-style=haven] .lg-linkbtn { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--lg-tide); cursor: pointer; white-space: nowrap; }
+:root[data-style=haven] .lg-addlink::after, :root[data-style=haven] .lg-linkbtn::after { content: ""; position: absolute; inset: -4px -6px; }
+:root[data-style=haven] .lg-addlink .icon, :root[data-style=haven] .lg-linkbtn .icon { width: 14px; height: 14px; }
+:root[data-style=haven] .lg-btn.block { width: 100%; }
+/* the order of a list: a small tag that opens the choices */
+
+/* ================================================================ Plan ===================================================================== */
+:root[data-style=haven] .lg-monthbox.hv-screen { display: block; margin: 0; padding: 0; }
+:root[data-style=haven] .lg-monthbox .hv-sum { margin: 10px 0 0; padding: 12px 14px; }
+:root[data-style=haven] .lg-month__h { display: flex; justify-content: space-between; align-items: baseline; }
+:root[data-style=haven] .lg-month__h h2 { margin: 0;     }
+:root[data-style=haven] .lg-month__h span { font-size: 12px; color: var(--lg-ink3); }
+:root[data-style=haven] .hv-sum__bar { display: flex; gap: 3px; height: 12px; margin-top: 8px; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+:root[data-style=haven] .hv-sum__bar > i { display: block; height: 100%; border-radius: 4px; min-width: 6px;  }
+:root[data-style=haven] .hv-sum__bar > i.b { background: var(--lg-amber); }
+:root[data-style=haven] .hv-sum__bar > i.c { background: var(--lg-tide); }
+:root[data-style=haven] .hv-sum__keys { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; gap: 0; }
+:root[data-style=haven] .hv-sum__keys > button { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 0 10px; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; font: inherit; color: var(--lg-ink); cursor: pointer; }
+:root[data-style=haven] .hv-sum__keys > button:first-child { padding-left: 0; }
+:root[data-style=haven] .hv-sum__keys > button::after { content: ""; position: absolute; inset: -6px -2px; }
+:root[data-style=haven] .hv-sum__keys > button > span { display: flex; align-items: center; gap: 6px;   }
+:root[data-style=haven] .hv-sum__keys > button > span > i { width: 8px; height: 8px; border-radius: 3px; flex: none; background: var(--lg-ok); }
+:root[data-style=haven] .hv-sum__keys > button > span > i.b { background: var(--lg-amber); }
+:root[data-style=haven] .hv-sum__keys > button > span > i.c { background: var(--lg-tide); }
+:root[data-style=haven] .hv-sum__keys > button > b { display: block; margin-top: 1px;   letter-spacing: -0.01em; }
+:root[data-style=haven] .hv-sum__keys > button.on { box-shadow: none; }
+:root[data-style=haven] .hv-sum__keys > button.on > b { text-decoration: underline; text-decoration-color: var(--lg-tide); text-underline-offset: 4px; text-decoration-thickness: 2px; }
+
+:root[data-style=haven] .lg-clist { margin: 0; padding: 0; overflow: hidden; }
+:root[data-style=haven] .lg-clist .hv-clabel { margin: 0;      }
+:root[data-style=haven] .lg-clist .hv-clabel[hidden] { display: none; }
+:root[data-style=haven] .lg-clist .hv-bill { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0;  border: 0; border-radius: 0; background: none;  }
+:root[data-style=haven] .lg-clist .hv-bill::before { content: ""; position: absolute; left: 50px; right: 0; top: 0; height: 1px; background: var(--lg-line); pointer-events: none; z-index: 1; }
+:root[data-style=haven] .lg-clist .hv-clabel + .hv-bill::before, :root[data-style=haven] .lg-clist > .hv-bill:first-child::before { display: none; }
+:root[data-style=haven] .lg-clist .hv-bill[hidden] { display: none; }
+:root[data-style=haven] .lg-clist .hv-bill__open.lg-row { grid-template-columns: 28px minmax(0, 1fr) 84px; min-height: 44px; padding: 0 12px; color: var(--lg-ink); }
+/* A bill's name and its capsule share the middle column: side by side when both fit, the capsule under the name when they do not, and the
+   name is never cut (8.6.1: "Gamma Subs…"; between 361 and 390 wide the name had 49 to 78 px). */
+:root[data-style=haven] .lg-clist .lg-nt { display: flex; align-items: center; gap: 10px; min-width: 0; padding-block: 8px; }
+:root[data-style=haven] .lg-clist .lg-nt > .n { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style=haven] .lg-clist .lg-nt > .lg-tag { margin-left: auto; }
+/* the capsule (tick and day, Skipped, Late) always ends at the same place and starts no earlier than 64px before it: a column of them reads straight */
+:root[data-style=haven] .lg-clist .hv-bill__open .lg-tag { justify-self: end; min-width: 64px; justify-content: center; white-space: nowrap; }
+:root[data-style=haven] .lg-clist .hv-bill__open.lg-row.two { grid-template-columns: 28px minmax(0, 1fr) auto;   }
+:root[data-style=haven] .lg-clist .hv-bill__open .amt { min-width: 0; text-align: right; font-weight: 650; white-space: nowrap; }
+:root[data-style=haven] .lg-clist .hv-bill__open .nm { display: block; min-width: 0; }
+:root[data-style=haven] .lg-clist .hv-bill__open .nm .n { display: block;  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style=haven] .lg-clist .hv-bill__open .nm .m { display: block; margin-top: 1px; font-size: 12px; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-clist .hv-bill__open .nm .m.bad { color: var(--lg-coral); }
+:root[data-style=haven] .lg-tag .lg-tick { display: inline-grid; width: 12px; height: 12px; }
+:root[data-style=haven] .lg-tag .lg-tick svg { width: 12px; height: 12px; }
+:root[data-style=haven] .lg-clist .hv-paycheck { position: relative; display: grid; place-items: center; width: 36px; height: 36px; margin: 0 8px 0 0; padding: 0; border: 0; border-radius: 10px; background: var(--lg-s2); box-shadow: inset 0 0 0 1px var(--lg-line); color: var(--lg-tide); }
+:root[data-style=haven] .lg-clist .hv-paycheck::after { content: ""; position: absolute; inset: -4px -4px; }
+:root[data-style=haven] .lg-clist .hv-paycheck .hv-ic { width: 18px; height: 18px; }
+:root[data-style=haven] .lg-clist .hv-paycheck-gap { display: none; width: 44px; }
+:root[data-style=haven] .lg-clist:has(.hv-paycheck) .hv-paycheck-gap { display: block; }
+:root[data-style=haven] .lg-clist .hv-bill--aside .lg-edge { left: 12px; right: 12px; bottom: 0; }
+:root[data-style=haven] .lg-clist .hv-bill--aside .hv-paycheck-gap { display: none !important; }
+:root[data-style=haven] .lg-clist .hv-bill--aside { grid-template-columns: minmax(0, 1fr); }
+:root[data-style=haven] .lg-clist .hv-bill--aside .lg-edge > i { background: var(--lg-tide); }
+:root[data-style=haven] .lg-clist .hv-bill--aside .lg-edge.warn > i { background: var(--lg-coral); }
+:root[data-style=haven] .lg-clist .hv-usedline { height: 3px; margin: 0; }
+/* One amount, one payment (8.7): the yearly premiums as one row; opened, each cost on its own line and the one button that moves them. */
+:root[data-style=haven] .lg-clist .hv-group { position: relative; }
+:root[data-style=haven] .lg-clist .hv-group::before { content: ""; position: absolute; left: 50px; right: 0; top: 0; height: 1px; background: var(--lg-line); pointer-events: none; z-index: 1; }
+:root[data-style=haven] .lg-clist .hv-clabel + .hv-group::before { display: none; }
+:root[data-style=haven] .lg-clist .hv-group summary.hv-bill__open { width: 100%; list-style: none; }
+:root[data-style=haven] .lg-clist .hv-group summary::-webkit-details-marker { display: none; }
+:root[data-style=haven] .lg-clist .hv-group__in { margin: 4px 12px 8px; padding: 0 12px; border-radius: 12px; background: var(--lg-s2); }
+:root[data-style=haven] .lg-clist .hv-group__in .hv-in::before { left: 0; }
+:root[data-style=haven] .lg-clist .hv-group__in .hv-in:first-child::before { display: none; }
+:root[data-style=haven] .lg-clist .hv-group__in .hv-in__row { width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; min-height: 44px; padding: 6px 0; font-size: 14px; color: var(--lg-ink); }
+:root[data-style=haven] .lg-clist .hv-group__in .hv-in__row .nm .n { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+:root[data-style=haven] .lg-clist .hv-group__move { display: block; width: calc(100% - 24px); min-height: 44px; margin: 4px 12px 12px; padding: 8px 12px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; background: var(--lg-tide); color: var(--lg-tide-ink); cursor: pointer; }
+:root[data-style=haven] .lg-clist .hv-group__done { margin: 0; padding: 4px 16px 12px; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] #plan-add-btn { margin-top: 10px; }
+
+:root[data-style=haven] .lg-months { margin: 0; padding: 12px 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+:root[data-style=haven] .lg-months--one { grid-template-columns: minmax(0, 1fr); }
+:root[data-style=haven] .lg-m { min-width: 0; }
+:root[data-style=haven] .lg-m .mn { display: block; font-size: 12px; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-m b { display: block; margin: 1px 0 6px;   }
+:root[data-style=haven] .lg-m.over b { color: var(--lg-coral); }
+:root[data-style=haven] .lg-m.over .lg-pbar > i { background: var(--lg-coral); }
+:root[data-style=haven] .lg-m .cap { display: block; margin-top: 4px; font-size: 12px; color: var(--lg-ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style=haven] .hv-plan-forecast.hv-screen { display: block; margin: 0; padding: 0; }
+:root[data-style=haven] .hv-plan-forecast .lg-sec { margin-top: 14px; }
+:root[data-style=haven] .hv-plan-forecast .hv-notes { margin: 8px 2px 0; }
+:root[data-style=haven] .hv-plan-forecast .hv-monthnote { margin: 0 0 6px; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-yearlist { margin: 10px 0 0; padding: 0; overflow: hidden; }
+:root[data-style=haven] .lg-yrow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px 11px; }
+:root[data-style=haven] .lg-yrow + .lg-yrow::before { content: ""; position: absolute; left: 12px; right: 0; top: 0; height: 1px; background: var(--lg-line); }
+:root[data-style=haven] .lg-yrow .n {  font-size: 14px; }
+:root[data-style=haven] .lg-yrow .n i { display: block; font-style: normal; font-weight: 400; font-size: 12px; color: var(--lg-ink2); }
+:root[data-style=haven] .lg-yrow b {  font-size: 14px; }
+:root[data-style=haven] .lg-yrow.over b { color: var(--lg-coral); }
+:root[data-style=haven] .lg-yrow .lg-edge > i { background: var(--lg-tide); }
+:root[data-style=haven] .lg-yrow.over .lg-edge > i { background: var(--lg-coral); }
+
+/* the budget each month */
+:root[data-style=haven] .k .pl-top { margin: 10px 0 0; padding: 12px 14px; }
+:root[data-style=haven] .pl-top .tl-top { display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
+:root[data-style=haven] .pl-top .tl-period { font-size: 12px; color: var(--lg-ink3); }
+:root[data-style=haven] .pl-top .tl-big {   letter-spacing: -0.03em; margin: 2px 0 8px; line-height: 1.2; color: var(--lg-ink); }
+:root[data-style=haven] .pl-top .tl-big .is-negative { color: var(--lg-coral); }
+:root[data-style=haven] .pl-top .pl-seg { display: flex; gap: 3px; height: 12px; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+:root[data-style=haven] .pl-top .pl-seg > i { display: block; height: 100%; border-radius: 4px; min-width: 6px;  }
+:root[data-style=haven] .pl-top .pl-seg > i.is-flex, :root[data-style=haven] .pl-legend i.is-flex { background: var(--lg-amber); }
+:root[data-style=haven] .pl-top .pl-seg > i.is-free, :root[data-style=haven] .pl-legend i.is-free { background: var(--lg-tide); }
+:root[data-style=haven] .pl-top .pl-seg > i.is-saved, :root[data-style=haven] .pl-legend i.is-saved { background: var(--lg-ok); }
+:root[data-style=haven] .pl-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-top: 10px; gap: 0; }
+:root[data-style=haven] .pl-legend > span { display: block; min-width: 0; padding: 0 10px; font-size: 12px; color: var(--lg-ink2); }
+:root[data-style=haven] .pl-legend > span:first-child { padding-left: 0; }
+:root[data-style=haven] .pl-legend > span > i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 3px;  }
+:root[data-style=haven] .pl-legend em { display: block; font-style: normal; }
+:root[data-style=haven] .pl-legend em b { display: block; margin-top: 1px;   color: var(--lg-ink); }
+:root[data-style=haven] .pl-top .tl-line { display: none; }
+:root[data-style=haven] .k .plan-sums { margin: 10px 0 0; padding: 4px 14px 10px; }
+:root[data-style=haven] .plan-sums__head { margin: 10px 0 4px;    }
+
+/* goals and insurance */
+:root[data-style=haven] .plan-goals .section-head, :root[data-style=haven] .plan-ins .section-head { margin-top: 14px; }
+:root[data-style=haven] .plan-goals .goals-list { display: grid; gap: 8px; }
+:root[data-style=haven] .lg-card.goal-card { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; }
+:root[data-style=haven] .goal-card .lg-ico { width: 30px; height: 30px; }
+:root[data-style=haven] .goal-card .goal-text { flex: 1; min-width: 0; display: block; }
+:root[data-style=haven] .goal-card .goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .goal-card .goal-name {   color: var(--lg-ink); }
+:root[data-style=haven] .goal-card .lg-pbar { margin-top: 6px; }
+:root[data-style=haven] .goal-card .muted-note { display: block; margin-top: 4px; font-size: 12px; color: var(--lg-ink2); }
+:root[data-style=haven] .goal-card .goal-delete { position: relative; width: 36px; height: 36px; flex: none; border: 0; background: none; color: var(--lg-ink3); display: grid; place-items: center; }
+:root[data-style=haven] .goal-card .goal-delete::after { content: ""; position: absolute; inset: -4px -2px; }
+:root[data-style=haven] .plan-ins .lg-card { margin: 0; overflow: hidden; }
+:root[data-style=haven] .plan-ins .lg-card + .lg-card { margin-top: 10px; }
+:root[data-style=haven] .lg-row .nm { display: block; min-width: 0; }
+:root[data-style=haven] .lg-row .nm .n { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style=haven] .lg-row .nm .m { display: block; margin-top: 1px;     text-overflow: ellipsis; }
+:root[data-style=haven] .lg-card, :root[data-style=haven] .lg-sec, :root[data-style=haven] .lg-months, :root[data-style=haven] .hv-notes { line-height: 1.3; }
+:root[data-style=haven] .lg-clist .hv-bill, :root[data-style=haven] .lg-clist.hv-clist .hv-bill + .hv-bill, :root[data-style=haven] .lg-clist .hv-clabel + .hv-bill { min-height: 0; max-height: none; box-shadow: none; padding: 0; gap: 0; }
+:root[data-style=haven] .lg-clist .hv-bill--aside { padding: 0; }
+:root[data-style=haven] .lg-clist .hv-bill .hv-bill__open { display: grid; }
+.lg-pick { position: relative; display: inline-flex; align-items: center; height: 22px; border-radius: 7px; background: var(--lg-s2); }
+.lg-pick::after { content: ""; position: absolute; right: 8px; top: 50%; width: 5px; height: 5px; margin-top: -4px; border: solid var(--lg-ink2); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); pointer-events: none; }
+:root[data-style=haven] .lg-pick select.sort-pick, :root[data-style=haven] .lg-pick select#plan-sort { position: relative; height: 36px; min-height: 36px; width: auto; margin: -7px 0; padding: 0 24px 0 10px; border: 0; border-radius: 7px; box-shadow: none; background: transparent; background-image: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--lg-ink2); appearance: none; -webkit-appearance: none; }
+:root[data-style=haven] .lg-accquiet select.hv-sortsel { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23A8B4CC' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>"); background-size: 12px; background-position: right 4px center; padding: 0 22px 0 4px; }
+:root[data-style=haven][data-theme="light"] .lg-accquiet select.hv-sortsel { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475467' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>"); }
+:root[data-style=haven] .lg-monthbox .hv-sum { display: block; gap: 0; }
+:root[data-style=haven] .lg-monthbox .hv-sum__keys > button { margin: 0; }
+:root[data-style=haven] .k .section-head { min-height: 22px; }
+:root[data-style=haven] .pl-top .explainable, :root[data-style=haven] .plan-sums .explainable { text-decoration: none; cursor: default; }
+:root[data-style=haven] .pl-top .pl-seg { padding: 0; margin: 0; }
+:root[data-style=haven] .pl-legend > span, :root[data-style=haven] .pl-legend em { text-align: left; padding-block: 0; }
+:root[data-style=haven] .pl-legend em { padding-inline: 0; }
+:root[data-style=haven] #view-container .plan-sums .plan-sums__head { margin: 10px 0 4px;     }
+
+/* ================================================================ History ================================================================== */
+/* the month stepper is drawn in the header's group (js/haven-ui.js puts it there) */
+:root[data-style=haven] .app-header #hist-month.hist-month { display: flex; align-items: center;  width: auto; margin: 0; padding: 0;    color: var(--lg-ink); }
+:root[data-style=haven] .app-header #hist-month .hist-month-name {  display: grid; place-items: center; padding: 0 2px;   color: var(--lg-ink); background: none; box-shadow: none; white-space: nowrap; }
+:root[data-style=haven] .app-header #hist-month > button { position: relative;   min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: grid; place-items: center; color: var(--lg-ink2); }
+:root[data-style=haven] .app-header #hist-month > button::after { content: ""; position: absolute;  }
+:root[data-style=haven] .app-header #hist-month > button:disabled { opacity: 0.3; }
+:root[data-style=haven] .app-header #hist-month > button .icon { width: 18px; height: 18px; }
+
+:root[data-style=haven] .lg-ringcard { margin: 10px 0 0; padding: 12px 14px; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: center; line-height: 1.3; }
+:root[data-style=haven] .lg-ringcard[hidden] { display: none; }
+:root[data-style=haven] .lg-ringcard .hv-ring__wrap { position: relative; width: 104px; height: 104px; }
+:root[data-style=haven] .lg-ringcard .hv-ring__svg { display: block; width: 104px; height: 104px; transform: none; }
+:root[data-style=haven] .lg-ringcard .hv-ring__arc { stroke-width: 12; }
+:root[data-style=haven] .lg-ringcard .hv-ring__arc.on { stroke-width: 14; }
+:root[data-style=haven] .lg-ringcard .hv-ring__arc { cursor: pointer; transition: opacity 200ms; }
+:root[data-style=haven] .lg-ringcard .hv-ring__arc.dim { opacity: 0.3; }
+:root[data-style=haven] .lg-ringcard .hv-ring__mid { position: absolute; inset: 0; padding: 0; display: grid; place-content: center; text-align: center; gap: 0; pointer-events: none; }
+:root[data-style=haven] .lg-ringcard .hv-ring__mid b { font-size: 16px;  color: var(--lg-ink); letter-spacing: -0.01em; }
+:root[data-style=haven] .lg-ringcard .hv-ring__mid span { max-width: 62px; margin: 0 auto; font-size: 11px; line-height: 1.15; color: var(--lg-ink2); overflow-wrap: anywhere; }
+:root[data-style=haven] .lg-legend { display: grid; gap: 0; font-size: 13px; min-width: 0; }
+:root[data-style=haven] .lg-legend .hv-ring__badge { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; font: inherit;  color: var(--lg-ink2); cursor: pointer; transition: opacity 200ms; }
+/* The row is 30px tall to read; the finger still gets 44px (7px of invisible reach above and below, shared with the next row). */
+:root[data-style=haven] .lg-legend .hv-ring__badge::after { content: ""; position: absolute; inset: -7px -4px; }
+:root[data-style=haven] .lg-legend .hv-ring__badge > i { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+:root[data-style=haven] .lg-legend .hv-ring__badge > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:root[data-style=haven] .lg-legend .hv-ring__badge > b {  color: var(--lg-ink); }
+:root[data-style=haven] .lg-legend .hv-ring__badge.dim { opacity: 0.4; }
+:root[data-style=haven] .lg-legend .hv-ring__badge.on > span { color: var(--lg-ink); }
+:root[data-style=haven] .lg-legend .hv-ring__badge.on { transform: none; }
+:root[data-style=haven] .lg-lin { display: flex; justify-content: space-between; border-top: 1px solid var(--lg-line); padding-top: 6px; }
+:root[data-style=haven] .lg-lin span { color: var(--lg-ink2); }
+:root[data-style=haven] .lg-lin b { color: var(--lg-ok); font-weight: 650; }
+
+:root[data-style=haven] .k .hist-top { display: flex; gap: 8px; margin: 10px 0 0; align-items: center; }
+:root[data-style=haven] .lg-search { position: relative; flex: 1; min-width: 0;  display: flex; align-items: center; gap: 8px; padding: 0 12px;  background: var(--lg-s1);  color: var(--lg-ink3); }
+:root[data-style=haven] .lg-search .icon { width: 18px; height: 18px; flex: none; }
+:root[data-style=haven] .lg-search input.hist-search { flex: 1; min-width: 0; height: 36px; min-height: 36px; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--lg-ink); font: inherit; font-size: 15px; outline: none; }
+:root[data-style=haven] .lg-search input.hist-search::placeholder { color: var(--lg-ink3); }
+:root[data-style=haven] .lg-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--lg-tide); }
+:root[data-style=haven] .lg-ib { position: relative; width: 40px; height: 40px; flex: none; padding: 0; border: 0;  display: grid; place-items: center;   color: var(--lg-ink2); cursor: pointer; }
+:root[data-style=haven] .lg-ib::after { content: ""; position: absolute; inset: -2px; }
+:root[data-style=haven] .lg-ib .icon { width: 18px; height: 18px; }
+:root[data-style=haven] .lg-ib[aria-pressed="true"] { color: var(--lg-tide); box-shadow: inset 0 0 0 1.5px var(--lg-tide); }
+:root[data-style=haven] .k .hist-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; align-items: center; }
+:root[data-style=haven] .hist-chips .lg-tag { position: relative;   border: 0; font: inherit;   cursor: pointer; }
+:root[data-style=haven] .hist-chips .lg-tag::after { content: ""; position: absolute; inset: -9px -2px; }
+:root[data-style=haven] .hist-chips .lg-tag[hidden] { display: none; }
+:root[data-style=haven] .hist-chips .hist-needs.on { box-shadow: inset 0 0 0 1.5px var(--lg-amber); }
+:root[data-style=haven] .hist-charts .icon { width: 12px; height: 12px; transition: transform 200ms; }
+:root[data-style=haven] .hist-charts[aria-expanded="true"] .icon { transform: rotate(180deg); }
+:root[data-style=haven] .hist-chips .lg-pick { height: 26px; border-radius: 6px; }
+:root[data-style=haven] .hist-chips .lg-pick select { position: relative; height: 36px; min-height: 36px; width: auto; margin: -5px 0; padding: 0 22px 0 9px; border: 0; border-radius: 6px; box-shadow: none; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--lg-ink2); appearance: none; -webkit-appearance: none; max-width: 150px; }
+:root[data-style=haven] .hist-chips .lg-pick::after { right: 8px; }
+:root[data-style=haven] .k .hv-histfold { margin: 8px 0 0; }
+
+:root[data-style=haven] .k #txn-list.hist-list { margin: 6px 0 0; background: var(--lg-s1); border-radius: 14px; box-shadow: 0 0 0 1px var(--lg-line); overflow: hidden; padding: 0; }
+:root[data-style=haven] .k #txn-list.hist-list:empty { display: none; }
+:root[data-style=haven] .k .hist-day { margin: 0; }
+:root[data-style=haven] .k .hist-day-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 10px 16px 4px;   letter-spacing: 0;  }
+:root[data-style=haven] .k .hist-day-head .in, :root[data-style=haven] .k .hist-day-head .out { color: var(--lg-ink2); }
+:root[data-style=haven] .k .hist-day-card { margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; }
+:root[data-style=haven] .k .hist-month-head { margin: 10px 16px 0;     }
+:root[data-style=haven] .hist-row { position: relative; padding: 0; background: none; }
+:root[data-style=haven] .hist-row + .hist-row::before { content: ""; position: absolute;  right: 0; top: 0; height: 1px; background: var(--lg-line); pointer-events: none; z-index: 1; }
+:root[data-style=haven] .hist-row .hist-line { padding: 0; }
+:root[data-style=haven] .hist-row .hist-main { display: grid;  gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; font: inherit; color: var(--lg-ink); }
+:root[data-style=haven] .hist-row .hist-text { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+:root[data-style=haven] .hist-row .hist-name { flex: 0 1 auto; min-width: 0;    overflow: hidden; text-overflow: ellipsis; color: var(--lg-ink); }
+:root[data-style=haven] .hist-row .hist-sub {  min-width: 0; margin: 0;  font-weight: 400;    text-overflow: ellipsis; }
+:root[data-style=haven] .hist-row .hist-sub-text { overflow: hidden; text-overflow: ellipsis; }
+:root[data-style=haven] .hist-row .txn-amount {   color: var(--lg-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root[data-style=haven] .hist-row .txn-amount.in { color: var(--lg-ok); }
+:root[data-style=haven] .hist-row .txn-amount.muted { color: var(--lg-ink3); }
+/* A purchase and the refund that undid it: a "Refunded" or "Refund" tag under the name says so (js/views/transactions.js); the icon is
+   fainter and the amount quieter. The words are never faded: that fell to 2.5 to 1. */
+:root[data-style=haven] .hist-row.is-cancelled .txn-amount, :root[data-style=haven] .hist-row.is-cancelled .txn-amount.in { color: var(--lg-ink2); }
+:root[data-style=haven] .hist-row.is-cancelled .lg-ico { opacity: .5; }
+:root[data-style=haven] .hist-row .lg-ico { width: 28px; height: 28px; }
+:root[data-style=haven] .hist-row.open { background: var(--lg-s2); }
+:root[data-style=haven] .hist-row.open .hist-sub { white-space: normal; }
+:root[data-style=haven] .hist-row .hist-text { flex-direction: row; }
+/* 30px for a name on one line, taller when a long one wraps (7.16: "Cash withdrawal", an EMI's name): a fixed 30px let a wrapped name run into the row below. */
+:root[data-style=haven] .lg-legend .hv-ring__badge { min-height: 30px; height: auto; }
+:root[data-style=haven] .app-header #hist-month > button { min-width: 0; }
+:root[data-style=haven] .hv-histfold > summary { display: none; }
+:root[data-style=haven] .lg-ringcard { margin-top: 3px; }
+
+/* ================================================================ the + sheet ============================================================== */
+:root[data-style=haven] .hv-scrim { background: var(--lg-scrim); }
+:root[data-style=haven] .hv-sheet { left: 0; right: 0; bottom: 0; max-height: calc(100dvh - 24px); overflow: auto;    padding: 0; color: var(--lg-ink); line-height: 1.3; }
+:root[data-style=haven] .hv-sheet .hv-shell { padding: 0; border-radius: inherit; background: none; box-shadow: none; }
+:root[data-style=haven] .hv-sheet .hv-core { padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: inherit; background: none; box-shadow: none; }
+:root[data-style=haven] .hv-sheet .hv-grip { display: block; width: 36px; height: 4px;  border-radius: 2px;   }
+:root[data-style=haven] .hv-sheet__head { position: static; height: 0; margin: 0; padding: 0; }
+:root[data-style=haven] .hv-sheet__head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root[data-style=haven] .hv-sheet #hv-close { position: absolute; top: 8px; right: 10px; width: 32px; height: 32px; border: 0; border-radius: 10px; background: var(--lg-s2); box-shadow: inset 0 0 0 1px var(--lg-line); color: var(--lg-ink2); z-index: 2; }
+:root[data-style=haven] .hv-sheet #hv-close::before { inset: -6px; }
+:root[data-style=haven] .hv-sheet .hv-core { padding-top: 34px; }
+:root[data-style=haven] .hv-sheet .hv-grip { position: absolute; top: 8px; left: 50%; margin: 0 0 0 -18px; }
+:root[data-style=haven] .hv-sheet .hv-addform { gap: 10px; }
+:root[data-style=haven] .hv-addrow.hv-addways { display: flex; gap: 8px; }
+:root[data-style=haven] .hv-addways .lg-btn { flex: 1; padding: 0 6px; }
+:root[data-style=haven] .hv-addways .lg-btn .icon { width: 16px; height: 16px; }
+:root[data-style=haven] .hv-addways .hv-count { margin-left: 4px; }
+
+/* which way the money went: a segmented control */
+:root[data-style=haven] .hv-addform .direction-toggle { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px;   background: var(--lg-s2);  }
+:root[data-style=haven] .hv-addform .direction-toggle .dir-btn { position: relative; z-index: 1; min-height: 0;  padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit;   color: var(--lg-ink2); }
+:root[data-style=haven] .hv-addform .direction-toggle .dir-btn::after { content: ""; position: absolute; inset: -3px 0; }
+:root[data-style=haven] .hv-addform .direction-toggle .dir-btn.active { color: var(--lg-ink); background: none; box-shadow: none; }
+:root[data-style=haven] .hv-addform .direction-toggle .seg-pill, :root[data-style=haven] .k .has-pill .seg-pill {   border: 0;  }
+:root[data-style=haven][data-theme="light"] .hv-addform .direction-toggle .seg-pill { box-shadow: 0 0 0 1px var(--lg-line), 0 1px 2px rgba(16, 24, 40, 0.12); }
+
+/* the amount, plain and big */
+:root[data-style=haven] .hv-addform .hv-amountbig { min-height: 0; height: auto; padding: 10px 0 8px; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; justify-content: center; align-items: baseline; gap: 4px; }
+:root[data-style=haven] .hv-addform .hv-amountbig .val {   letter-spacing: -0.03em; color: var(--lg-ink); caret-color: var(--lg-tide); }
+:root[data-style=haven] .hv-addform .hv-amountbig .hv-cur {   color: var(--lg-ink2); }
+:root[data-style=haven] .hv-addform .hv-words { min-height: 0; text-align: center; font-size: 12px; color: var(--lg-ink3); }
+:root[data-style=haven] .hv-addform .hv-words:empty { display: none; }
+
+/* the categories used lately, as tags */
+:root[data-style=haven] .hv-addform .k-quick.hv-chips { display: flex; gap: 6px; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; }
+:root[data-style=haven] .hv-addform .k-quick__chip.hv-chip { position: relative; display: inline-flex; align-items: center; gap: 4px;  min-height: 0; padding: 0 10px; border: 0;    color: var(--lg-ink2); font: inherit;   flex: none; }
+:root[data-style=haven] .hv-addform .k-quick__chip.hv-chip::after { content: ""; position: absolute; inset: -8px -2px; }
+:root[data-style=haven] .hv-addform .k-quick__chip.hv-chip svg { width: 14px; height: 14px; }
+
+/* the keypad */
+:root[data-style=haven] .hv-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 0; }
+:root[data-style=haven] .hv-keypad .hv-key {  min-height: 0; border: 0;    color: var(--lg-ink); font: inherit;   display: grid; place-items: center; }
+:root[data-style=haven] .hv-keypad .hv-key.alt { color: var(--lg-ink2); }
+:root[data-style=haven] .hv-keypad .hv-key:active { background: var(--lg-s2); }
+
+/* Details and Save, in one row */
+:root[data-style=haven] .lg-addbar { display: flex; gap: 8px; margin-top: 0; }
+:root[data-style=haven] .lg-addbar .lg-details { width: 104px; flex: none; }
+:root[data-style=haven] .lg-addbar .lg-details .icon { width: 16px; height: 16px; transition: transform 200ms; }
+:root[data-style=haven] .lg-addbar .lg-details[aria-expanded="true"] .icon { transform: rotate(180deg); }
+:root[data-style=haven] .hv-addform .hv-btn.lg-save { flex: 1; width: auto;   padding: 0 12px; border: 0; border-radius: 10px; background: var(--lg-tide); color: var(--lg-tide-ink); box-shadow: none; font: inherit;   justify-content: center; }
+:root[data-style=haven] .hv-addform .hv-btn.lg-save .lbl { padding-left: 0; }
+:root[data-style=haven] .hv-addform .hv-btn.lg-save .nest { position: absolute; right: 8px; top: 50%; margin-top: -15px; opacity: 0; background: rgba(255, 255, 255, 0.2); transition: opacity 160ms; }
+:root[data-style=haven] .hv-addform .hv-btn.lg-save.saving .nest, :root[data-style=haven] .hv-addform .hv-btn.lg-save.saved .nest { opacity: 1; }
+:root[data-style=haven] .hv-addform .hv-btn.lg-save.saved { background: var(--lg-ok); color: #04231F; }
+:root[data-style=haven] .hv-addform .add-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+:root[data-style=haven] .hv-addform .hv-addstep { display: grid; gap: 10px; align-content: start; }
+:root[data-style=haven] .hv-addform .hv-addstep > * { margin: 0; min-width: 0; }
+:root[data-style=haven] .hv-addform .amount-field { min-height: 0; padding: 0; margin: 0; }
+:root[data-style=haven] .hv-addform .hv-amountbig .field-error { margin: 0 0 4px; }
+/* a short line that does not fit says all of itself on a second line instead of being cut */
+:root[data-style=haven] .lg-more--link { position: relative; }
+:root[data-style=haven] .lg-more--link::after { content: ""; position: absolute; inset: -2px 0; }
+:root[data-style=haven] .hist-row .hist-text { flex-wrap: wrap; row-gap: 0; }
+:root[data-style=haven] .hist-row .hist-name { white-space: normal; overflow-wrap: anywhere; }
+:root[data-style=haven] .hist-row .hist-sub { flex: 1 1 auto; white-space: normal; overflow: visible; text-overflow: clip; }
+/* 7.15: the commitment a payment counts towards, on its own line under the account; no line = ordinary spending (js/views/transactions.js towardsHtml). */
+:root[data-style=haven] .hist-row .hist-towards-slot { flex: 0 0 100%; min-width: 0; }
+:root[data-style=haven] .hist-row .hist-towards-slot:empty { display: none; }
+:root[data-style=haven] .hist-row .hist-towards { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--lg-tide, var(--lg-ink2)); }
+:root[data-style=haven] .hist-row .hist-towards svg { flex: none; width: 14px; height: 14px; }
+:root[data-style=haven] .hist-row .hist-towards-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-style=haven] .lg-row .nm .m, :root[data-style=haven] .lg-acclist .account-row .k-row__meta { white-space: normal; overflow: visible; text-overflow: clip; }
+:root[data-style=haven] .k .attention-row .muted-note, :root[data-style=haven] .k .attention-row small { color: var(--lg-ink2); }
+/* the button beside a sort control that turns the list round: an arrow down for the order as chosen, up when it is reversed */
+:root[data-style=haven] .lg-sortset { display: inline-flex; align-items: center; }
+:root[data-style=haven] .lg-dir { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-left: 2px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--lg-ink2); cursor: pointer; }
+:root[data-style=haven] .lg-dir::after { content: ""; position: absolute; inset: -6px; }
+:root[data-style=haven] .lg-dir svg { width: 16px; height: 16px; transition: transform 200ms ease; }
+:root[data-style=haven] .lg-dir[aria-pressed="false"] svg { transform: rotate(180deg); }
+
+/* More about this month: the older blocks inside the fold take the Ledger card (small radius, hairline, 15px headings) instead of their own big rounded shells */
+:root[data-style=haven] details.sum-more .hv-sec { padding: 6px 2px 6px; }
+:root[data-style=haven] details.sum-more .hv-sec h2, :root[data-style=haven] details.sum-more .summary-viz__head { font-size: 15px; font-weight: 650; letter-spacing: 0; }
+:root[data-style=haven] details.sum-more .hv-shell { padding: 0; border-radius: 12px; background: none; box-shadow: none; }
+:root[data-style=haven] details.sum-more .hv-shell > .hv-core { border-radius: 12px; box-shadow: 0 0 0 1px var(--lg-line); }
+:root[data-style=haven] details.sum-more .summary-viz { padding: 12px; border: 0; border-radius: 12px; background: var(--lg-s2); box-shadow: 0 0 0 1px var(--lg-line); }
+
+/* History: a payment opened for editing sits inside its card with the same 12px sides as the rows, fields stacked on one grid, the actions on a line of their own */
+:root[data-style=haven] .hist-row .txn-expanded { padding: 0 12px 12px; }
+:root[data-style=haven] .hist-row .hist-raw { margin: 10px 0; font-size: 12px; line-height: 1.35; color: var(--lg-ink3); overflow-wrap: anywhere; }
+:root[data-style=haven] .hist-row .hist-edit { gap: 8px; margin: 0; }
+:root[data-style=haven] .hist-row .hist-more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0; font-size: 13px; font-weight: 600; color: var(--lg-ink2); }
+:root[data-style=haven] .hist-row .hist-more .field { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; }
+:root[data-style=haven] .hist-row .hist-more .field > span { margin: 0; padding: 0; font-size: 12px; color: var(--lg-ink2); }
+:root[data-style=haven] .hist-row .hist-flag { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 0; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .hist-row .hist-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px -12px 0; padding: 8px 12px 0; border-top: 1px solid var(--lg-line); }
+:root[data-style=haven] .hist-row .hist-actions__more { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+
+/* Work costs by kind (js/views/workreport.js): two dates, a few ranges, a total card, then a card per kind with a tick on each payment.
+   A whole row is the tick's label, so the finger has the full 52px. */
+:root[data-style=haven] .wr { display: grid; gap: 10px; }
+:root[data-style=haven] .wr .section-head { margin: 0; }
+:root[data-style=haven] .wr-dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+:root[data-style=haven] .wr-dates .field { margin: 0; min-width: 0; }
+:root[data-style=haven] .wr-chips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+:root[data-style=haven] .wr-chips .wr-chip { min-width: 0; justify-content: center; text-align: center; }
+/* The file box took its own width and ran past the card's right edge (seen 16 Nov 2026, Settings > Restore). */
+:root[data-style=haven] .restore-panel input[type="file"] { width: 100%; min-width: 0; box-sizing: border-box; }
+:root[data-style=haven] .wr-total, :root[data-style=haven] .wr-group { margin: 0; }
+:root[data-style=haven] .wr-total .lg-row { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; padding: 6px 14px; cursor: default; }
+:root[data-style=haven] .wr-total .lg-row + .lg-row::before, :root[data-style=haven] .wr-row + .wr-row::before { content: ""; position: absolute; left: 14px; right: 0; top: 0; height: 1px; background: var(--lg-line); }
+:root[data-style=haven] .wr-row + .wr-row::before { left: 50px; }
+:root[data-style=haven] .wr-total .n i, :root[data-style=haven] .wr-row .n i { display: block; margin: 2px 0 0; }
+:root[data-style=haven] .wr-group .hv-clabel { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 14px 6px; }
+:root[data-style=haven] .wr-group .hv-clabel b { font-size: 13px; color: var(--lg-ink); font-variant-numeric: tabular-nums; }
+:root[data-style=haven] .wr-guess { font-style: normal; font-weight: 400; color: var(--lg-ink3); }
+:root[data-style=haven] .wr-row { grid-template-columns: 28px minmax(0, 1fr) auto; min-height: 52px; padding: 6px 12px; }
+:root[data-style=haven] .wr-tick { width: 22px; height: 22px; margin: 0; accent-color: var(--lg-tide); }
+:root[data-style=haven] .wr-actions { display: grid; gap: 8px; }
+
+/* 320 wide at the largest text: names wrap instead of being cut with an ellipsis */
+@media (max-width: 360px) {
+  :root[data-style=haven] .lg-row .n, :root[data-style=haven] .lg-row .nm .n, :root[data-style=haven] .lg-months .n, :root[data-style=haven] .lg-m .cap { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  /* A bill row on Plan is icon | name | tag | amount beside the pay check, so at 320 the name had about 20px, one letter to a line
+     (1 Nov 2026, every bill row). Here the tag always sits under the name and the amount is as wide as its figure. */
+  :root[data-style=haven] .lg-clist .hv-bill__open.lg-row:not(.two) { grid-template-columns: 28px minmax(0, 1fr) auto; padding-top: 4px; padding-bottom: 4px; }
+  :root[data-style=haven] .lg-clist .lg-nt { flex-direction: column; align-items: flex-start; gap: 2px; padding-block: 0; }
+  :root[data-style=haven] .lg-clist .lg-nt > .n { flex: none; max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+  :root[data-style=haven] .lg-clist .lg-nt > .lg-tag { margin-left: 0; }
+}
+:root[data-style=haven] .hv-recrow button, :root[data-style=haven] .hv-rec button, :root[data-style=haven] .hv-recdlg button { background: var(--lg-tide); color: var(--lg-tide-ink); }
+
+/* 7.13: UPI payments to people. One card above History's list, and the sheet it opens (mockups/7.17-upi-people). */
+:root[data-style=haven] .upi-card { margin: 1px 0 10px; padding: 14px; display: grid; gap: 12px; background: var(--lg-s1); border-radius: 14px; box-shadow: 0 0 0 1px var(--lg-line); color: var(--lg-ink); }
+:root[data-style=haven] .upi-card__top { display: flex; gap: 12px; align-items: center; min-width: 0; }
+:root[data-style=haven] .upi-card__txt { display: grid; gap: 2px; min-width: 0; }
+:root[data-style=haven] .upi-card__txt b { font-size: 15px; font-weight: 600; line-height: 1.25; }
+:root[data-style=haven] .upi-card__txt span { font-size: 13px; color: var(--lg-ink2); line-height: 1.3; }
+:root[data-style=haven] .upi-card__act { display: flex; gap: 8px; }
+:root[data-style=haven] .upi-go, :root[data-style=haven] .upi-pick { min-height: 44px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+:root[data-style=haven] .upi-go { flex: 1; background: var(--lg-tide); color: var(--lg-tide-ink); }
+:root[data-style=haven] .upi-pick { padding: 0 16px; background: var(--lg-s2); color: var(--lg-ink); }
+:root[data-style=haven] .upi-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.5); }
+/* The list row is the one that scrolls (minmax(0, 1fr)), so forty payments scroll inside the sheet instead of pushing it off the screen. */
+:root[data-style=haven] .upi-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 82vh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 12px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--lg-s1); color: var(--lg-ink); border-radius: 20px 20px 0 0; box-shadow: 0 -1px 0 var(--lg-line); }
+:root[data-style=haven] .upi-sheet .upi-sheet__grip { width: 36px; height: 4px; margin: 0; border-radius: 2px; background: var(--lg-line); justify-self: center; }
+:root[data-style=haven] .upi-sheet h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--lg-ink); }
+:root[data-style=haven] .upi-sheet h3 small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--lg-ink2); }
+:root[data-style=haven] .upi-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; }
+:root[data-style=haven] .upi-chips.all { flex-wrap: wrap; overflow-x: visible; max-height: 30vh; overflow-y: auto; }
+:root[data-style=haven] .upi-chip { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--lg-s2); color: var(--lg-ink); font: inherit; font-size: 14px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--lg-line); }
+:root[data-style=haven] .upi-chip.on { background: var(--lg-tide-soft); color: var(--lg-tide); box-shadow: inset 0 0 0 2px var(--lg-tide); font-weight: 600; }
+:root[data-style=haven] .upi-list { overflow-y: auto; margin: 0 -16px; padding: 0 16px; }
+:root[data-style=haven] .upi-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; border: 0; border-top: 1px solid var(--lg-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+:root[data-style=haven] .upi-row:first-child { border-top: 0; }
+:root[data-style=haven] .upi-tick { flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--lg-tide); color: var(--lg-tide-ink); box-shadow: inset 0 0 0 2px var(--lg-tide); }
+:root[data-style=haven] .upi-tick svg { width: 14px; height: 14px; }
+:root[data-style=haven] .upi-tick.off { background: none; color: transparent; box-shadow: inset 0 0 0 2px var(--lg-ink3); }
+:root[data-style=haven] .upi-row__n { flex: 1; min-width: 0; display: grid; }
+:root[data-style=haven] .upi-row__n b { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style=haven] .upi-row__n span { font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .upi-row__a { font-size: 15px; font-variant-numeric: tabular-nums; }
+:root[data-style=haven] .upi-row.skip .upi-row__n, :root[data-style=haven] .upi-row.skip .upi-row__a { opacity: 0.45; }
+:root[data-style=haven] .upi-file { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--lg-tide); color: var(--lg-tide-ink); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+:root[data-style=haven] .upi-file:disabled { background: var(--lg-s2); color: var(--lg-ink3); cursor: default; }
+
+/* 7.13.1: Change many. Found from the owner's phone screenshot: a 16 px category box, ticked rows pushed 12 px out of their card with a
+   clipped box, "2 selected" wrapping, and the mode button drawn like Settings. */
+:root[data-style=haven] .hist-row.selected { margin-inline: 0; padding-inline: 0; background: var(--lg-tide-soft); border-radius: 10px; }
+:root[data-style=haven] .txn-check { -webkit-appearance: none; appearance: none; flex: none; display: grid; place-content: center; width: 24px; height: 24px; margin: 0 0 0 6px; border-radius: 7px; background: none; box-shadow: inset 0 0 0 2px var(--lg-ink3); cursor: pointer; }
+/* 7.20: the box stays 24 px to look at; an invisible strip makes it 44 px to hit (tapmodes.mjs found it at 24 x 24). The strip runs to the
+   right and up and down, not to the left: the box sits at the card's left edge and a strip past it would be clipped. */
+:root[data-style=haven] .txn-check { position: relative; }
+:root[data-style=haven] .txn-check::before { content: ''; position: absolute; inset: -10px -20px -10px 0; }
+:root[data-style=haven] .txn-check:checked { background: var(--lg-tide); box-shadow: inset 0 0 0 2px var(--lg-tide); }
+:root[data-style=haven] .txn-check:checked::after { content: ''; width: 11px; height: 6px; margin-top: -2px; border-left: 2.5px solid var(--lg-tide-ink); border-bottom: 2.5px solid var(--lg-tide-ink); transform: rotate(-45deg); }
+:root[data-style=haven] .txn-check:focus-visible { outline: 2px solid var(--lg-tide); outline-offset: 2px; }
+:root[data-style=haven] .txn-summary-row { align-items: center; gap: 8px; }
+:root[data-style=haven] #select-note { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--lg-ink2); }
+:root[data-style=haven] #txn-select-all, :root[data-style=haven] #txn-select-done { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--lg-s2); color: var(--lg-ink); font: inherit; font-size: 14px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--lg-line); cursor: pointer; }
+:root[data-style=haven] #txn-select-done { background: var(--lg-tide-soft); color: var(--lg-tide); box-shadow: inset 0 0 0 2px var(--lg-tide); }
+/* The list ends above the bar, so the last rows are never under it. */
+:root[data-style=haven] [data-selecting="1"] #txn-list { padding-bottom: 92px; }
+:root[data-style=haven] .bulk-bar { display: flex; align-items: center; gap: 8px; left: 12px; right: 12px; padding: 10px 12px; background: var(--lg-s1); border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--lg-line), 0 8px 24px rgba(0, 0, 0, 0.35); color: var(--lg-ink); }
+:root[data-style=haven] .bulk-bar[hidden] { display: none; }
+:root[data-style=haven] #bulk-count { flex: 1; min-width: 0; white-space: nowrap; font-size: 15px; font-weight: 600; }
+:root[data-style=haven] .bulk-go, :root[data-style=haven] .bulk-del { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+@media (max-width: 359px) { :root[data-style=haven] .bulk-bar { padding: 8px 10px; gap: 6px; left: 8px; right: 8px; } :root[data-style=haven] .bulk-go, :root[data-style=haven] .bulk-del { padding: 0 12px; } }
+:root[data-style=haven] .bulk-go { background: var(--lg-tide); color: var(--lg-tide-ink); }
+:root[data-style=haven] .bulk-del { background: none; color: var(--lg-coral); box-shadow: inset 0 0 0 1px var(--lg-line); }
+/* The sheet: three sections, each a row of chips or a two-way switch. */
+:root[data-style=haven] .chg-sheet { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+:root[data-style=haven] .chg-body { overflow-y: auto; display: grid; gap: 18px; align-content: start; }
+:root[data-style=haven] .chg-sec { display: grid; gap: 8px; }
+:root[data-style=haven] .chg-sec h4 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lg-ink2); }
+:root[data-style=haven] .chg-sec .upi-chips.all { max-height: none; }
+/* in this sheet every choice is in view: a row that scrolls sideways hid "More" and cut names in half */
+:root[data-style=haven] .chg-sec .upi-chips { flex-wrap: wrap; overflow-x: visible; }
+
+/* 7.13.2: the fixed-cost form is scrolled to when it opens; leave room for the header above it or the first field hides under it. */
+#fixed-form { scroll-margin-top: calc(var(--header-h, 72px) + 56px); }
+:root[data-style=haven] .chg-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+:root[data-style=haven] .chg-seg button { min-height: 44px; border: 0; border-radius: 12px; background: var(--lg-s2); color: var(--lg-ink); font: inherit; font-size: 15px; box-shadow: inset 0 0 0 1px var(--lg-line); cursor: pointer; }
+:root[data-style=haven] .chg-seg button.on { background: var(--lg-tide-soft); color: var(--lg-tide); box-shadow: inset 0 0 0 2px var(--lg-tide); font-weight: 600; }
+:root[data-style=haven] .chg-hint { margin: 0; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .chg-done { width: 100%; }
+
+/* 7.14: Plan in three parts, and a stepped Add sheet. Drawn first as mockups/7.18-plan-steps; the same tokens, so day and night follow. */
+.pl-off { display: none !important; }
+.pl-layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));      }
+.pl-layers button {  min-width: 0; border: 0;  font: inherit;   background: transparent; color: var(--lg-ink2); cursor: pointer;   align-content: center; line-height: 1.15; padding: 0 4px; }
+.pl-layers button small {   color: var(--lg-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-layers button[aria-pressed=true] {  color: var(--lg-ink); box-shadow: 0 0 0 1px var(--lg-line); }
+.pl-layers button:focus-visible { outline: 2px solid var(--lg-tide); outline-offset: 2px; }
+.ps-none { margin: 4px 0 12px; font-size: 14px; color: var(--lg-ink2); }
+/* An outline, not a shadow: the row's own button paints over an inset shadow. Plan takes the class off again after three seconds. */
+.ps-new { outline: 2px solid var(--lg-tide); outline-offset: -2px; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) { .ps-new { animation: ps-new 2.8s ease-out 1 forwards; } }
+@keyframes ps-new { 0%, 60% { outline-color: var(--lg-tide); } 100% { outline-color: transparent; } }
+#fixed-form .type-field { margin-bottom: 14px; }
+/* The period a commitment counts over, under "Paid from" (js/views/plan-add.js periodWords): one quiet line, no box. */
+#fixed-form .period-line { margin: -4px 0 14px; font-size: 13px; line-height: 1.35; color: var(--lg-ink2, var(--text-muted)); }
+/* 320 px: "Kept aside" broke onto two lines in This month; the three figures now keep their label on one line. */
+:root[data-style=haven] .hv-sum__keys > button > span { white-space: nowrap; }
+@media (max-width: 359px) { :root[data-style=haven] .hv-sum__keys > button { padding: 0 4px; } :root[data-style=haven] .hv-sum__keys > button:first-child { padding-left: 0; } :root[data-style=haven] .hv-sum__keys > button > span { gap: 4px; } }
+
+#plan-add-sheet .ps-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.5); }
+#plan-add-sheet .ps-sheet { position: fixed; left: 0; right: 0; bottom: var(--ps-kb, 0px); z-index: 61; max-height: calc(var(--ps-vh, 100dvh) - 12px); overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--lg-s1); color: var(--lg-ink);   outline: none; box-sizing: border-box; max-width: 640px; margin: 0 auto; /* a form carries a bottom margin of its own: it left a strip of page under the sheet */ }
+#plan-add-sheet [hidden] { display: none !important; }
+#plan-add-sheet .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#plan-add-sheet .ps-grip { width: 36px; height: 4px; border-radius: 2px;  margin: 0 auto; }
+#plan-add-sheet .ps-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 44px; }
+#plan-add-sheet .ps-bk, #plan-add-sheet .ps-x { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--lg-ink2); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
+#plan-add-sheet .ps-x { text-align: right; }
+#plan-add-sheet .ps-mid { display: flex; align-items: center; gap: 8px; }
+#plan-add-sheet .ps-dots { display: flex; gap: 6px; }
+#plan-add-sheet .ps-dots i { width: 26px; height: 4px; border-radius: 2px; background: var(--lg-line); }
+#plan-add-sheet .ps-dots i.on { background: var(--lg-tide); }
+#plan-add-sheet .ps-count { font-size: 12px; color: var(--lg-ink2); white-space: nowrap; }
+#plan-add-sheet .ps-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#plan-add-sheet .ps-step h3 { margin: 0;   line-height: 1.2; overflow-wrap: anywhere; }
+#plan-add-sheet .ps-step h3 small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--lg-ink2); line-height: 1.3; }
+#plan-add-sheet .ps-field { position: relative; min-height: 52px; display: flex; align-items: center; padding: 0 14px; background: var(--lg-s2); border-radius: 12px; box-shadow: 0 0 0 1px var(--lg-line); font-size: 18px; color: var(--lg-ink); }
+#plan-add-sheet .ps-field:focus-within { box-shadow: 0 0 0 2px var(--lg-tide); }
+#plan-add-sheet .ps-field input { flex: 1; width: auto; min-width: 0; min-height: 50px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; outline: none; padding: 0; }
+#plan-add-sheet .ps-field.big { min-height: 64px; font-size: 30px; font-weight: 650; }
+#plan-add-sheet .ps-field.big input { min-height: 62px; }
+#plan-add-sheet .ps-field .cur { color: var(--lg-ink2); margin-right: 6px; font-weight: 500; }
+#plan-add-sheet .ps-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#plan-add-sheet .ps-chip {  padding: 0 14px; display: inline-flex; align-items: center; border: 0;  font: inherit;  background: var(--lg-s2); color: var(--lg-ink); box-shadow: 0 0 0 1px var(--lg-line); cursor: pointer; }
+#plan-add-sheet .ps-chip.on { background: var(--lg-tide); color: var(--lg-tide-ink); font-weight: 600; box-shadow: none; }
+#plan-add-sheet .ps-freq-all, #plan-add-sheet .field select, #plan-add-sheet .field input { min-height: 44px; border: 0; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; background: var(--lg-s2); color: var(--lg-ink); box-shadow: 0 0 0 1px var(--lg-line); width: 100%; box-sizing: border-box; }
+#plan-add-sheet .ps-preview { margin: 0; font-size: 14px; color: var(--lg-ink2); }
+#plan-add-sheet .ps-opt { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--lg-s2); box-shadow: 0 0 0 1px var(--lg-line); }
+#plan-add-sheet .ps-opt.on { box-shadow: 0 0 0 2px var(--lg-tide); }
+#plan-add-sheet .ps-opt label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 12px; align-items: center; cursor: pointer; min-height: 44px; }
+#plan-add-sheet .ps-opt input[type=radio] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#plan-add-sheet .ps-opt .rd { grid-column: 1; grid-row: 1; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--lg-line); }
+#plan-add-sheet .ps-opt.on .rd { box-shadow: inset 0 0 0 6px var(--lg-tide); }
+#plan-add-sheet .ps-opt input:focus-visible + .rd { outline: 2px solid var(--lg-tide); outline-offset: 2px; }
+#plan-add-sheet .ps-opt b { grid-column: 2; grid-row: 1; font-size: 16px; font-weight: 600; }
+#plan-add-sheet .ps-opt .d { grid-column: 2; font-size: 13px; color: var(--lg-ink2); line-height: 1.3; }
+#plan-add-sheet .ps-day, #plan-add-sheet .ps-when { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: 34px; font-size: 14px; color: var(--lg-ink2); }
+#plan-add-sheet .ps-day input { width: 72px; text-align: center; min-height: 44px; border: 0; border-radius: 12px; background: var(--lg-s1); color: var(--lg-ink); font: inherit; font-size: 18px; box-shadow: 0 0 0 1px var(--lg-line); }
+#plan-add-sheet .ps-when { margin-left: 0; }
+#plan-add-sheet .ps-when input { width: auto; flex: 1; min-width: 150px; }
+#plan-add-sheet .ps-err { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; color: var(--lg-coral); box-shadow: inset 0 0 0 1px var(--lg-coral); }
+#plan-add-sheet .ps-go {  border: 0;  font: inherit;   background: var(--lg-tide); color: var(--lg-tide-ink); cursor: pointer; overflow-wrap: anywhere; }
+#plan-add-sheet .ps-go:disabled { opacity: 0.6; }
+#plan-add-sheet .ps-more > summary { min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--lg-ink2); font-size: 14px; cursor: pointer; list-style: none; text-align: center; }
+#plan-add-sheet .ps-more > summary::-webkit-details-marker { display: none; }
+#plan-add-sheet .ps-more[open] > summary { margin-bottom: 8px; }
+#plan-add-sheet .ps-more .field { display: grid; gap: 6px; margin-bottom: 12px; font-size: 14px; color: var(--lg-ink2); }
+#plan-add-sheet .ps-more .muted-note { margin: 0 0 12px; font-size: 13px; color: var(--lg-ink2); }
+/* Step 3: where it is paid from, and the dates that choice counts over. */
+#plan-add-sheet .ps-paid .field { display: grid; gap: 6px; margin: 14px 0 6px; font-size: 14px; color: var(--lg-ink2); }
+#plan-add-sheet .ps-paid .period-line { margin: 0 0 6px; font-size: 13px; line-height: 1.35; color: var(--lg-ink2); }
+
+/* 7.22 "one notch down" (owner: warnings and other big things looked amateurish). Last stylesheet loaded, so these win.
+   A notice is a title and one short line, not a card; rows are as tall as their text needs; the type scale is one step smaller. */
+:root[data-style="haven"] { --hv-fs-body: 14px; --hv-fs-lead: 16px; --hv-fs-title: 18px; }
+:root[data-style] .k .k-context, :root[data-style] .k .warn-card, :root[data-style] .k .attention-row { padding: 8px 12px; gap: 10px; align-items: center; border-radius: 12px; }
+:root[data-style] .k .k-context__mark { width: 24px; height: 24px; border-radius: 7px; }
+:root[data-style] .k .k-context__mark svg { width: 14px; height: 14px; }
+:root[data-style="haven"] .k .k-context__k { font-size: 13.5px; line-height: 1.25; }
+:root[data-style="haven"] .k .k-context__note { font-size: 12px; line-height: 1.35; margin-top: 1px; }
+.k .plan-flag { margin-bottom: 8px; }
+.k-coach .coach-note .k-context__k { font-size: 13.5px; }
+/* One line is 40 px, a line with a sub-line 48; only Plan's lists, Summary's two-line rows keep their height. */
+:root[data-style=haven] .lg-clist .lg-row:not(.two), :root[data-style=haven] .lg-clist .hv-bill__open.lg-row:not(.two) { min-height: 40px; }
+:root[data-style=haven] .lg-clist .hv-bill__open.lg-row.two, :root[data-style=haven] .plan-ins .lg-row.two { min-height: 48px; padding: 4px 12px 5px; }
+:root[data-style="haven"] .k .account-row .k-row__meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style="haven"] .k .account-row { padding-block: 4px; }
+.cat-row { padding: 6px 0; }
+.cat-row-main .cat-chip { width: 30px; height: 30px; }
+.cat-name { font-size: 14px; }
+.cat-actions .icon-btn { font-size: 12px; }
+.k-coach .coach-q { min-height: 48px; }
+/* 7.23 Categories: a category stays one line (chip, name, Edit, Delete); a long name wraps in its own space instead of pushing Edit and
+   Delete onto a line of their own (fit.css did that, 212 px a row at 320). Each button is 44 px to touch (it was 32), taken from the row's own
+   padding with a negative margin so no row grows. Large and largest text keep fit.css's wrapping. */
+:root:not([data-text="large"]):not([data-text="largest"]) .cat-row-main { flex-wrap: nowrap; align-items: center; }
+:root:not([data-text="large"]):not([data-text="largest"]) .cat-actions { flex-wrap: nowrap; gap: 0; }
+.cat-row-main .cat-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.cat-row-main .cat-chip { flex: none; }
+.cat-actions .icon-btn { padding-inline: 8px; min-height: 44px; margin-block: -6px; }
+/* 7.24: Share this month (js/share-month.js). The button under the review deck, and the sheet with the picture, one switch and Share. */
+.recap-share, .sm-go { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--lg-tide); color: var(--lg-tide-ink); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.recap-share { margin-top: 12px; }
+.sm-back { position: fixed; inset: 0; z-index: 60;  }
+.sm-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--lg-s1); color: var(--lg-ink);   box-sizing: border-box; max-width: 640px; margin: 0 auto; }
+.sm-grip { width: 36px; height: 4px; margin: 0; border-radius: 2px;  justify-self: center; }
+.sm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sm-head h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--lg-ink); }
+.sm-close { min-height: 44px; margin-block: -8px; padding: 0 4px; border: 0; background: none; color: var(--lg-ink2); font: inherit; font-size: 15px; cursor: pointer; }
+.sm-pic { width: min(300px, 100%, 34vh); height: auto; aspect-ratio: 4 / 5; justify-self: center; border-radius: 16px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); }
+.sm-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 4px; border: 0; background: none; color: var(--lg-ink); font: inherit; text-align: left; cursor: pointer; }
+.sm-switch b { display: block; font-size: 15px; font-weight: 500; }
+.sm-switch small { display: block; font-size: 13px; font-weight: 400; color: var(--lg-ink2); }
+.sm-tog { flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--lg-s3); box-shadow: inset 0 0 0 1px var(--lg-line); position: relative; }
+.sm-tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: var(--lg-ink2); }
+.sm-switch[aria-checked="true"] .sm-tog { background: var(--lg-tide); }
+.sm-switch[aria-checked="true"] .sm-tog::after { left: 23px; background: var(--lg-tide-ink); }
+.sm-said { margin: 0; font-size: 13px; color: var(--lg-ink2); text-align: center; }
+.sm-said:empty { display: none; }
+/* 7.25 Split a payment with friends: the sheet from History (values from the approved mockup 7.24-split). */
+.fs-back { position: fixed; inset: 0; z-index: 60;  }
+.fs-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--lg-s1); color: var(--lg-ink);   box-sizing: border-box; max-width: 640px; margin: 0 auto; }
+.fs-grip { width: 36px; height: 4px; margin: 0; border-radius: 2px;  justify-self: center; }
+.fs-sheet h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--lg-ink); }
+.fs-sheet h3 small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--lg-ink2); }
+.fs-lab { margin: 0; font-size: 13px; color: var(--lg-ink2); }
+.fs-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; }
+.fs-chip { flex: none; min-height: 44px; padding: 0 14px 0 6px; border: 0; border-radius: 22px; background: var(--lg-s2); color: var(--lg-ink); font: inherit; font-size: 14px; display: flex; align-items: center; gap: 8px; box-shadow: inset 0 0 0 1px var(--lg-line); cursor: pointer; }
+.fs-chip i { font-style: normal; width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--lg-s3); color: var(--lg-ink2); }
+.fs-chip.on { background: var(--lg-tide-soft); color: var(--lg-tide); box-shadow: inset 0 0 0 2px var(--lg-tide); font-weight: 600; }
+.fs-chip.on i { background: var(--lg-tide); color: var(--lg-tide-ink); }
+.fs-chip.add { padding-left: 14px; color: var(--lg-ink2); }
+.fs-addrow { display: flex; gap: 8px; }
+.fs-addrow[hidden] { display: none; }
+.fs-addrow input { flex: 1; min-width: 0; min-height: 44px; }
+.fs-addgo { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--lg-s2); color: var(--lg-ink); font: inherit; font-size: 15px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--lg-line); cursor: pointer; }
+.fs-seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; background: var(--lg-s2); box-shadow: inset 0 0 0 1px var(--lg-line); }
+.fs-seg button { min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--lg-ink2); font: inherit; font-size: 14px; cursor: pointer; }
+.fs-seg button.on { background: var(--lg-s1); color: var(--lg-ink); font-weight: 600; box-shadow: 0 0 0 1px var(--lg-line); }
+.fs-list { display: grid; }
+.fs-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; box-sizing: border-box; border-top: 1px solid var(--lg-line); }
+.fs-row:first-child { border-top: 0; }
+.fs-row b { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.fs-row span { font-size: 13px; color: var(--lg-ink2); }
+.fs-row em { font-style: normal; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fs-row.you b::after { content: ' · counts as your spending'; font-weight: 400; font-size: 13px; color: var(--lg-ink2); }
+.fs-amt { width: 110px; min-height: 40px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 10px; background: var(--lg-s2); color: var(--lg-ink); font: inherit; font-size: 15px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px var(--lg-line); }
+.fs-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--lg-s2); font-size: 13px; line-height: 1.4; color: var(--lg-ink2); }
+.fs-note[hidden] { display: none; }
+.fs-note b { color: var(--lg-ink); font-weight: 600; }
+.fs-said { margin: 0; font-size: 13px; color: var(--lg-ink2); text-align: center; }
+.fs-said:empty { display: none; }
+.fs-go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px var(--lg-s1); width: 100%;  border: 0;  background: var(--lg-tide); color: var(--lg-tide-ink); font: inherit;   cursor: pointer; }
+.fs-go:disabled { background: var(--lg-s2); color: var(--lg-ink2); box-shadow: 0 0 0 8px var(--lg-s1), inset 0 0 0 1px var(--lg-line); cursor: default; }
+.fs-remove { min-height: 44px; border: 0; background: none; color: var(--lg-ink2); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+/* On a 320 px phone the arrow of a person's line fell onto a line of its own under the amount. */
+.k .people-sec .account-row { flex-wrap: nowrap; }
+.k .people-sec .account-row .k-row__body { flex: 1; min-width: 0; }
+.k .people-sec .account-row .account-row__chev { flex: none; }
+.people-remind-all { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radius: 12px; background: var(--lg-s2); color: var(--lg-ink); font: inherit; font-size: 15px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--lg-line); cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) { .fs-sheet { animation: ps-up 0.22s ease-out 1; } }
+@media (prefers-reduced-motion: no-preference) { .sm-sheet { animation: ps-up 0.22s ease-out 1; } }
+@media (prefers-reduced-motion: no-preference) { #plan-add-sheet .ps-sheet { animation: ps-up 0.22s ease-out 1; } @keyframes ps-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } } }

@@ -1,0 +1,403 @@
+/* Hallmark · design system: design.md · genre: modern-minimal · designed-as-app
+ * Every colour, font, space, radius and easing the app uses. style.css refers
+ * to these by name and never writes a raw value of its own; see design.md for
+ * the rules they encode.
+ */
+
+/* Geist, shipped inside the app (fonts/, OFL licence alongside) so no screen
+   ever fetches a font from anywhere: the app makes no third-party calls. One
+   variable file carries every weight. */
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ---- Colour: dark first. Paper, ink, and meaning. ---- */
+  /* A deep blue-black ground. Green used to be the whole interface, which
+     made the app read as one colour; now the foundation is neutral so light
+     means something wherever it appears. */
+  --bg: oklch(14% 0.014 265);
+  --bg-elevated: oklch(17.4% 0.016 265);
+  --surface: oklch(19.6% 0.017 265);
+  --surface-alt: oklch(23.4% 0.018 265);
+  --surface-hi: oklch(27.2% 0.019 265);
+  --text: oklch(96.6% 0.004 255);
+  --text-muted: oklch(68% 0.016 258);
+  --text-dim: oklch(65% 0.018 258);
+  /* A divider has to be visible in both themes, not only in the light one:
+     at 27.6% it measured 1.20 against a card, which reads as no line at all
+     on a phone in daylight. */
+  --border: oklch(30% 0.017 265);
+  --border-hi: oklch(37% 0.022 265);
+  /* The one pixel of light along the top of a raised surface. */
+  --edge-lum: oklch(100% 0 0 / 0.07);
+
+  /* What a surface does when you touch it, when it is chosen, and when it is
+     not available. Defined in both themes, so a pressed row looks pressed
+     whichever one you are in. */
+  --surface-press: oklch(24% 0.018 265);
+  --surface-selected: oklch(26% 0.05 232);
+  --text-disabled: oklch(48% 0.014 258);
+
+  /* Cyan is interaction: the main action, where you are, focus, and the line
+     a chart draws. Not a mood - the colour of "this responds". */
+  --accent: oklch(80% 0.128 222);
+  --accent-ink: oklch(16% 0.03 235);
+  --accent-soft: oklch(26% 0.05 232);
+  --accent-line: oklch(42% 0.09 228);
+  /* The second voice in a comparison - the flexible half of a budget, the
+     second bar in a ranking. Never an action. */
+  --violet: oklch(68% 0.148 295);
+  --violet-soft: oklch(26% 0.055 295);
+  /* Kawach's own green now says one thing: money in good standing - what is
+     free, what is saved, a goal on track. Never chrome, never a border. */
+  --emerald: oklch(72% 0.13 162);
+
+  /* Meaning, never decoration: money in, money out, careful. */
+  --in: oklch(83.2% 0.156 158);
+  --out: oklch(73.2% 0.165 28);
+  --warn: oklch(83.7% 0.164 84);
+
+  /* Category chips: one colour per kind of spending (js/category-style.js),
+     and eight more for categories you make yourself. */
+  --cat-uncategorized: oklch(61.8% 0.026 165);
+  --cat-food: oklch(75.3% 0.155 42);
+  --cat-groceries: oklch(80% 0.182 152);
+  --cat-transport: oklch(75.4% 0.139 233);
+  --cat-bills: oklch(83.7% 0.164 84);
+  --cat-home: oklch(70.9% 0.159 294);
+  --cat-shopping: oklch(72.5% 0.175 350);
+  --cat-fun: oklch(72.2% 0.177 306);
+  --cat-health: oklch(77.3% 0.153 163);
+  --cat-income: oklch(90.2% 0.191 122);
+  --cat-transfer: oklch(71.1% 0.03 165);
+  --cat-invest: oklch(79.7% 0.134 212);
+  --cat-learning: oklch(71.4% 0.143 255);
+  --cat-gifts: oklch(71.9% 0.169 13);
+  --cat-none: oklch(55.4% 0.035 165);
+  --cat-1: oklch(76.9% 0.165 70);
+  --cat-2: oklch(60.6% 0.219 293);
+  --cat-3: oklch(71.5% 0.126 215);
+  --cat-4: oklch(65.6% 0.212 354);
+  --cat-5: oklch(76.8% 0.204 131);
+  --cat-6: oklch(64.5% 0.215 16);
+  --cat-7: oklch(70.4% 0.123 183);
+  --cat-8: oklch(62.7% 0.233 304);
+
+  --chip-bg: var(--surface-alt);
+  --scrim: oklch(0% 0 0 / 0.55);
+
+  /* ---- Glass ----
+     A surface is not a grey rectangle on black. It is a translucent pane
+     with the room's light behind it: a fill you can see a little through, a
+     gradient across it so it is lit from the top like everything else, and
+     an edge that catches that light. Only the heroes blur what is behind
+     them - a blurred pane costs real frames on a mid-range phone, and a long
+     list of them would stutter while it scrolls. */
+  --glass: color-mix(in srgb, var(--surface) 76%, transparent);
+  --glass-hi: color-mix(in srgb, var(--surface-alt) 72%, transparent);
+  --glass-sheen: linear-gradient(
+    180deg,
+    oklch(100% 0 0 / 0.035) 0%,
+    oklch(100% 0 0 / 0.008) 38%,
+    transparent 72%
+  );
+  --glass-edge: color-mix(in srgb, var(--border) 34%, transparent);
+  --blur: 18px;
+
+  /* ---- Glow ----
+     Light around the few things that lead a screen: the figure that answers
+     it, the line that explains the figure, the control you have chosen.
+     Never a rim around every card - the moment everything glows, nothing
+     is being pointed at. */
+  --glow-cyan: 0 0 24px color-mix(in srgb, var(--accent) 26%, transparent);
+  --glow-blue: 0 0 22px color-mix(in srgb, var(--accent) 18%, transparent);
+  --glow-violet: 0 0 24px color-mix(in srgb, var(--violet) 22%, transparent);
+  --glow-warm: 0 0 24px color-mix(in srgb, var(--warn) 20%, transparent);
+  /* For a figure: light thrown by the text itself, not a box behind it. */
+  --glow-text: 0 0 30px color-mix(in srgb, var(--accent) 16%, transparent);
+
+  /* The warm field in the room. It is not the amber that means "this needs
+     you": that one is a colour on a figure or a word, this one is light on
+     the far wall, three per cent strong and nowhere near any text. */
+  --amb-warm: oklch(72% 0.13 55);
+
+  /* Depth, in three steps and nothing more: a card sits, a hero lifts, a
+     sheet floats. Each is a soft shadow plus a one-pixel edge catching the
+     light at the top - the way a real card looks, not a glow. */
+  --edge: oklch(100% 0 0 / 0.06);
+  --shadow-card: 0 1px 2px oklch(0% 0 0 / 0.28), 0 4px 16px oklch(0% 0 0 / 0.22);
+  --shadow: 0 1px 2px oklch(0% 0 0 / 0.4), 0 8px 28px oklch(0% 0 0 / 0.35);
+  --shadow-lift: 0 10px 34px oklch(0% 0 0 / 0.5);
+
+  /* ---- Type: one family, Geist, set tight for figures. ---- */
+  --font-display: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: var(--font-display);
+  --tracking-display: -0.025em;
+
+  /* One scale for the whole app. Before this there were 38 different sizes
+     in the stylesheet and no two screens agreed, which is most of what made
+     Kawach read as six screens rather than one product. Nine steps, and a
+     figure is always bigger and tighter than the label that names it. */
+  --text-hero: clamp(3.4rem, 14vw, 4.2rem); /* the one answer on a screen */
+  --text-display: 1.55rem; /* the screen's own title */
+  --text-head: 1.25rem; /* a heading inside a screen */
+  --text-fig-xl: 2.1rem; /* the one figure a review screen is about */
+  --text-fig-lg: 1.45rem; /* the biggest figure inside a panel */
+  --text-fig: 1.15rem; /* an ordinary money figure */
+  --text-fig-sm: 1.05rem; /* a figure in a stat pair */
+  --text-body: 0.95rem; /* sentences */
+  --text-label: 0.86rem; /* the name of a thing */
+  --text-meta: 0.8rem; /* the line under it */
+  --text-micro: 0.72rem; /* the smallest label that still has to be read */
+
+  /* Weight says what something is, not how loud it is. A figure is always
+     650, a label always 500: the same meaning looks the same everywhere. */
+  --weight-fig: 650;
+  --weight-strong: 700;
+  --weight-label: 500;
+  --weight-body: 400;
+
+  /* Figures are tracked tighter as they grow, the way a set figure reads. */
+  --tracking-fig: -0.015em;
+  --tracking-hero: -0.052em;
+
+  /* ---- Controls: three heights, and one rule about touching them. ----
+     A phone needs 44px under a finger whatever the thing looks like. A small
+     pill may stay small; its hit area may not. */
+  --control-lg: 48px; /* a full-width button */
+  --control-md: 44px; /* a row, a select, a segmented control */
+  --control-sm: 36px; /* a chip or pill, inside a 44px tap area */
+  --tap: 44px;
+
+  /* ---- Icons: three sizes, so a glyph never sets its own scale. ---- */
+  --icon-lg: 1.5rem; /* the one icon a whole screen is about */
+  --icon-md: 1.3rem; /* navigation, and an icon standing alone */
+  --icon-sm: 1.15rem; /* an icon beside text */
+
+  /* ---- Drawings: one line weight family for every chart. ---- */
+  --chart-line: 2.25px; /* the line that carries the answer */
+  --chart-pace: 2px; /* the comparison it is measured against */
+  --chart-hair: 1px; /* a baseline or an axis */
+  --chart-ring: 6px; /* a ring's track and its fill */
+
+  /* ---- Space: a 4-point scale. Nothing is spaced by a raw value. ---- */
+  --space-4xs: 0.125rem; /*  2px: hairline gaps only */
+  --space-3xs: 0.25rem; /*  4px */
+  --space-2xs: 0.5rem; /*  8px */
+  --space-xs: 0.75rem; /* 12px */
+  --space-sm: 1rem; /* 16px */
+  --space-md: 1.25rem; /* 20px */
+  --space-lg: 1.5rem; /* 24px */
+  --space-xl: 2rem; /* 32px */
+  --space-2xl: 3rem; /* 48px */
+
+  /* ---- Shape ---- */
+  --radius-xl: 24px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 11px;
+  --radius-pill: 999px;
+
+  /* ---- Motion: three easings, no springs on controls. ---- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 480ms;
+}
+
+/* The light theme keeps the same bones: same contrast, same weight, just
+   inverted. It is not a softer or quieter version of the app. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: oklch(97.2% 0.004 255);
+    --bg-elevated: oklch(100% 0 0);
+    --surface: oklch(100% 0 0);
+    --surface-alt: oklch(95.6% 0.005 255);
+    --surface-hi: oklch(93% 0.007 255);
+    --text: oklch(17.5% 0.014 262);
+    --text-muted: oklch(48% 0.016 258);
+    /* Dim, but still readable: it carries the small labels. */
+    --text-dim: oklch(52% 0.016 258);
+    /* Same reasoning as the dark theme: a divider must be seen. */
+    --border: oklch(88.5% 0.007 255);
+    --border-hi: oklch(83% 0.011 255);
+    /* Paper cannot catch a white highlight; its edge is a faint shadow. */
+    --edge-lum: oklch(17.5% 0.014 262 / 0.05);
+
+    --surface-press: oklch(96% 0.005 255);
+    --surface-selected: oklch(95% 0.035 232);
+    --text-disabled: oklch(65% 0.014 258);
+
+    --accent: oklch(52% 0.13 235);
+    --accent-ink: oklch(100% 0 0);
+    --accent-soft: oklch(95% 0.035 232);
+    --accent-line: oklch(86% 0.07 230);
+    --emerald: oklch(50% 0.11 162);
+    --violet: oklch(50% 0.17 295);
+    --violet-soft: oklch(95% 0.03 295);
+
+    /* Measured on the paper: 3.78, 4.17 and 4.06 before this. Same colours,
+       darker, so a figure reads as well on the paper as on a card. */
+    --in: oklch(53% 0.13 159);
+    --out: oklch(56.9% 0.19 31);
+    --warn: oklch(55.4% 0.125 69);
+
+    /* Category colours are chosen against black. On white the same colours
+       measured between 1.29 and 2.72, so the light theme keeps each hue and
+       darkens it: every one now clears 4.5 on a card and on the paper. */
+    --cat-uncategorized: oklch(54.4% 0.026 165);
+    --cat-food: oklch(56.3% 0.155 42);
+    --cat-groceries: oklch(51.7% 0.182 152);
+    --cat-transport: oklch(53.3% 0.139 233);
+    --cat-bills: oklch(54.9% 0.164 84);
+    --cat-home: oklch(56.2% 0.159 294);
+    --cat-shopping: oklch(57% 0.175 350);
+    --cat-fun: oklch(56.7% 0.177 306);
+    --cat-health: oklch(51.7% 0.153 163);
+    --cat-income: oklch(53.4% 0.191 122);
+    --cat-transfer: oklch(54.3% 0.03 165);
+    --cat-invest: oklch(52.1% 0.134 212);
+    --cat-learning: oklch(54.9% 0.143 255);
+    --cat-gifts: oklch(56.9% 0.169 13);
+    --cat-none: oklch(54.3% 0.035 165);
+    --cat-1: oklch(55.4% 0.165 70);
+    --cat-2: oklch(57.1% 0.219 293);
+    --cat-3: oklch(52.5% 0.126 215);
+    --cat-4: oklch(57.5% 0.212 354);
+    --cat-5: oklch(53% 0.204 131);
+    --cat-6: oklch(57.4% 0.215 16);
+    --cat-7: oklch(52.2% 0.123 183);
+    --cat-8: oklch(57.6% 0.233 304);
+
+    /* On paper the pane is still a pane, but light passes the other way:
+       the fill is nearly opaque white and the sheen is a faint shadow from
+       above rather than a highlight. Glow is almost nothing - a lit edge on
+       white reads as a smudge - so hierarchy in daylight is carried by
+       weight and space, which is how paper has always done it. */
+    --glass: color-mix(in srgb, var(--surface) 92%, transparent);
+    --glass-hi: color-mix(in srgb, var(--surface-alt) 90%, transparent);
+    --glass-sheen: linear-gradient(
+      180deg,
+      oklch(100% 0 0 / 0.9) 0%,
+      oklch(100% 0 0 / 0.35) 40%,
+      transparent 75%
+    );
+    --glass-edge: color-mix(in srgb, var(--border) 62%, transparent);
+
+    --glow-cyan: 0 0 18px color-mix(in srgb, var(--accent) 12%, transparent);
+    --glow-blue: 0 0 16px color-mix(in srgb, var(--accent) 9%, transparent);
+    --glow-violet: 0 0 18px color-mix(in srgb, var(--violet) 10%, transparent);
+    --glow-warm: 0 0 18px color-mix(in srgb, var(--warn) 10%, transparent);
+    --glow-text: none;
+
+    --amb-warm: oklch(72% 0.13 55);
+
+    --scrim: oklch(16.8% 0.007 258 / 0.45);
+    /* On paper the light comes from above too, but a white card cannot catch
+       a white highlight: the edge is a faint shadow instead. */
+    --edge: oklch(16.8% 0.007 258 / 0.04);
+    --shadow-card: 0 1px 2px oklch(16.8% 0.007 258 / 0.04), 0 3px 12px oklch(16.8% 0.007 258 / 0.05);
+    --shadow: 0 1px 2px oklch(16.8% 0.007 258 / 0.05), 0 6px 20px oklch(16.8% 0.007 258 / 0.06);
+    --shadow-lift: 0 10px 30px oklch(16.8% 0.007 258 / 0.12);
+  }
+}
+/* generated from the block above by tools/theme; do not edit by hand */
+:root[data-theme="light"] {
+    --bg: oklch(97.2% 0.004 255);
+    --bg-elevated: oklch(100% 0 0);
+    --surface: oklch(100% 0 0);
+    --surface-alt: oklch(95.6% 0.005 255);
+    --surface-hi: oklch(93% 0.007 255);
+    --text: oklch(17.5% 0.014 262);
+    --text-muted: oklch(48% 0.016 258);
+    /* Dim, but still readable: it carries the small labels. */
+    --text-dim: oklch(52% 0.016 258);
+    /* Same reasoning as the dark theme: a divider must be seen. */
+    --border: oklch(88.5% 0.007 255);
+    --border-hi: oklch(83% 0.011 255);
+    /* Paper cannot catch a white highlight; its edge is a faint shadow. */
+    --edge-lum: oklch(17.5% 0.014 262 / 0.05);
+
+    --surface-press: oklch(96% 0.005 255);
+    --surface-selected: oklch(95% 0.035 232);
+    --text-disabled: oklch(65% 0.014 258);
+
+    --accent: oklch(52% 0.13 235);
+    --accent-ink: oklch(100% 0 0);
+    --accent-soft: oklch(95% 0.035 232);
+    --accent-line: oklch(86% 0.07 230);
+    --emerald: oklch(50% 0.11 162);
+    --violet: oklch(50% 0.17 295);
+    --violet-soft: oklch(95% 0.03 295);
+
+    /* Measured on the paper: 3.78, 4.17 and 4.06 before this. Same colours,
+       darker, so a figure reads as well on the paper as on a card. */
+    --in: oklch(53% 0.13 159);
+    --out: oklch(56.9% 0.19 31);
+    --warn: oklch(55.4% 0.125 69);
+
+    /* Category colours are chosen against black. On white the same colours
+       measured between 1.29 and 2.72, so the light theme keeps each hue and
+       darkens it: every one now clears 4.5 on a card and on the paper. */
+    --cat-uncategorized: oklch(54.4% 0.026 165);
+    --cat-food: oklch(56.3% 0.155 42);
+    --cat-groceries: oklch(51.7% 0.182 152);
+    --cat-transport: oklch(53.3% 0.139 233);
+    --cat-bills: oklch(54.9% 0.164 84);
+    --cat-home: oklch(56.2% 0.159 294);
+    --cat-shopping: oklch(57% 0.175 350);
+    --cat-fun: oklch(56.7% 0.177 306);
+    --cat-health: oklch(51.7% 0.153 163);
+    --cat-income: oklch(53.4% 0.191 122);
+    --cat-transfer: oklch(54.3% 0.03 165);
+    --cat-invest: oklch(52.1% 0.134 212);
+    --cat-learning: oklch(54.9% 0.143 255);
+    --cat-gifts: oklch(56.9% 0.169 13);
+    --cat-none: oklch(54.3% 0.035 165);
+    --cat-1: oklch(55.4% 0.165 70);
+    --cat-2: oklch(57.1% 0.219 293);
+    --cat-3: oklch(52.5% 0.126 215);
+    --cat-4: oklch(57.5% 0.212 354);
+    --cat-5: oklch(53% 0.204 131);
+    --cat-6: oklch(57.4% 0.215 16);
+    --cat-7: oklch(52.2% 0.123 183);
+    --cat-8: oklch(57.6% 0.233 304);
+
+    /* On paper the pane is still a pane, but light passes the other way:
+       the fill is nearly opaque white and the sheen is a faint shadow from
+       above rather than a highlight. Glow is almost nothing - a lit edge on
+       white reads as a smudge - so hierarchy in daylight is carried by
+       weight and space, which is how paper has always done it. */
+    --glass: color-mix(in srgb, var(--surface) 92%, transparent);
+    --glass-hi: color-mix(in srgb, var(--surface-alt) 90%, transparent);
+    --glass-sheen: linear-gradient(
+      180deg,
+      oklch(100% 0 0 / 0.9) 0%,
+      oklch(100% 0 0 / 0.35) 40%,
+      transparent 75%
+    );
+    --glass-edge: color-mix(in srgb, var(--border) 62%, transparent);
+
+    --glow-cyan: 0 0 18px color-mix(in srgb, var(--accent) 12%, transparent);
+    --glow-blue: 0 0 16px color-mix(in srgb, var(--accent) 9%, transparent);
+    --glow-violet: 0 0 18px color-mix(in srgb, var(--violet) 10%, transparent);
+    --glow-warm: 0 0 18px color-mix(in srgb, var(--warn) 10%, transparent);
+    --glow-text: none;
+
+    --amb-warm: oklch(72% 0.13 55);
+
+    --scrim: oklch(16.8% 0.007 258 / 0.45);
+    /* On paper the light comes from above too, but a white card cannot catch
+       a white highlight: the edge is a faint shadow instead. */
+    --edge: oklch(16.8% 0.007 258 / 0.04);
+    --shadow-card: 0 1px 2px oklch(16.8% 0.007 258 / 0.04), 0 3px 12px oklch(16.8% 0.007 258 / 0.05);
+    --shadow: 0 1px 2px oklch(16.8% 0.007 258 / 0.05), 0 6px 20px oklch(16.8% 0.007 258 / 0.06);
+    --shadow-lift: 0 10px 30px oklch(16.8% 0.007 258 / 0.12);
+  }
