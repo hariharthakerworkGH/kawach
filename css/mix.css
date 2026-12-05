@@ -42,7 +42,7 @@ html:root[data-skin="mix"] .hv-screen > .mx-sum ~ .hv-rise:first-of-type { displ
 html:root[data-skin="mix"] .mx-num { font-family: "Bricolage Grotesque", Geist, sans-serif; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; letter-spacing: -0.01em; }
 html:root[data-skin="mix"] .mx-sum { container-type: inline-size; color: var(--lg-ink); }
 html:root[data-skin="mix"] .mx-sum svg circle, html:root[data-skin="mix"] .mx-sum svg path { transform-box: fill-box; transform-origin: center; }
-html:root[data-skin="mix"] .mx-sh { margin: 18px 0 8px; font-size: 17px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+html:root[data-skin="mix"] .mx-sh { margin: 14px 0 4px; font-size: 17px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 html:root[data-skin="mix"] .mx-sh small { font-size: 13px; font-weight: 500; color: var(--lg-ink2); }
 
 html:root[data-skin="mix"] .mx-hero { position: relative; background: var(--lg-ink); color: var(--lg-bg); border-radius: 20px; padding: 16px 18px; }
@@ -55,7 +55,8 @@ html:root[data-skin="mix"] .mx-hero .mx-hd { font-size: 15px; }
 /* the kolam */
 html:root[data-skin="mix"] .mx-kw { position: relative; }
 html:root[data-skin="mix"] .mx-kw svg { display: block; width: 100%; height: auto; overflow: visible; }
-html:root[data-skin="mix"] .mx-kb { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 0; padding: 0; background: none; border-radius: 50%; min-height: 0; }
+/* A day's tap area: as wide as a finger, as tall as a row (34 since 8.9.1), so neighbouring days never overlap. */
+html:root[data-skin="mix"] .mx-kb { position: absolute; width: 44px; height: 34px; margin: -17px 0 0 -22px; border: 0; padding: 0; background: none; border-radius: 50%; min-height: 0; }
 html:root[data-skin="mix"] .mx-ln { fill: none; stroke: var(--mx-acc); stroke-width: 3; stroke-linecap: round; }
 html:root[data-skin="mix"] .mx-ln.br { stroke: var(--mx-rule); stroke-width: 2; stroke-dasharray: 2 6; }
 html:root[data-skin="mix"] .mx-fut { fill: none; stroke: var(--mx-rule); stroke-width: 2; stroke-dasharray: 3 5; }
@@ -64,34 +65,38 @@ html:root[data-skin="mix"] .mx-o { fill: var(--lg-coral); }
 html:root[data-skin="mix"] .mx-today { fill: none; stroke: var(--lg-ink); stroke-width: 1.6; }
 html:root[data-skin="mix"] .mx-fut2 { fill: var(--lg-bg); stroke: var(--mx-rule); stroke-width: 1.5; stroke-dasharray: 2 2; }
 html:root[data-skin="mix"] .mx-sel { fill: none; stroke: var(--mx-acc); stroke-width: 2.5; }
-html:root[data-skin="mix"] .mx-strk { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; font-size: 15px; }
-html:root[data-skin="mix"] .mx-strk > .mx-num { font-size: 30px; font-weight: 750; color: var(--lg-amber); }
-html:root[data-skin="mix"] .mx-rd { margin: 10px 0 0; min-height: 70px; padding: 10px 12px; border-radius: 12px; background: var(--lg-s2); font-size: 15px; line-height: 1.35; }
-html:root[data-skin="mix"] .mx-rd b { display: block; font-size: 16px; }
+html:root[data-skin="mix"] .mx-strk { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; }
+html:root[data-skin="mix"] .mx-strk > .mx-num { font-size: 26px; font-weight: 750; color: var(--lg-amber); }
+/* One line under the streak (8.9.1): the key until a day is tapped, then that day. */
+html:root[data-skin="mix"] .mx-rd { margin: 2px 0 0; min-height: 22px; font-size: 14px; line-height: 1.5; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-rd b { font-size: 15px; font-weight: 650; color: var(--lg-ink); }
 html:root[data-skin="mix"] .mx-rd .hot { color: var(--lg-coral); font-weight: 600; }
-html:root[data-skin="mix"] .mx-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 13px; color: var(--lg-ink2); }
-html:root[data-skin="mix"] .mx-key span { display: inline-flex; align-items: center; gap: 6px; }
-html:root[data-skin="mix"] .mx-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--lg-coral); }
-html:root[data-skin="mix"] .mx-key i.kln { width: 18px; height: 3px; border-radius: 2px; background: var(--mx-acc); }
+html:root[data-skin="mix"] .mx-key i { display: inline-block; vertical-align: middle; width: 9px; height: 9px; margin: 0 5px 0 0; border-radius: 50%; background: var(--lg-coral); }
+html:root[data-skin="mix"] .mx-key i.kln { width: 16px; height: 3px; border-radius: 2px; background: var(--mx-acc); }
+html:root[data-skin="mix"] .mx-key i:not(.kln) { margin-left: 10px; }
 
 /* bills as dots counting down */
 html:root[data-skin="mix"] .mx-fz { list-style: none; margin: 0; padding: 0; }
-html:root[data-skin="mix"] .mx-liw { border-bottom: 1px solid var(--mx-rule); padding: 10px 0; position: relative; }
-html:root[data-skin="mix"] .mx-fr { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-html:root[data-skin="mix"] .mx-nm { display: flex; flex-direction: column; font-size: 16px; line-height: 1.25; font-weight: 600; }
-html:root[data-skin="mix"] .mx-nm small { font-size: 14px; font-weight: 400; color: var(--lg-ink2); }
-html:root[data-skin="mix"] .mx-nm small.hot { color: var(--lg-coral); font-weight: 600; }
-html:root[data-skin="mix"] .mx-fr .mx-num { font-size: 20px; font-weight: 650; }
-html:root[data-skin="mix"] .mx-fl { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-html:root[data-skin="mix"] .mx-fuse { flex: 1; display: flex; justify-content: space-between; align-items: center; }
-html:root[data-skin="mix"] .mx-fuse i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--mx-rule); }
+html:root[data-skin="mix"] .mx-liw { border-bottom: 1px solid var(--mx-rule); padding: 8px 0 6px; position: relative; }
+html:root[data-skin="mix"] .mx-fr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+html:root[data-skin="mix"] .mx-nm { min-width: 0; font-size: 16px; line-height: 1.25; font-weight: 600; }
+html:root[data-skin="mix"] .mx-fr .mx-num { font-size: 18px; font-weight: 650; }
+/* the second line: when it is due, the fuse, the button */
+html:root[data-skin="mix"] .mx-fl { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+html:root[data-skin="mix"] .mx-when { flex: none; font-size: 13.5px; color: var(--lg-ink2); white-space: nowrap; }
+html:root[data-skin="mix"] .mx-when.hot { color: var(--lg-coral); font-weight: 600; }
+html:root[data-skin="mix"] .mx-fuse { flex: 1; min-width: 0; display: flex; justify-content: space-evenly; align-items: center; overflow: hidden; }
+html:root[data-skin="mix"] .mx-fuse i { flex: none; width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--mx-rule); }
 html:root[data-skin="mix"] .mx-fuse i.l { background: var(--mx-acc); border-color: var(--mx-acc); }
 html:root[data-skin="mix"] .mx-fuse.hot i.l { background: var(--lg-coral); border-color: var(--lg-coral); }
-html:root[data-skin="mix"] .mx-paid { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--lg-ink); background: none; color: var(--lg-ink); font: 600 15px Geist, sans-serif; white-space: nowrap; }
+/* 36 px drawn, 44 px to press: the reach runs past it above and below, into the row's own padding. */
+html:root[data-skin="mix"] .mx-paid { position: relative; flex: none; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1.5px solid var(--lg-ink); background: none; color: var(--lg-ink); font: 600 14px Geist, sans-serif; white-space: nowrap; }
+html:root[data-skin="mix"] .mx-paid::after { content: ""; position: absolute; inset: -4px 0; }
 html:root[data-skin="mix"] .done .mx-paid { visibility: hidden; }
-html:root[data-skin="mix"] .mx-stamp { position: absolute; right: 4px; bottom: 12px; padding: 4px 10px; border: 2.5px solid var(--lg-ok); border-radius: 8px; color: var(--lg-ok); font-weight: 800; font-size: 14px; line-height: 1.1; transform: rotate(-6deg); opacity: 0; pointer-events: none; }
+html:root[data-skin="mix"] .mx-stamp { position: absolute; right: 4px; bottom: 8px; padding: 4px 10px; border: 2.5px solid var(--lg-ok); border-radius: 8px; color: var(--lg-ok); font-weight: 800; font-size: 14px; line-height: 1.1; transform: rotate(-6deg); opacity: 0; pointer-events: none; }
 html:root[data-skin="mix"] .done .mx-stamp { opacity: 1; }
-html:root[data-skin="mix"] .mx-tally, html:root[data-skin="mix"] .mx-none { margin: 10px 0 0; font-size: 15px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-none { margin: 6px 0 0; font-size: 15px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-sh .mx-tally { font-size: 13px; }
 html:root[data-skin="mix"] .mx-tally b { color: var(--lg-ok); }
 
 /* today's slip, printed from a slot */

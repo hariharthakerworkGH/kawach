@@ -14,6 +14,16 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '8.9.1',
+    items: [
+      {
+        icon: 'sync',
+        title: "No blank screen after an update",
+        text: "When a new version arrives, the app now waits until your screen is drawn before it lifts the opening, and tries a screen once more if its code was still arriving. The safety cushion on Accounts no longer lists every cost by name: tap the count to see them.",
+      },
+    ],
+  },
+  {
     version: '8.9',
     items: [
       {
@@ -77,7 +87,7 @@ const NOTES = [
         title: "Safety cushion counts only what you must pay",
         major: true,
         text: "The months your savings would last are now worked out from the costs you cannot stop, not from everything on Plan. Rent, EMIs and insurance premiums count; subscriptions, set-asides and money you send home do not. Card bills due now are taken out of your savings first. The card names what it counts. To change one, open the cost on Plan and tap Edit, or edit the loan or policy, and use Count in safety cushion.",
-        guide: [{ view: 'accounts', target: '.cushion__names', text: "These are the costs counted. To add or drop one, open it on Plan, tap Edit and use Count in safety cushion." }],
+        guide: [{ view: 'accounts', target: '.cushion__count', text: "This says how many costs are counted. Tap it to see them and tick or untick any." }],
       },
       {
         icon: 'bill',

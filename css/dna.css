@@ -3063,7 +3063,6 @@ body:has(#view-container.k) .app-header {
 .k .cushion__bar i { position: relative; display: block; height: 10px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--k-text) 12%, transparent); }
 .k .cushion__bar u { position: absolute; inset: 0 auto 0 0; background: var(--k-positive); text-decoration: none; }
 .k .cushion__line { margin: 0; font-size: 12px; color: var(--k-text-2); }
-.k .cushion__names { margin: 0; font-size: 14px; line-height: 1.4; color: var(--k-text); overflow-wrap: break-word; }
 /* 8.8: the bar and its figures are one thing to tap; under it, every cost with its tick. */
 .k .cushion__sum { display: grid; gap: 10px; list-style: none; cursor: pointer; }
 .k .cushion__sum::-webkit-details-marker { display: none; }
@@ -3075,7 +3074,6 @@ body:has(#view-container.k) .app-header {
 .k .cushion__shut, .k .cushion__more[open] .cushion__change { display: none; }
 .k .cushion__more[open] .cushion__shut { display: inline; }
 .k .cushion__more[open] .cushion__go svg { transform: rotate(180deg); }
-.k .cushion__more[open] ~ .cushion__names { display: none; }
 .k .cushion__list { margin-top: 10px; }
 .k .cushion__list > .cushion__row { display: flex; min-height: 44px; margin: 0; padding: 0; border-top: 1px solid var(--k-border); font-size: 14px; color: var(--k-text); cursor: pointer; }
 .k .cushion__row > span.n { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; }

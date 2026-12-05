@@ -1739,7 +1739,7 @@ function readLoanFields(form) {
 // rather than folded into it, because it is not money to spend.
 /* The safety cushion, a card under the total (5.30; what counts is yours to tick since 8.7): months of the costs you must pay that the
  * savings would cover after the card bills due now, six cells for the six months many people aim for, the figures it is made from,
- * and one line naming what is counted. Since 8.8 a tap on the bar opens every cost with its tick, so none has to be opened one by one;
+ * and how many costs are counted (8.9.1 dropped the line naming them all). Since 8.8 a tap on the bar opens every cost with its tick, so none has to be opened one by one;
  * the same tick still sits on each cost (Plan), loan (Accounts) and policy. Home only, and only with savings and at least one cost. */
 export function cushionCard(fts) {
   if (!fts || !(fts.savings || []).some((s) => s.balance > 0)) return '';
@@ -1754,17 +1754,17 @@ export function cushionCard(fts) {
   const count = `<span class="cushion__count"><span>${counted.length} of ${rows.length} costs counted</span><span class="cushion__go"><span class="cushion__change">Change</span><span class="cushion__shut">Close</span>${icon('chevdown')}</span></span>`;
   let figure = '';
   let sum = '<span class="cushion__line">Tick the costs you must pay to see how long your savings would last.</span>';
-  let names = '';
   if (c) {
     const cells = Array.from({ length: c.target }, (_, i) => `<i><u style="width:${Math.round(Math.min(1, Math.max(0, c.months - i)) * 100)}%"></u></i>`).join('');
     const said = `${c.months} month${c.months === 1 ? '' : 's'}`;
     figure = `<b>${said}</b><em>${c.word}</em>`;
     sum = `<span class="cushion__bar" role="img" aria-label="${said} of what you must pay covered; many people aim for ${c.target}">${cells}</span>
       <span class="cushion__line">Savings ${formatRupees(c.savings)} · must pay ${formatRupees(c.costs)} a month · many aim for ${c.target}</span>${c.bills > 0 ? `<span class="cushion__line">Card bills due now, ${formatRupees(c.bills)}, are taken out of savings first.</span>` : ''}`;
-    names = `<p class="cushion__names">Counts: ${escapeHtml(counted.map((r) => (r.partly ? `${r.label} (some of them)` : r.label)).join(', '))}</p>`;
   }
+  // No line naming every counted cost under the card any more (8.9.1, owner: "unnecessary, it's making it feel cluttered"): the count
+  // line says how many, and a tap on it lists them with their ticks.
   return `<div class="totals-card cushion">${top(figure)}
-      <details class="cushion__more" id="cushion-more"><summary class="cushion__sum">${sum}${count}</summary><div class="cushion__list">${listed.map(row).join('')}</div></details>${names}
+      <details class="cushion__more" id="cushion-more"><summary class="cushion__sum">${sum}${count}</summary><div class="cushion__list">${listed.map(row).join('')}</div></details>
     </div>`;
 }
 
@@ -1800,9 +1800,6 @@ function wireCushion(container) {
         top.querySelectorAll('b, em').forEach((el) => el.remove());
         top.append(...fresh.content.querySelectorAll('.cushion__top > :is(b, em)'));
         card.querySelector('.cushion__sum').innerHTML = fresh.content.querySelector('.cushion__sum').innerHTML;
-        card.querySelector('.cushion__names')?.remove();
-        const names = fresh.content.querySelector('.cushion__names');
-        if (names) card.append(names);
       });
     });
   });

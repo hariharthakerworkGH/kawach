@@ -92,12 +92,16 @@ const daysFrom = (a, b) => Math.round((at(b) - at(a)) / 86400000);
 
 // The kolam's grid: six dots a row, the line running back and forth (a serpent, as the mockup draws it).
 const KX = [28, 85.2, 142.4, 199.6, 256.8, 314];
-const kpos = (d) => { const r = Math.floor(d / 6); let c = d % 6; if (r % 2) c = 5 - c; return [KX[c], 22 + r * 44]; };
+// The rows' pitch. 44 in the mockup; 34 since 8.9.1 (owner: "the summary page is too much spaced out"), which takes a month of six
+// rows from 280 to 206 px. The turns at each row's end are half a pitch round.
+const KP = 34;
+const kpos = (d) => { const r = Math.floor(d / 6); let c = d % 6; if (r % 2) c = 5 - c; return [KX[c], 18 + r * KP]; };
 function kseg(d) {
   const [x1, y1] = kpos(d);
   const [x2] = kpos(d + 1);
   if (Math.floor(d / 6) === Math.floor((d + 1) / 6)) return `M${x1} ${y1}H${x2}`;
-  return Math.floor(d / 6) % 2 === 0 ? `M314 ${y1}A22 22 0 0 1 314 ${y1 + 44}` : `M28 ${y1}A22 22 0 0 0 28 ${y1 + 44}`;
+  const R = KP / 2;
+  return Math.floor(d / 6) % 2 === 0 ? `M314 ${y1}A${R} ${R} 0 0 1 314 ${y1 + KP}` : `M28 ${y1}A${R} ${R} 0 0 0 28 ${y1 + KP}`;
 }
 
 /* The month as dots, from the same day series the Haven chart draws. A day's share is the month's budget spread evenly
@@ -125,7 +129,7 @@ function kolamSvg(k, monthName, past = false) {
   const dots = k.days.map((v, d) => { const [x, y] = kpos(d); return `<circle class="${k.over(v) ? 'mx-o' : 'mx-d'}" cx="${x}" cy="${y}" r="${(3.6 + (v.amount / max) * 7).toFixed(1)}"/>`; }).join('');
   const futDots = Array.from({ length: k.future }, (_, i) => { const [x, y] = kpos(last + 1 + i); return `<circle class="mx-fut2" cx="${x}" cy="${y}" r="5"/>`; }).join('');
   const rows = Math.ceil(k.total / 6);
-  const h = rows * 44 + 16;
+  const h = rows * KP + 2;
   const [tx, ty] = last >= 0 ? kpos(last) : [0, 0];
   const overN = k.days.filter(k.over).length;
   const svg = `<svg viewBox="0 0 342 ${h}" role="img" aria-label="${escapeAttr(`${monthName}, a dot a day; days under the share are joined by a line${overN ? `, ${overN} over ${overN === 1 ? 'day breaks' : 'days break'} it` : ''}`)}"><g>${segs}</g><g>${fut}</g><g class="mx-dots">${dots}</g>${futDots}${last >= 0 && !past ? `<circle class="mx-today" cx="${tx}" cy="${ty}" r="12"/>` : ''}<circle class="mx-sel" cx="0" cy="0" r="15" opacity="0"/></svg>`;
@@ -141,8 +145,9 @@ function dueRows(f, today) {
     const lit = Math.max(0, Math.min(FUSE, FUSE - days));
     const when = days < 0 ? `${-days} ${days === -1 ? 'day' : 'days'} late` : days === 0 ? 'due today' : `in ${days} ${days === 1 ? 'day' : 'days'}`;
     const d = at(c.due);
-    return `<li><div class="mx-liw"><div class="mx-fr"><span class="mx-nm">${escapeHtml(c.label)}<small class="${hot ? 'hot' : ''}">${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} · ${when}</small></span>${num(c.amount)}</div>
-      <div class="mx-fl"><span class="mx-fuse${hot ? ' hot' : ''}" aria-hidden="true">${Array.from({ length: FUSE }, (_, i) => `<i class="${i < lit ? 'l' : ''}"></i>`).join('')}</span><button class="mx-paid commitment-mark-paid" type="button" data-id="${escapeAttr(c.id)}" data-key="${escapeAttr(c.cycleKey)}">I paid it</button></div>
+    // Two short lines (8.9.1, was three tall ones): the name and amount, then the date with its fuse and the button.
+    return `<li><div class="mx-liw"><div class="mx-fr"><span class="mx-nm">${escapeHtml(c.label)}</span>${num(c.amount)}</div>
+      <div class="mx-fl"><small class="mx-when${hot ? ' hot' : ''}">${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} · ${when}</small><span class="mx-fuse${hot ? ' hot' : ''}" aria-hidden="true">${Array.from({ length: FUSE }, (_, i) => `<i class="${i < lit ? 'l' : ''}"></i>`).join('')}</span><button class="mx-paid commitment-mark-paid" type="button" data-id="${escapeAttr(c.id)}" data-key="${escapeAttr(c.cycleKey)}">I paid it</button></div>
       <span class="mx-stamp" aria-hidden="true">Paid</span></div></li>`;
   }).join('');
 }
@@ -170,12 +175,13 @@ export function mixSummary(f, transactions, accounts, { past = false } = {}) {
   const mnav = `<span class="mx-mnav"><button type="button" class="mx-step" data-step="-1">‹ Earlier</button>${past ? '<button type="button" class="mx-step" data-step="1">Later ›</button>' : ''}</span>`;
   const kolam = `<h4 class="mx-sh"><span>${monthName} <small>a dot a day</small></span>${mnav}</h4>${k.days.length ? `${kolamSvg(k, monthName, past)}
     <p class="mx-strk"><span class="mx-num">${past ? k.best : k.run}</span><span>${past ? `${k.best === 1 ? 'day' : 'days'} unbroken at best` : `${k.run === 1 ? 'day' : 'days'} unbroken · best this month <b class="mx-num">${k.best}</b>`}</span></p>
-    <div class="mx-rd" aria-live="polite"><b>Tap any day</b>See what went out that day.</div>
-    <div class="mx-key"><span><i class="kln"></i>under the day's share, joined</span><span><i></i>over, the line breaks</span></div>` : ''}`;
+    <p class="mx-rd" aria-live="polite"><span class="mx-key"><i class="kln"></i>under the day's share <i></i>over · tap a day</span></p>` : ''}`;
+  // 8.9.1: the "Tap any day" box and the two-line key were one line of key until a day is tapped, then that day's line.
   if (past) return `<section class="mx-sum is-past" aria-label="${escapeAttr(monthName)}" data-share="${Math.round(k.share)}">${hero}${kolam}</section>`;
   const due = dueRows(f, today);
   const paid = (f.tracker || []).filter((t) => !t.setAside && !t.skipped && t.status === 'paid').length;
-  const bills = `<h4 class="mx-sh">Due next <small>a dot a day till it is due</small></h4>${due ? `<ul class="mx-fz">${due}</ul>` : '<p class="mx-none">Nothing left to pay this month.</p>'}<p class="mx-tally">Paid this month: <b class="mx-num">${paid}</b></p>`;
+  // The count of bills paid sits in the heading's place for its note (8.9.1, was a line of its own under the list).
+  const bills = `<h4 class="mx-sh">Due next <small class="mx-tally">Paid this month: <b class="mx-num">${paid}</b></small></h4>${due ? `<ul class="mx-fz">${due}</ul>` : '<p class="mx-none">Nothing left to pay this month.</p>'}`;
   const rows = todayRows(transactions, accounts, today);
   const shown = rows.slice(0, 5);
   const slip = `<h4 class="mx-sh">Today</h4><div class="mx-slot"></div><div class="mx-rw"><div class="mx-rc"><p class="mx-rt">${dayName(today)}</p>${
@@ -208,7 +214,8 @@ export function wireMixSummary(root, f, { past = false } = {}) {
       sel.setAttribute('opacity', 1);
       const diff = v.amount - k.share;
       const isToday = !past && d === k.days.length - 1;
-      rd.innerHTML = `<b>${escapeHtml(dayName(v.date))}${isToday ? ', today' : ''} · ${num(v.amount)}</b>${k.share > 0 ? (diff > 0 ? `<span class="hot">${num(diff)} over the day's share.</span>` : `${num(-diff)} under the day's share.`) : ''}`;
+      // One line, in the key's place: the day and what went out, then how far from the day's share.
+      rd.innerHTML = `<b>${escapeHtml(dayName(v.date))}${isToday ? ', today' : ''} · ${num(v.amount)}</b>${k.share > 0 ? (diff > 0 ? ` <span class="hot">${num(diff)} over</span>` : ` ${num(-diff)} under`) : ''}`;
       if (!still()) sel.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1)' }], { duration: 300, easing: EASE });
     }));
   }

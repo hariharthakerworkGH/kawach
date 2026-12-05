@@ -158,7 +158,17 @@ async function showView(name, params = {}, fromHistory = false, scrollY = 0, fol
     old.append(sk);
   }, old.childElementCount ? 700 : 120);
   try {
-    if (!view.module) view.module = await view.load();
+    if (!view.module) {
+      try {
+        view.module = await view.load();
+      } catch {
+        // A screen's code can fail to arrive while a new version takes over: the old service worker is retired in the middle of
+        // answering, and the import fails with nothing wrong in the file (8.8.3 to 8.9 update, 5 Dec 2026; tools/release/versionswap.mjs).
+        // Asked once more a moment later, the new worker answers it.
+        await new Promise((r) => setTimeout(r, 700));
+        view.module = await view.load();
+      }
+    }
     await view.module.render(next, params);
   } catch (err) {
     // A screen that fails is replaced by a plain card with a way on, never left blank or half drawn:

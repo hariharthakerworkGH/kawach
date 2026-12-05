@@ -453,7 +453,7 @@
   //
   // It fades at 2.5s: the mark has settled by about 1.6s, so it rests for
   // about a second first. It only goes once a screen has drawn underneath,
-  // and by 4s whatever happens - unless a new version is downloading, when it
+  // and by 15s whatever happens - unless a new version is downloading, when it
   // stays (up to 10s, with a line saying so) so that the reload onto the new
   // version happens behind it. The page that loads then opens on the resting
   // frame (see the head), so the person sees one opening.
@@ -466,7 +466,11 @@
     if (!boot) return;
     var resumed = document.documentElement.classList.contains('boot-resumed');
     var HOLD = resumed ? 400 : 2500;
-    var CAP = 4000;
+    // Until 8.9 the opening left at 4s even with nothing drawn under it. The first open after an update is the slowest (the phone has
+    // compiled none of the new code yet), so a phone showed a bare frame - the title and the tab names, no icons, an empty screen -
+    // until the app caught up (owner, 5 Dec 2026; tools/release/versionswap.mjs). Now it waits for a screen; 15s is only the net for an
+    // app that never starts, so the person is not left on the opening for ever.
+    var CAP = 15000;
     // A new version is about 95 files, the PDF reader among them, so on a
     // slow connection it can take a while. Long enough for most, not so long
     // that anyone is kept waiting on a bad day; past it, this version opens
