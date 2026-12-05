@@ -200,6 +200,17 @@
     animation: boot-failsafe 450ms var(--ease-exit) 12000ms forwards;
   }
   @keyframes boot-failsafe { to { opacity: 0; visibility: hidden; } }
+  /* 8.10.1: the failsafe is only for a page where no script runs. It also fired while the script was waiting for a slow first open after
+     an update, and lifted the opening at 12s onto a bare frame (owner's phone, 5 Dec 2026; tools/release/versionswap.mjs). The script
+     switches it off as it starts, and from then on the opening leaves only when a screen is drawn under it. */
+  .boot.is-managed { animation: none; }
+  /* A long opening says so, and offers a way out (the script, after 12s and 40s). */
+  .boot.is-slow .boot-note { opacity: 1; }
+  .boot-again {
+    position: absolute; left: 50%; top: calc(100% + 104px); transform: translateX(-50%);
+    min-height: 44px; padding: 0 22px; border-radius: 22px; border: 1px solid rgba(214, 246, 255, 0.4);
+    background: transparent; color: #e8fbff; font: 600 15px/1 "Geist", -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
 
   /* The exit: a transition, so nothing can re-time it. Taps reach the app
      from the first moment of the fade. */
@@ -283,13 +294,31 @@
   /* Said only if a new version is still downloading when the opening would
      have left, so a longer opening never looks like a frozen one. */
   .boot-note {
-    position: absolute; left: -40%; right: -40%; top: calc(100% + 66px);
+    position: absolute; left: -40%; right: -40%; top: calc(100% + 70px);
     margin: 0; text-align: center;
     font: 500 13px/1.3 "Geist", -apple-system, "Segoe UI", Roboto, sans-serif;
     color: rgba(214, 246, 255, 0.62);
     opacity: 0; transition: opacity 400ms var(--ease-out);
   }
   .boot.is-updating .boot-note { opacity: 1; }
+
+  /* 8.11, the owner's pick O2 (mockups/9.4-plan-history-cards): a wait that moves. Once the opening would have left and the screen
+     is not ready (a new version arriving, or its first start), a light runs round the shield's edge, the rupee glows in and out,
+     and a thin line under the name fills as the new version's files arrive (the script counts them). A normal opening leaves
+     before any of this starts, so it looks as it always has. */
+  .boot-run { fill: none; stroke: #bff1ff; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 0.16 0.84; opacity: 0;
+    filter: drop-shadow(0 0 3px #47d0f8); transition: opacity 400ms var(--ease-out); }
+  .boot.is-waiting .boot-run { opacity: 1; animation: boot-run 2400ms linear infinite; }
+  @keyframes boot-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
+  .boot.is-waiting .boot-sym { animation: boot-breathe 1400ms ease-in-out infinite alternate; }
+  .boot.is-waiting .boot-glow { animation: boot-breathe 1400ms ease-in-out infinite alternate; }
+  @keyframes boot-breathe { from { opacity: 0.55; } to { opacity: 1; } }
+  .boot-pg {
+    position: absolute; left: 50%; top: calc(100% + 54px); width: 150px; height: 3px; margin-left: -75px;
+    border-radius: 2px; background: rgba(214, 246, 255, 0.14); overflow: hidden; opacity: 0; transition: opacity 400ms var(--ease-out);
+  }
+  .boot-pg i { display: block; height: 100%; width: 100%; border-radius: 2px; background: #47d0f8; transform-origin: left; transform: scaleX(0); transition: transform 300ms linear; }
+  .boot.is-waiting .boot-pg { opacity: 1; }
 
   /* After a reload for a new version: straight to the resting frame, which is
      what was on screen a moment before, then the fade. Each rule names .boot
@@ -298,6 +327,12 @@
   .boot-resumed .boot .boot-edge { animation: none; stroke-dashoffset: 0; }
   .boot-resumed .boot .boot-glow { animation: none; opacity: 0.8; }
   .boot-resumed .boot .boot-word span { animation: none; opacity: 1; transform: none; }
+  /* ...and a page reloaded for a new version was waiting a moment before, so its wait is on from the first frame, before any script
+     runs (on a slow phone that can be a second or more), with the line from where it was: half, the download being done. */
+  .boot-resumed .boot .boot-run { opacity: 1; transition: none; animation: boot-run 2400ms linear infinite; }
+  .boot-resumed .boot .boot-pg { opacity: 1; transition: none; }
+  .boot-resumed .boot .boot-pg i { transform: scaleX(0.5); }
+  .boot-resumed .boot .boot-sym, .boot-resumed .boot .boot-glow { animation: boot-breathe 1400ms ease-in-out infinite alternate; }
 
   /* Motion the person has asked not to see: no tracing and no sliding. The
      icon still gives way to the line mark, but as a fade, which is not
@@ -308,6 +343,11 @@
     .boot-word span { opacity: 1; }
     .boot.is-leaving { transition-duration: 150ms; transition-delay: 0s; }
     .boot.is-leaving .boot-art { transition-duration: 0s; }
+    /* the wait: no running light and no glow; the line still fills, which is information, not motion */
+    .boot.is-waiting .boot-run { opacity: 0; animation: none; }
+    .boot.is-waiting .boot-sym, .boot.is-waiting .boot-glow { animation: none; }
+    .boot-resumed .boot .boot-run { opacity: 0; animation: none; }
+    .boot-resumed .boot .boot-sym, .boot-resumed .boot .boot-glow { animation: none; }
   }
 </style>
 </head>
@@ -366,8 +406,11 @@
       <path class="boot-line boot-edge" pathLength="1" d="M50 12L20 22V48C20 68 33 82 50 89"/>
       <path class="boot-line boot-edge" pathLength="1" d="M50 12L80 22V48C80 68 67 82 50 89"/>
       <path class="boot-line boot-sym" d="M38 34h24M38 45h24M44 34c11 0 11 20 0 20h-5l17 17"/>
+      <!-- The light that runs round the edge while a new version arrives (8.11). -->
+      <path class="boot-run" pathLength="1" d="M50 12L80 22V48C80 68 67 82 50 89C33 82 20 68 20 48V22Z"/>
     </svg>
     <p class="boot-word"><span style="--d:-2.5">K</span><span style="--d:-1.5">a</span><span style="--d:-0.5">w</span><span style="--d:0.5">a</span><span style="--d:1.5">c</span><span style="--d:2.5">h</span></p>
+    <div class="boot-pg"><i></i></div>
     <p class="boot-note">Updating to the latest version</p>
   </div>
 </div>
@@ -464,13 +507,17 @@
   (function () {
     var boot = document.getElementById('boot');
     if (!boot) return;
+    // The script runs, so it decides when the opening leaves: the CSS failsafe (for a page with no script) is switched off.
+    boot.classList.add('is-managed');
     var resumed = document.documentElement.classList.contains('boot-resumed');
     var HOLD = resumed ? 400 : 2500;
-    // Until 8.9 the opening left at 4s even with nothing drawn under it. The first open after an update is the slowest (the phone has
-    // compiled none of the new code yet), so a phone showed a bare frame - the title and the tab names, no icons, an empty screen -
-    // until the app caught up (owner, 5 Dec 2026; tools/release/versionswap.mjs). Now it waits for a screen; 15s is only the net for an
-    // app that never starts, so the person is not left on the opening for ever.
-    var CAP = 15000;
+    // Until 8.9 the opening left at 4s even with nothing drawn under it, and until 8.10.1 the CSS failsafe still lifted it at 12s. The
+    // first open after an update is the slowest (every file of the new version is read and compiled for the first time), so a phone
+    // showed a bare frame - the title and the tab names, no icons, an empty screen - until the app caught up (owner, 5 Dec 2026, twice;
+    // tools/release/versionswap.mjs). Now it leaves only when a screen is drawn. A long wait says so (NOTE_AT), and an app that never
+    // starts gets a Reload button on the opening itself (STUCK_AT), so nobody is left on it with no way out.
+    var NOTE_AT = 12000;
+    var STUCK_AT = 40000;
     // A new version is about 95 files, the PDF reader among them, so on a
     // slow connection it can take a while. Long enough for most, not so long
     // that anyone is kept waiting on a bad day; past it, this version opens
@@ -554,14 +601,88 @@
       boot.classList.add('is-leaving');
     }
 
+    var note = boot.querySelector('.boot-note');
+    function offerReload() {
+      if (boot.querySelector('.boot-again')) return;
+      if (note) note.textContent = 'Kawach is taking longer than usual to open';
+      var again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'boot-again';
+      again.textContent = 'Reload';
+      again.addEventListener('click', function () { location.reload(); });
+      boot.removeAttribute('aria-hidden');
+      // In the mark's box, below the note, as the name and the note are.
+      (boot.querySelector('.boot-art') || boot).appendChild(again);
+    }
+
+    // The wait (8.11, the owner's O2): from the moment the opening would have left, a light runs round the shield and the line under
+    // the name fills with what has really arrived. While this page downloads a new version, that is the new copy's files in the
+    // phone's store against the current copy's (sw.js puts them in one by one); while a page starts, it is the files this page has
+    // read against how many the last opening read (kept on the phone), held short of full until the screen is drawn.
+    var bar = boot.querySelector('.boot-pg i');
+    var shown = 0;
+    var FILES_KEY = 'kawach-boot-files';
+    var fileRx = /\.(js|css|woff2)(\?|$)/;
+    function filesRead() {
+      try {
+        return performance.getEntriesByType('resource').filter(function (e) { return e.name.indexOf(location.origin) === 0 && fileRx.test(e.name); }).length;
+      } catch (e) { return 0; }
+    }
+    function fill(k) {
+      k = Math.max(shown, Math.min(1, k));
+      shown = k;
+      if (bar) bar.style.transform = 'scaleX(' + k.toFixed(3) + ')';
+    }
+    function measure() {
+      if (updating && window.caches) {
+        caches.keys().then(function (keys) {
+          var vs = keys.map(function (k) { var m = /v(\d+)$/.exec(k); return m ? { k: k, b: Number(m[1]) } : null; }).filter(Boolean).sort(function (a, b) { return a.b - b.b; });
+          if (vs.length < 2) return;
+          return Promise.all([caches.open(vs[0].k), caches.open(vs[vs.length - 1].k)]).then(function (cs) {
+            return Promise.all([cs[0].keys(), cs[1].keys()]);
+          }).then(function (ks) { if (ks[0].length) fill(0.5 * ks[1].length / ks[0].length); });
+        }).catch(function () {});
+        return;
+      }
+      var total = 0;
+      try { total = Number(localStorage.getItem(FILES_KEY)) || 0; } catch (e) {}
+      var k = Math.min(0.96, filesRead() / (total || 120));
+      // after the reload onto a new version the download (the first half) is done; this page's start is the second half
+      fill(resumed ? 0.5 + 0.5 * k : k);
+    }
+    var waiting = false;
+    var measuring = 0;
+    function startWaiting() {
+      if (waiting) return;
+      waiting = true;
+      boot.classList.add('is-waiting');
+      measure();
+      measuring = setInterval(measure, 300);
+    }
+
     var timer = setInterval(function () {
       var t = performance.now();
       if (handingOver) return;
       if (updating && t < UPDATE_CAP) {
-        if (t >= HOLD) boot.classList.add('is-updating');
+        if (t >= HOLD) { boot.classList.add('is-updating'); startWaiting(); }
         return;
       }
-      if ((t >= HOLD && drawn()) || t >= CAP) leave();
+      if (t >= HOLD && drawn()) {
+        // how many files an opening reads, for the next long one's line; the line ends full
+        if (!updating) { try { localStorage.setItem(FILES_KEY, String(filesRead())); } catch (e) {} }
+        clearInterval(measuring);
+        if (waiting) fill(1);
+        leave();
+        return;
+      }
+      if (t >= HOLD && !document.getElementById('lock')) startWaiting();
+      // The app lock (js/lock.js) sits above the opening and waits for the PIN: nothing is slow then.
+      if (document.getElementById('lock')) return;
+      if (t >= NOTE_AT && !boot.classList.contains('is-slow')) {
+        if (note && !boot.classList.contains('is-updating')) note.textContent = 'One moment, Kawach is opening';
+        boot.classList.add('is-slow');
+      }
+      if (t >= STUCK_AT) offerReload();
     }, 50);
   })();
 </script>

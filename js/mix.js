@@ -281,312 +281,320 @@ function arrive(sum) {
 }
 
 /* ---------------------------------------------------------------- Accounts (mockup B) */
-// The top of Accounts in Mix: the bank in one line, then the cards as a pile that fans open; each card shows its own cycle as a
-// rail of days and turns over to show where its money went. Every figure is the one Haven's rows show (js/card-standing.js
-// through accounts.js), never worked out again here. Haven's card rows stay in the page, hidden, so a card's bill, its facts
-// and its buttons are one tap away ("Bill and details of ...").
-const CARD_INKS = ['#2f4f8f', '#2e5e4b', '#b4472e', '#5b4a8a', '#7a5a1e', '#3d6f7a'];
+// The top of Accounts in Mix (9.4, the owner's C2): the bank in one line, what all cards owe now with the next bill, then the cards
+// as a small dark wallet: deep colours, only each card's top edge showing (name, ending, bill date, owed now). A tap spreads them;
+// a tap on a card shows its Haven row (bill, facts, buttons), opened, under the wallet. Every figure is the one Haven's rows show
+// (js/card-standing.js through accounts.js), never worked out again here. 8.10's pile of full-size bright cards was "too bright
+// and too big" (owner, 5 Dec 2026).
+const CARD_INKS = ['#2b3a67', '#24584a', '#5a2d45', '#5b4321', '#3b3f72', '#2d5560'];
 const shortDay = (iso) => at(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const nextDay = (iso) => { const d = at(iso); d.setDate(d.getDate() + 1); return isoLocal(d); };
-let pileOpen = false;
+// a card's top edge every 38 px closed, the whole card (70) and a gap open
+const WAL_SHUT = 38;
+const WAL_OPEN = 76;
+let walletOpen = false;
 let shownCard = null;
-const turned = new Set();
 
-/* cards: [{ account, standing, bill }] in the order Haven lists them; spends: Map card id -> the card's spends since its cycle
-   (or last statement) began, transfers left out by the caller; catName: Map category id -> name. */
-export function mixAccounts(f, cards, spends, catName, today = isoLocal(new Date())) {
+/* cards: [{ account, standing, bill }] in the order Haven lists them. */
+export function mixAccounts(f, cards, today = isoLocal(new Date())) {
   const bank = f && f.bank != null ? f.bank : null;
   const after = f && f.bankAfterBills != null ? f.bankAfterBills : null;
   const bankLine = bank == null ? '' : `<div class="mx-bank"><span><b>In the bank</b>${after == null ? '' : after < 0 ? `<small class="hot">short by ${num(-after)} for bills still due</small>` : `<small>after bills still due: ${num(after)}</small>`}</span>${num(bank)}</div>`;
   if (!cards.length) return bankLine ? `<section class="mx-acc" aria-label="Your money">${bankLine}</section>` : '';
-  // The cover adds up what Haven's rows show (owed now: bills not paid plus this cycle). A card with its cycle known shows this
-  // cycle's spending with any bill as a pill beside it, which together are the same owed figure; one without shows owed now.
+  // owed now, as Haven's row says it: bills not paid plus this cycle
   let total = 0;
   const faces = cards.map(({ account, standing, bill }, i) => {
-    const pos = standing && standing.positioned ? standing : null;
-    const owedNow = standing ? standing.owed + (standing.unpaid || 0) : 0;
-    const spent = pos ? standing.owed : owedNow;
-    total += owedNow;
-    const from = pos && pos.lastClose ? nextDay(pos.lastClose) : null;
-    const to = pos ? pos.cycleClose : null;
-    const len = from && to ? daysFrom(from, to) + 1 : 0;
-    const t = len ? Math.min(len, Math.max(1, daysFrom(from, today) + 1)) : 0;
-    const due = bill && !bill.paid && bill.amount > 0 ? bill : null;
+    const owed = standing ? standing.owed + (standing.unpaid || 0) : 0;
+    total += owed;
+    const due = bill && !bill.paid && bill.amount > 0 && bill.dueDate ? bill : null;
+    const hot = due && daysFrom(today, due.dueDate) <= 5;
     const name = account.label || 'Card';
-    const word = pos ? 'this cycle' : 'owed now';
-    // where it went: the spends by category, the three biggest
-    const by = new Map();
-    for (const s of spends.get(account.id) || []) { const k = catName.get(s.categoryId) || 'Not sorted yet'; by.set(k, (by.get(k) || 0) + s.amount); }
-    const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const back = top.length
-      ? top.map(([n, v]) => `<span class="mx-br"><span>${escapeHtml(n)}</span>${num(v)}<i><b style="--w:${Math.round((v / top[0][1]) * 100)}%"></b></i></span>`).join('')
-      : `<span class="mx-brn">Nothing spent on it ${pos ? 'this cycle' : 'since its last statement'} yet.</span>`;
-    return `<button type="button" class="mx-pc" style="--i:${i};--c:${CARD_INKS[i % CARD_INKS.length]}" data-id="${escapeAttr(account.id)}" aria-pressed="${turned.has(account.id)}" aria-label="${escapeAttr(name)}, ${escapeAttr(rupees(spent))} ${word}. Tap to turn it over"${pileOpen ? '' : ' inert'}><span class="mx-in"><span class="mx-f">
-      <span class="mx-rowc"><span><b>${escapeHtml(name)}</b><small>${from ? `${shortDay(from)} to ${shortDay(to)}` : 'add a statement to set dates'}</small></span><span class="mx-v"><small>${word}</small>${num(spent)}</span></span>
-      ${due ? `<span class="mx-pill">Bill ${rupees(due.amount)}${due.dueDate ? ` · due ${shortDay(due.dueDate)}` : ''}</span>` : ''}
-      ${len ? `<span class="mx-rail" aria-hidden="true">${Array.from({ length: len }, (_, k) => `<i${k < t - 1 ? ' class="l"' : k === t - 1 ? ' class="t"' : ''}></i>`).join('')}</span><span class="mx-rl"><span>day ${t} of ${len}</span><span>statement ${shortDay(to)}</span></span>` : ''}</span>
-      <span class="mx-b"><b>Where it went${pos ? ' this cycle' : ''}</b>${back}</span></span></button>`;
+    return `<button type="button" class="mx-wc" style="--c:${CARD_INKS[i % CARD_INKS.length]};top:${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px" data-id="${escapeAttr(account.id)}" aria-label="${escapeAttr(`${name}, ${rupees(owed)} owed now${due ? `, bill due ${shortDay(due.dueDate)}` : ''}. Tap for its bill and details`)}"${walletOpen ? '' : ' inert'}><span class="mx-wnm">${escapeHtml(name)}</span>${account.last4 ? `<span class="mx-we">•• ${escapeHtml(account.last4)}</span>` : ''}${due ? `<span class="mx-wch${hot ? ' hot' : ''}">bill ${shortDay(due.dueDate)}</span>` : ''}${num(owed)}</button>`;
   });
-  // the bill the pile's cover names: the soonest one still to pay
-  const next = cards.map((c) => c.bill).filter((b) => b && !b.paid && b.amount > 0).sort((a, b) => ((a.dueDate || '9') < (b.dueDate || '9') ? -1 : 1))[0];
+  // the bill the line names: the soonest one still to pay
+  const next = cards.map((c) => c.bill).filter((b) => b && !b.paid && b.amount > 0 && b.dueDate).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))[0];
   const n = cards.length;
-  const cover = `<button type="button" class="mx-cover" aria-label="${n} card${n === 1 ? '' : 's'}, ${escapeAttr(rupees(total))} owed now. Tap to fan them out"${pileOpen ? ' inert' : ''}><span><small>${n} card${n === 1 ? '' : 's'}, owed now</small>${num(total)}</span>${next ? `<span class="mx-chip">${next.dueDate ? `Bill due ${shortDay(next.dueDate)}` : 'Bill to pay'}${num(next.amount)}</span>` : ''}</button>`;
   return `<section class="mx-acc" aria-label="Your money">${bankLine}
-    <div class="mx-pile${pileOpen ? ' open' : ''}" style="--n:${n}">${faces.join('')}${cover}</div>
-    <div class="mx-pfoot"><button type="button" class="mx-stack"${pileOpen ? '' : ' hidden'}>Stack the cards</button><button type="button" class="mx-cdet" hidden></button></div>
-    <p class="mx-ph">${pileOpen ? 'Tap a card to turn it over' : 'Tap the pile, then a card'}</p></section>`;
+    <div class="mx-ctot"><span><small>${n} card${n === 1 ? ' owes' : 's owe'} now</small>${num(total)}</span>${next ? `<span class="mx-cchip hot">Bill ${shortDay(next.dueDate)} · ${rupees(next.amount)}</span>` : ''}</div>
+    <div class="mx-wal${walletOpen ? ' open' : ''}" style="--n:${n}">${faces.join('')}<button type="button" class="mx-wopen" aria-label="Your ${n} card${n === 1 ? '' : 's'}. Tap to spread them"${walletOpen ? ' hidden' : ''}></button></div>
+    <p class="mx-wtap">${walletOpen ? 'Tap a card for its bill and details · <button type="button" class="mx-wstk">Stack</button>' : 'Tap to spread'}</p></section>`;
 }
 
 export function wireMixAccounts(root) {
   const acc = root.querySelector('.mx-acc');
-  const pile = acc && acc.querySelector('.mx-pile');
-  if (!pile) return;
-  const cover = pile.querySelector('.mx-cover');
-  const stack = acc.querySelector('.mx-stack');
-  const det = acc.querySelector('.mx-cdet');
-  const hint = acc.querySelector('.mx-ph');
-  const faces = [...pile.querySelectorAll('.mx-pc')];
-  // The last card turned over offers its Haven row (bill, facts, buttons), shown and opened under the pile.
-  const showDetail = () => {
-    const last = faces.filter((p) => p.getAttribute('aria-pressed') === 'true').pop();
-    det.hidden = !last || !pile.classList.contains('open');
-    if (last) { det.dataset.id = last.dataset.id; det.textContent = `Bill and details of ${last.querySelector('.mx-rowc b').textContent}`; }
-  };
+  const wal = acc && acc.querySelector('.mx-wal');
+  if (!wal) return;
+  const faces = [...wal.querySelectorAll('.mx-wc')];
+  const opener = wal.querySelector('.mx-wopen');
+  const tap = acc.querySelector('.mx-wtap');
   const set = (open) => {
-    pileOpen = open;
-    pile.classList.toggle('open', open);
-    stack.hidden = !open;
-    hint.textContent = open ? 'Tap a card to turn it over' : 'Tap the pile, then a card';
-    faces.forEach((p) => { p.inert = !open; if (!open) { p.setAttribute('aria-pressed', 'false'); turned.delete(p.dataset.id); } });
-    cover.inert = open;
-    showDetail();
-    if (open && !still()) faces.forEach((p, k) => p.querySelectorAll('.mx-rail i.l, .mx-rail i.t').forEach((d, i) => d.animate([{ transform: 'scaleY(.1)', opacity: 0 }, { transform: 'none', opacity: 1 }], { delay: 450 + k * 200 + i * 22, duration: 260, easing: EASE })));
+    walletOpen = open;
+    wal.classList.toggle('open', open);
+    faces.forEach((c, i) => { c.style.top = `${i * (open ? WAL_OPEN : WAL_SHUT)}px`; c.inert = !open; });
+    opener.hidden = open;
+    tap.innerHTML = open ? 'Tap a card for its bill and details · <button type="button" class="mx-wstk">Stack</button>' : 'Tap to spread';
+    if (!open) opener.focus();
   };
-  cover.addEventListener('click', () => set(true));
-  stack.addEventListener('click', () => { set(false); cover.focus(); });
-  faces.forEach((p) => p.addEventListener('click', () => {
-    const on = p.getAttribute('aria-pressed') !== 'true';
-    p.setAttribute('aria-pressed', String(on));
-    if (on) turned.add(p.dataset.id); else turned.delete(p.dataset.id);
-    showDetail();
-  }));
+  opener.addEventListener('click', () => set(true));
+  tap.addEventListener('click', (e) => { if (e.target.closest('.mx-wstk')) set(false); });
   const reveal = (id) => {
     const row = root.querySelector(`.account-open[data-id="${CSS.escape(id)}"]`);
     const block = row && row.closest('.account-block');
     root.querySelectorAll('.account-block.mx-show').forEach((b) => { if (b !== block) b.classList.remove('mx-show'); });
     if (block) block.classList.add('mx-show');
+    faces.forEach((c) => c.classList.toggle('on', c.dataset.id === id));
     return { row, block };
   };
-  det.addEventListener('click', () => {
-    const { row, block } = reveal(det.dataset.id);
+  faces.forEach((c) => c.addEventListener('click', () => {
+    const { row, block } = reveal(c.dataset.id);
     if (!block) return;
-    shownCard = det.dataset.id;
+    shownCard = c.dataset.id;
     if (row.getAttribute('aria-expanded') !== 'true') row.click();
     block.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' });
-  });
+  }));
   // a redraw (a bill marked paid, an edit) keeps the card that was shown
   if (shownCard) reveal(shownCard);
-  showDetail();
 }
 
-/* ---------------------------------------------------------------- Plan (mockup C) */
-// The top of Plan in Mix: the month's plan as a flower, a petal per fixed cost (bigger cost, bigger petal; a set-aside fills as
-// it is spent), and the same plan as a sum: income, less each cost, less what is saved, is what there is to spend. Tap a petal
-// or a line to try the month without it: only trying, nothing is saved. Every figure is free-to-spend's own (f.tracker,
-// f.monthlyIncome, f.businessExtra, f.keep, f.limit), so with nothing tried the sum ends on f.limit, Haven's budget.
-const planTry = new Set();
+/* ---------------------------------------------------------------- Plan (mockup C, then 9.4's P2 and P3) */
+// The top of Plan in Mix: what comes in, the fixed costs grouped into at most six kinds, and what is left to spend, drawn two
+// ways with a switch the phone keeps (owner, 5 Dec 2026: "both, with a switch"): one bar for the income cut into the kinds with
+// the striped end to spend (P2), or the flower with a petal per kind, named, the centre saying what is left (P3). Tap a piece, a
+// name or a petal to list its costs. 8.10 drew a petal per cost, 23 slivers with no names ("the flower is confusing"), and let a
+// tap try the month without a cost; that is gone (Plan's own list below is where costs change). Every figure is
+// free-to-spend's own (f.tracker, f.monthlyIncome, f.businessExtra, f.keep, f.limit): the kinds and what is left add up to the
+// income, and what is left is f.limit, Haven's budget (mixscreens.mjs checks both).
 
-// On a narrow phone the folded line wraps: its last two words and the arrow stay together, so neither the arrow nor one word is left alone on the second line.
-function foldLabel(words) {
-  const cut = words.lastIndexOf(' ', words.lastIndexOf(' ') - 1);
-  return `${escapeHtml(words.slice(0, cut + 1))}<span class="mx-lnw">${escapeHtml(words.slice(cut + 1))}</span>`;
+// Which drawing each screen shows, kept on this phone: { plan: 'bar' | 'flower', history: 'cal' | 'bars' }.
+const VIEWS = 'kawach-mix-views';
+function viewOf(screen, first) {
+  try { return JSON.parse(localStorage.getItem(VIEWS) || '{}')[screen] || first; } catch { return first; }
+}
+function keepView(screen, v) {
+  try { const o = JSON.parse(localStorage.getItem(VIEWS) || '{}'); o[screen] = v; localStorage.setItem(VIEWS, JSON.stringify(o)); } catch { /* private mode: the choice lasts this page */ }
+}
+const switchHtml = (views, on) => `<span class="mx-vsw" role="group" aria-label="Show as">${views.map(([k, w]) => `<button type="button" data-v="${k}" aria-pressed="${k === on}">${w}</button>`).join('')}</span>`;
+function wireSwitch(sec, screen) {
+  sec.querySelectorAll('.mx-vsw button').forEach((b) => b.addEventListener('click', () => {
+    keepView(screen, b.dataset.v);
+    sec.querySelectorAll('.mx-vsw button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    sec.querySelectorAll('[data-view]').forEach((p) => { p.hidden = p.dataset.view !== b.dataset.v; });
+  }));
 }
 
-export function mixPlan(f, monthName) {
+// The kinds: a set-aside is "Set aside", a loan's EMI "Loans", what is saved each month "Saving", any other cost its category's
+// name (kindOf: commitment id -> category name, from Plan). More than six: the five biggest and "Other". Colours by name where the
+// mockup gave one, the rest in turn.
+const KIND_INK = { Loans: 2, 'Set aside': 5, Saving: 4, Home: 1, Insurance: 3, Apps: 6 };
+// A cost with no category and no policy: its kind from the words of its name, the ones Indian homes use for these (js/calendar.js
+// COMMON_COSTS among them). Only where it is drawn depends on this; a tap lists the costs by name, so a wrong guess shows itself.
+const KIND_WORDS = [
+  ['Saving', /\b(sip|savings?|mutual fund|recurring deposit|rd|ppf|nps|chit)\b/i],
+  ['Insurance', /\b(insurance|lic|premium|policy|cover)\b/i],
+  ['Home', /\b(rent|maintenance|society|electricity|power|water|gas|cylinder|lpg|internet|broadband|wi-?fi|fibre|phone|mobile|recharge|dth|cable|maid|cook|help|milk|newspaper|property tax)\b/i],
+  ['Apps', /\b(netflix|prime|hotstar|spotify|youtube|apple|icloud|google one|subscriptions?|app|ott|cloud)\b/i],
+  ['Education', /\b(school|tuition|fees|college|coaching|classes)\b/i],
+];
+const kindFromName = (label) => (KIND_WORDS.find(([, rx]) => rx.test(label || '')) || ['Other'])[0];
+export function planGroups(f, kindOf = new Map()) {
+  const by = new Map();
+  const add = (k, label, amount, aside) => {
+    if (!by.has(k)) by.set(k, { k, costs: [], sum: 0 });
+    const g = by.get(k);
+    g.costs.push({ label, amount, aside });
+    g.sum += amount;
+  };
+  // a cost skipped this month is listed by free-to-spend so it can be brought back, but it is not in the budget, so not here
+  for (const r of f.tracker || []) {
+    if (!(r.amount > 0) || r.skipped || r.status === 'skipped') continue;
+    add(r.setAside ? 'Set aside' : r.kind === 'loan' ? 'Loans' : kindOf.get(r.id) || kindFromName(r.label), r.label, r.amount, r.setAside);
+  }
+  if (f.keep > 0) add('Saving', 'Saved each month', f.keep, false);
+  const named = [...by.values()].filter((g) => g.k !== 'Other').sort((a, b) => b.sum - a.sum);
+  let other = by.get('Other') || null;
+  let gs = named;
+  if (named.length + (other ? 1 : 0) > 6) {
+    gs = named.slice(0, 5);
+    const rest = named.slice(5);
+    other = { k: 'Other', costs: [...(other ? other.costs : []), ...rest.flatMap((g) => g.costs)], sum: (other ? other.sum : 0) + rest.reduce((s, g) => s + g.sum, 0) };
+  }
+  if (other) gs = [...gs, other];
+  const used = new Set(gs.map((g) => KIND_INK[g.k]).filter(Boolean));
+  const pool = [1, 3, 6, 2, 4, 5].filter((n) => !used.has(n));
+  for (const g of gs) { g.costs.sort((a, b) => b.amount - a.amount); g.ink = `var(--mx-g${KIND_INK[g.k] || pool.shift() || 6})`; }
+  return gs;
+}
+
+export function mixPlan(f, monthName, kindOf) {
   if (!f || f.limit == null || !f.monthlyIncome) return '';
   const income = f.monthlyIncome + (f.businessExtra || 0);
-  const rows = (f.tracker || []).filter((r) => r.amount > 0).map((r) => ({
-    id: r.id,
-    label: r.label,
-    amount: r.amount,
-    kind: r.setAside ? 'aside' : r.status === 'paid' ? 'paid' : 'due',
-    used: r.setAside ? Math.max(0, Math.min(1, r.used / r.amount)) : 0,
-  }));
-  if (f.keep > 0) rows.push({ id: 'mx-saved', label: 'Saved each month', amount: f.keep, kind: 'saved', used: 0 });
-  if (!rows.length) return '';
-  // biggest first round the flower, so the petals step down in size as they go round
-  rows.sort((a, b) => b.amount - a.amount);
-  for (const id of [...planTry]) if (!rows.some((r) => r.id === id)) planTry.delete(id);
-  const big = rows[0].amount;
-  const n = rows.length;
-  const r0 = 49;
-  const petals = rows.map((r, i) => {
-    const a = (i * 360) / n - 90;
-    const L = 30 + (r.amount / big) * 68;
-    // many costs: narrower petals so neighbours never cover each other
-    const w = Math.max(5, Math.min(12 + (r.amount / big) * 12, n > 8 ? (Math.PI * r0 * 1.6) / n : 24));
-    const d = `M${r0} 0C${r0 + L * 0.3} ${-w} ${r0 + L * 0.8} ${-w * 0.9} ${r0 + L} 0C${r0 + L * 0.8} ${w * 0.9} ${r0 + L * 0.3} ${w} ${r0} 0Z`;
-    const on = !planTry.has(r.id);
-    const shape = r.kind === 'aside'
-      ? `<clipPath id="mxc-${i}"><rect x="${r0}" y="-30" width="${(L * r.used).toFixed(1)}" height="60"/></clipPath><path class="mx-ptb" d="${d}"/><path class="mx-ptu" d="${d}" clip-path="url(#mxc-${i})"/>`
-      : `<path d="${d}"/>`;
-    return `<g transform="translate(150 150) rotate(${a.toFixed(2)})"><g class="mx-pt ${r.kind}${on ? '' : ' off'}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${escapeAttr(r.label)}, ${escapeAttr(rupees(r.amount))}. Tap to try the month without it" data-id="${escapeAttr(r.id)}">${shape}</g></g>`;
+  const gs = planGroups(f, kindOf);
+  if (!gs.length) return '';
+  const left = income - gs.reduce((s, g) => s + g.sum, 0);
+  const nCost = gs.reduce((s, g) => s + g.costs.length, 0);
+  const perDay = kolamParts(f).share;
+  const view = viewOf('plan', 'bar');
+  const costList = (g, i, head) => `<ul data-g="${i}" hidden>${head ? `<li><b>${escapeHtml(g.k)}</b>${num(g.sum)}</li>` : ''}${g.costs.map((c) => `<li><span>${escapeHtml(c.label)}${c.aside ? '<small>set aside</small>' : ''}</span>${num(c.amount)}</li>`).join('')}</ul>`;
+  const tot = `<div class="mx-ptot"><span><small>To spend in ${escapeHtml(monthName)}</small>${perDay > 0 ? `<small>${rupees(perDay)} a day</small>` : ''}</span>${num(left)}</div>`;
+  // P2: one bar
+  const bar = `<div class="mx-sbar" role="group" aria-label="The income cut into kinds">${gs.map((g, i) => `<button type="button" data-i="${i}" aria-pressed="false" aria-label="${escapeAttr(`${g.k}, ${rupees(g.sum)}`)}" style="flex:${g.sum} 0 0;background:${g.ink}"></button>`).join('')}${left > 0 ? `<button type="button" class="mx-left" data-i="L" aria-pressed="false" aria-label="${escapeAttr(`To spend, ${rupees(left)}`)}" style="flex:${left} 0 0"></button>` : ''}</div>
+    <div class="mx-ends"><span>₹0</span><span>${rupees(income)}</span></div>
+    <div class="mx-chips">${gs.map((g, i) => `<button type="button" data-i="${i}" aria-pressed="false"><i class="mx-sw" style="background:${g.ink}"></i><span>${escapeHtml(g.k)}${num(g.sum)}</span></button>`).join('')}</div>
+    <div class="mx-gsel">${gs.map((g, i) => costList(g, i, false)).join('')}</div>${tot}`;
+  // P3: six named petals
+  const W = 330, cx = W / 2, cy = 175, R0 = 46, n = gs.length, max = Math.max(...gs.map((g) => g.sum));
+  const pets = gs.map((g, i) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n, len = 36 + 50 * Math.sqrt(g.sum / max), w = n > 1 ? Math.min(0.42, Math.PI / n - 0.08) : 0.42;
+    const p = (r, t) => [cx + r * Math.cos(t), cy + r * Math.sin(t)].map((v) => v.toFixed(1)).join(' ');
+    const d = `M${p(R0 - 4, a - w)} Q${p(R0 + len * 0.9, a - w * 1.15)} ${p(R0 + len, a)} Q${p(R0 + len * 0.9, a + w * 1.15)} ${p(R0 - 4, a + w)}Z`;
+    const lr = R0 + len + 14, lx = cx + lr * Math.cos(a), ly = cy + lr * Math.sin(a);
+    const anc = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+    const dy = Math.sin(a) < -0.5 ? -12 : Math.sin(a) > 0.5 ? 6 : -4;
+    return `<g class="mx-fp" data-i="${i}" role="button" tabindex="0" aria-pressed="false" aria-label="${escapeAttr(`${g.k}, ${rupees(g.sum)}. Tap to list its costs`)}"><path d="${d}" fill="${g.ink}" style="transform-origin:${cx}px ${cy}px"/><text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anc}">${escapeHtml(g.k)}</text><text class="mx-lv" x="${lx.toFixed(1)}" y="${(ly + dy + 14).toFixed(1)}" text-anchor="${anc}">${rupees(g.sum)}</text></g>`;
   }).join('');
-  const toSpend = income - rows.filter((r) => !planTry.has(r.id)).reduce((s, r) => s + r.amount, 0);
-  const lines = rows.map((r) => `<button class="mx-pl${planTry.has(r.id) ? ' off' : ''}" type="button" aria-pressed="${!planTry.has(r.id)}" data-id="${escapeAttr(r.id)}" data-amt="${r.amount}"><span>less ${escapeHtml(r.label)}</span><span class="mx-num">− ${escapeHtml(formatRupees(r.amount))}</span></button>`).join('');
-  // The lines wait folded under one (owner, 5 Dec 2026: the costs are already listed under Plan's tabs, so the sum shows them
-  // only on a tap); a petal tapped still tries its cost, and the folded line's figure moves with it.
-  const costsN = rows.filter((r) => r.kind !== 'saved').length;
-  const foldWord = `less ${costsN} fixed cost${costsN === 1 ? '' : 's'}${f.keep > 0 ? ' and saving' : ''}`;
-  const kinds = new Set(rows.map((r) => r.kind));
-  const key = [['paid', 'paid'], ['due', 'still to pay'], ['aside', 'set aside, used'], ['saved', 'saved']].filter(([k]) => kinds.has(k)).map(([k, w]) => `<span><i class="${k}"></i>${w}</span>`).join('');
-  return `<section class="mx-plan" aria-label="${escapeAttr(monthName)}'s plan" data-income="${income}">
-    <p class="mx-ttl">${escapeHtml(monthName)}'s plan<small>Tap a petal or a line: the month without it</small></p>
-    <div class="mx-flw"><svg viewBox="0 0 300 300" role="group" aria-label="Plan: one petal per fixed cost">${petals}<circle class="mx-fc0" cx="150" cy="150" r="46"/><text class="mx-ftx" x="150" y="140" text-anchor="middle">To spend</text><text class="mx-ffig" x="150" y="164" text-anchor="middle">${escapeHtml(formatRupees(toSpend))}</text></svg></div>
-    <p class="mx-rd mx-prd" aria-live="polite"><span class="mx-key">${key}</span></p>
-    <div class="mx-sumx">
-      <p class="mx-inc"><span>Income</span>${num(income)}</p>
-      <details class="mx-lnd"><summary><span>${foldLabel(foldWord)}</span><span class="mx-num mx-lnt">− ${escapeHtml(formatRupees(income - toSpend))}</span></summary><div class="mx-lns">${lines}</div></details>
-      <p class="mx-tot"><span>To spend</span>${num(toSpend)}</p>
-      <p class="mx-tryn"${planTry.size ? '' : ' hidden'}><span>Only trying. Nothing saved.</span><button type="button">Put back</button></p>
-    </div></section>`;
+  const flower = `<svg class="mx-flw2" viewBox="-30 0 ${W + 60} 330" role="group" aria-label="Fixed costs by kind">${pets}<circle class="mx-cen" cx="${cx}" cy="${cy}" r="${R0 - 2}"/><text class="mx-cf" x="${cx}" y="${cy + 4}" text-anchor="middle">${rupees(left)}</text><text class="mx-cs" x="${cx}" y="${cy + 20}" text-anchor="middle">${left < 0 ? 'short' : 'to spend'}</text></svg>
+    <div class="mx-gsel">${gs.map((g, i) => costList(g, i, true)).join('')}</div>`;
+  return `<section class="mx-plan" aria-label="${escapeAttr(monthName)}'s plan" data-left="${left}" data-limit="${f.limit}" data-income="${income}">
+    <div class="mx-ptl"><span>${escapeHtml(monthName)} · ${nCost} fixed cost${nCost === 1 ? '' : 's'}${n > 1 ? ` in ${n} kinds` : ''}</span>${switchHtml([['bar', 'Bar'], ['flower', 'Flower']], view)}</div>
+    <div class="mx-pin"><span>Comes in</span>${num(income)}</div>
+    <div data-view="bar"${view === 'bar' ? '' : ' hidden'}>${bar}</div>
+    <div data-view="flower"${view === 'flower' ? '' : ' hidden'}>${flower}</div></section>`;
 }
 
 export function wireMixPlan(root) {
   const plan = root.querySelector('.mx-plan');
   if (!plan) return;
-  const income = Number(plan.dataset.income);
-  const rows = [...plan.querySelectorAll('.mx-pl')].map((b) => ({ id: b.dataset.id, amount: Number(b.dataset.amt), name: b.firstElementChild.textContent.replace(/^less /, '') }));
-  const tot = plan.querySelector('.mx-tot .mx-num');
-  const fig = plan.querySelector('.mx-ffig');
-  const tryn = plan.querySelector('.mx-tryn');
-  const rd = plan.querySelector('.mx-prd');
-  const keyHtml = rd.innerHTML;
-  const total = () => income - rows.filter((r) => !planTry.has(r.id)).reduce((s, r) => s + r.amount, 0);
-  const lnt = plan.querySelector('.mx-lnt');
-  const show = (v) => { tot.textContent = formatRupees(v); fig.textContent = formatRupees(v); lnt.textContent = `− ${formatRupees(income - v)}`; };
-  const flip = (id) => {
-    const back = planTry.has(id);
-    if (back) planTry.delete(id); else planTry.add(id);
-    plan.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach((x) => { x.setAttribute('aria-pressed', String(back)); x.classList.toggle('off', !back); });
-    const t = total();
-    show(t);
-    tryn.hidden = planTry.size === 0;
-    const name = escapeHtml((rows.find((x) => x.id === id) || {}).name || '');
-    rd.innerHTML = back ? `<b>${name}</b> back in the plan` : `<b>Without ${name}</b> ${num(t)} to spend · only trying`;
+  wireSwitch(plan, 'plan');
+  // A tap on a kind lists its costs under the drawing; the same kind again, or the bar's end to spend, folds it away.
+  const pick = (view, i) => {
+    const one = view.querySelector(`.mx-chips [data-i="${i}"], .mx-fp[data-i="${i}"]`);
+    const on = i !== 'L' && !!one && one.getAttribute('aria-pressed') !== 'true';
+    view.querySelectorAll('[data-i]').forEach((b) => b.setAttribute('aria-pressed', String(on && b.dataset.i === String(i))));
+    const box = view.querySelector('.mx-gsel');
+    if (on) box.querySelectorAll('ul').forEach((u) => { u.hidden = u.dataset.g !== String(i); });
+    box.classList.toggle('open', on);
   };
   plan.addEventListener('click', (e) => {
-    const t = e.target.closest('.mx-pl, .mx-pt');
-    if (t) { flip(t.dataset.id); return; }
-    if (e.target.closest('.mx-tryn button')) {
-      planTry.clear();
-      plan.querySelectorAll('.mx-pl, .mx-pt').forEach((x) => { x.setAttribute('aria-pressed', 'true'); x.classList.remove('off'); });
-      show(total());
-      tryn.hidden = true;
-      rd.innerHTML = keyHtml;
-    }
+    const t = e.target.closest('[data-i]');
+    if (t) pick(t.closest('[data-view]'), t.dataset.i);
   });
   plan.addEventListener('keydown', (e) => {
-    const t = e.target.closest('.mx-pt');
-    if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(t.dataset.id); }
+    const t = e.target.closest('.mx-fp');
+    if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(t.closest('[data-view]'), t.dataset.i); }
   });
-  // Arrival: the petals open one after another. Each starts at once and the later ones take longer, so none waits hidden for its turn.
-  if (!still() && !planTry.size) {
-    const ps = [...plan.querySelectorAll('.mx-pt path')];
-    const step = Math.min(160, 1200 / Math.max(1, ps.length));
-    ps.forEach((p, i) => p.animate([{ transform: 'scale(.15) rotate(-25deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 500 + i * step, easing: EASE }));
-  }
 }
 
-/* ---------------------------------------------------------------- History (mockup D) */
-// The top of History in Mix: each month ends as a rangoli, big days pushing its rim out; this month and the two before sit on a
-// shelf to compare. The days and the day's share are kolamParts() of free-to-spend for that month, as Summary's dots, so a day
-// "over" here is the same day Summary breaks the line on. The list of payments under it is History's own.
-// The shelf is the three months ending at the month History shows (`now` is a day inside it).
-export async function mixHistoryParts(now = new Date()) {
-  const months = [];
+/* ---------------------------------------------------------------- History (mockup D, then 9.4's H1 and H2) */
+// The top of History in Mix: the month History shows, its spending day by day against the daily amount, drawn two ways with a
+// switch the phone keeps (owner, 5 Dec 2026: "both, with a switch"): a calendar, every day of the month a square from the first
+// day so the 5th looks as whole as the 24th (H1), or a bar a day under a dashed daily line with one bar for spent so far against
+// an even pace (H2). The words say what "over" is: the daily amount is the month's budget split evenly over its days. 8.10 said
+// "December so far · 1 day over" and never said over what, and its rangoli and three-month shelf were dropped (the month arrows
+// at the top already move the month). The days, the daily amount and "above it" are kolamParts() of free-to-spend for that
+// month, the same as Summary's dots. "Spent" is Summary's Spent (day-to-day spending); Haven's ring below says what went out in
+// all, fixed costs included, so the two never use the same word for different sums.
+
+// That month's figures: a past month as it stood on its last day (as Summary's Earlier draws it), this month as it stands today.
+export async function mixHistoryFigures(key) {
   const thisMonth = isoLocal(new Date()).slice(0, 7);
-  for (let back = 2; back >= 0; back -= 1) {
-    const d = new Date(now.getFullYear(), now.getMonth() - back, 1);
-    const key = isoLocal(d).slice(0, 7);
-    if (key > thisMonth) continue;
-    // a past month as it stood on its last day (the way Summary's Earlier draws it); this month as it stands today
-    const open = key === thisMonth;
-    const f = open ? await computeFreeToSpend() : await computeFreeToSpend(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12));
-    if (f && (f.spendByDay || []).length) months.push({ key, name: MONTHS[d.getMonth()], f, open });
-  }
-  return rangoliParts(months);
+  if (key > thisMonth) return null;
+  if (key === thisMonth) return computeFreeToSpend();
+  const [y, m] = key.split('-').map(Number);
+  return computeFreeToSpend(new Date(y, m, 0, 12));
 }
 
-export function rangoliParts(months) {
-  const ms = months.map((m) => {
-    const k = kolamParts(m.f);
-    const v = k.days.map((d) => d.amount);
-    const N = v.length;
-    // a kolam is smooth: each day's reach is the average of the five days around it
-    const sm = v.map((_, i) => { let t = 0; let c = 0; for (let j = i - 2; j <= i + 2; j += 1) { const x = m.open ? j : (j + N) % N; if (x >= 0 && x < N) { t += v[x]; c += 1; } } return c ? t / c : 0; });
-    return { ...m, k, v, sm, n: m.open ? k.total : N, sum: v.reduce((a, b) => a + b, 0), over: k.days.filter(k.over).length };
+const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const shortName = (iso) => at(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const plusDays = (iso, n) => { const d = at(iso); d.setDate(d.getDate() + n); return isoLocal(d); };
+const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+export function mixHistory(f, key, today = isoLocal(new Date())) {
+  const k = kolamParts(f || {});
+  if (!k.days.length) return '';
+  const name = MONTHS[Number(key.slice(5, 7)) - 1];
+  const open = key === today.slice(0, 7);
+  const N = k.days.length;
+  const share = k.share;
+  const spent = k.days.reduce((s, d) => s + d.amount, 0);
+  const pace = share * N;
+  const ahead = spent - pace;
+  const over = k.days.filter(k.over).length;
+  const view = viewOf('history', 'cal');
+  const first = k.days[0].date;
+  const head = `<div class="mx-hhd"><b>${escapeHtml(name)}</b>${switchHtml([['cal', 'Calendar'], ['bars', 'Bars']], view)}</div>
+    <p class="mx-hl1">${num(spent)} spent in ${pl(N, 'day')}.</p>
+    ${share > 0 ? `<p class="mx-hl2">Your daily amount is ${num(share)} (${escapeHtml(name)}'s budget over its ${k.total} days). ${ahead > 0 ? `That is <span class="mx-num hot">${rupees(ahead)}</span> faster than an even pace.` : `That is ${num(-ahead)} under an even pace.`}</p>` : ''}`;
+  const tapLine = (word) => (share > 0 ? (over ? `<b>${pl(over, 'day')}</b> went above the daily amount. Tap a ${word}.` : `No day went above the daily amount. Tap a ${word}.`) : `Tap a ${word} for its day.`);
+  // H1: the calendar, weeks from Monday
+  const max = Math.max(1, ...k.days.map((d) => d.amount));
+  const cells = Array.from({ length: k.total }, (_, i) => {
+    const iso = plusDays(first, i);
+    const dn = at(iso).getDate();
+    const d = k.days[i];
+    if (!d) return `<button type="button" class="fu" disabled aria-label="${escapeAttr(shortName(iso))}, still to come">${dn}</button>`;
+    const sz = d.amount ? 5 + 9 * Math.sqrt(d.amount / max) : 0;
+    return `<button type="button" class="${k.over(d) ? 'ov' : ''}${open && i === N - 1 ? ' td' : ''}" data-i="${i}" aria-pressed="false" aria-label="${escapeAttr(`${shortName(iso)}, ${rupees(d.amount)}`)}">${dn}${d.amount ? `<i style="width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px"></i>` : '<i style="width:4px;height:4px;opacity:.35"></i>'}</button>`;
   });
-  return { ms, max: Math.max(1, ...ms.flatMap((m) => m.sm)) };
+  const lead = (at(first).getDay() + 6) % 7;
+  const cal = `<div class="mx-cal">${WEEK.map((w) => `<span class="wd">${w}</span>`).join('')}${'<span class="pad"></span>'.repeat(lead)}${cells.join('')}</div>
+    <p class="mx-hrd" aria-live="polite">${tapLine('day')}</p>
+    <div class="mx-keyl"><span><i></i>spent</span>${share > 0 ? '<span><i class="h"></i>above the daily amount</span>' : ''}</div>`;
+  // H2: a bar a day, the daily amount dashed across, and spent so far against an even pace
+  const W = 342, H = 112, top = 6, bot = 18, bw = W / k.total;
+  const ymax = Math.max(max, share * 1.2);
+  const y = (v) => top + (H - top - bot) * (1 - v / ymax);
+  const bars = Array.from({ length: k.total }, (_, i) => {
+    const d = k.days[i];
+    const x = i * bw + 1.5;
+    if (!d) return `<rect class="b fu" x="${x.toFixed(1)}" y="${H - bot - 3}" width="${(bw - 3).toFixed(1)}" height="3" rx="1.5"/>`;
+    const h = Math.max(2, H - bot - y(d.amount));
+    return `<rect class="b${k.over(d) ? ' ov' : ''}" x="${x.toFixed(1)}" y="${(H - bot - h).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/><rect class="hit" data-i="${i}" x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"/>`;
+  }).join('');
+  const ticks = [0, 7, 14, 21, 28].filter((i) => i < k.total).map((i) => `<text class="tk" x="${((i + 0.5) * bw).toFixed(1)}" y="${H - 4}" text-anchor="middle">${at(plusDays(first, i)).getDate()}</text>`).join('');
+  const full = share * k.total;
+  const paceBar = full > 0 ? `<div class="mx-pace" role="img" aria-label="${escapeAttr(`Spent so far ${rupees(spent)}, an even pace would be ${rupees(pace)}`)}"><i class="${spent > pace ? 'ov' : ''}" style="width:${(Math.min(1, spent / full) * 100).toFixed(1)}%"></i><b style="left:${(Math.min(1, pace / full) * 100).toFixed(1)}%"></b></div>
+    <p class="mx-ends"><span>₹0</span><span>${rupees(full)} for the month</span></p>` : '';
+  const barsHtml = `<svg class="mx-bars" viewBox="0 0 ${W} ${H}" role="group" aria-label="Spending per day">${bars}${share > 0 ? `<line class="sh" x1="0" x2="${W}" y1="${y(share).toFixed(1)}" y2="${y(share).toFixed(1)}"/>` : ''}${ticks}<rect class="hsel" x="-20" y="${top}" width="${bw.toFixed(1)}" height="${H - top - bot}" rx="3" opacity="0"/></svg>
+    ${paceBar}<p class="mx-hrd" aria-live="polite">${tapLine('bar')}</p>
+    <div class="mx-keyl">${share > 0 ? '<span><i class="d"></i>daily amount</span><span><i class="h"></i>above it</span>' : ''}${full > 0 ? `<span><i class="p"></i>even pace ${open ? 'today' : 'at the end'}</span>` : ''}</div>`;
+  const days = JSON.stringify(k.days.map((d) => [d.date, d.amount]));
+  return `<section class="mx-hist" aria-label="${escapeAttr(name)}, day by day" data-key="${escapeAttr(key)}" data-share="${Math.round(share)}" data-days="${escapeAttr(days)}">${head}
+    <div data-view="cal"${view === 'cal' ? '' : ' hidden'}>${cal}</div>
+    <div data-view="bars"${view === 'bars' ? '' : ' hidden'}>${barsHtml}</div></section>`;
 }
 
-function rangoliSvg(m, max, small) {
-  const N = m.sm.length;
-  if (!N) return '';
-  const TAU = Math.PI * 2;
-  const S = (t) => { if (m.open) t = Math.min(t, N - 1); const i = Math.floor(t); const f = t - i; const a = m.sm[i % N]; const b = m.sm[m.open ? Math.min(i + 1, N - 1) : (i + 1) % N]; return (a + (b - a) * f) / max; };
-  const pt = (t, r) => { const a = (t / m.n) * TAU - Math.PI / 2; return [120 + r * Math.cos(a), 120 + r * Math.sin(a)]; };
-  const R = (t) => { const v = S(t); return 44 + v * 44 + (5 + v * 15) * Math.cos(((8 * t) / m.n) * TAU); };
-  const steps = (m.open ? N - 1 : m.n) * 8;
-  let out = '';
-  for (let s = 0; s <= steps; s += 1) { const t = s / 8; const [x, y] = pt(t, R(t)); out += `${s ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
-  let inn = '';
-  for (let s = 0; s <= m.n * 8; s += 1) { const t = s / 8; const [x, y] = pt(t, 24 + 7 * Math.cos(((8 * t) / m.n) * TAU + Math.PI)); inn += `${s ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
-  const dots = small ? '' : m.k.days.map((d, i) => { const [x, y] = pt(i, R(i)); const o = m.k.over(d); return `<circle class="${o ? 'mx-o' : 'mx-d'}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${o ? 4.6 : 3.2}"/>`; }).join('');
-  const pulli = [[-6, -6], [6, -6], [-6, 6], [6, 6]].map(([a, b]) => `<circle class="mx-d" cx="${120 + a}" cy="${120 + b}" r="${small ? 5 : 2.6}"/>`).join('');
-  return `<path class="mx-rin" d="${inn}Z" stroke-width="${small ? 4 : 1.4}"/><path class="mx-rmp" d="${out}${m.open ? '' : 'Z'}" stroke-width="${small ? 8 : 2.8}"/><g class="mx-rdots">${dots}</g>${pulli}`;
-}
-
-const statLine = (m) => `${escapeHtml(m.open ? `${m.name} so far` : m.name)}: ${num(m.sum)} · ${m.over} day${m.over === 1 ? '' : 's'} over`;
-// the shelf month that is History's month (`key`, YYYY-MM), or the newest
-const shelfAt = (ms, key) => { const i = ms.findIndex((m) => m.key === key); return i >= 0 ? i : ms.length - 1; };
-
-export function mixHistory({ ms, max }, key) {
-  if (!ms.length) return '';
-  const i = shelfAt(ms, key);
-  const shelf = ms.length > 1 ? `<div class="mx-shelf" role="group" aria-label="Compare months">${ms.map((m, j) => `<button type="button" aria-pressed="${j === i}" data-i="${j}" aria-label="${escapeAttr(m.name)}"><svg viewBox="0 0 240 240" aria-hidden="true">${rangoliSvg(m, max, true)}</svg>${escapeHtml(m.name.slice(0, 3))}</button>`).join('')}</div>` : '';
-  return `<section class="mx-hist" aria-label="Each month's pattern">
-    <div class="mx-rgw"><svg class="mx-rbig" viewBox="0 0 240 240" role="img" aria-label="${escapeAttr(`${ms[i].name}: a ring of days, big days push it out`)}">${rangoliSvg(ms[i], max, false)}</svg></div>
-    <p class="mx-kst">${statLine(ms[i])}</p>${shelf}</section>`;
-}
-
-// A shelf tap does not redraw the rangoli by itself: it asks History to move to that month (`onPick`), and History calls the
-// section's `mixShow(key)` once it is there, so the rangoli, the ring and the list below never show two different months.
-export function wireMixHistory(root, { ms, max }, key, onPick) {
-  const sec = root.querySelector('.mx-hist');
-  if (!sec || !ms.length) return;
-  const big = sec.querySelector('.mx-rbig');
-  let shown = -1;
-  const draw = (i, animate) => {
-    const m = ms[i];
-    shown = i;
-    big.innerHTML = rangoliSvg(m, max, false);
-    big.setAttribute('aria-label', `${m.name}: a ring of days, big days push it out`);
-    sec.querySelector('.mx-kst').innerHTML = statLine(m);
-    sec.querySelectorAll('.mx-shelf button').forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
-    if (!animate || still()) return;
-    const p = big.querySelector('.mx-rmp');
-    const L = p.getTotalLength();
-    p.style.strokeDasharray = L;
-    p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 1600, easing: EASE });
-    const cs = [...big.querySelectorAll('.mx-rdots circle')];
-    cs.forEach((c, d) => c.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 200 + (d / cs.length) * 1600 }));
+export function wireMixHistory(root) {
+  const sec = root.querySelector('.mx-hist[data-key]');
+  if (!sec) return;
+  wireSwitch(sec, 'history');
+  const days = JSON.parse(sec.dataset.days || '[]');
+  const share = Number(sec.dataset.share) || 0;
+  const read = (view, i) => {
+    const [date, v] = days[i];
+    const diff = v - share;
+    view.querySelector('.mx-hrd').innerHTML = `<b>${escapeHtml(shortName(date))} · ${rupees(v)}</b>${share > 0 ? ` ${diff > 0 ? `<span class="hot">${rupees(diff)} above</span>` : `${rupees(-diff)} under`} the daily amount` : ''}`;
   };
-  sec.querySelectorAll('.mx-shelf button').forEach((b) => b.addEventListener('click', () => {
-    const i = Number(b.dataset.i);
-    if (i !== shown) onPick(ms[i].key);
-  }));
-  // false: that month is not on this shelf, and History draws a new one
-  sec.mixShow = (k) => { const i = ms.findIndex((m) => m.key === k); if (i < 0) return false; if (i !== shown) draw(i, true); return true; };
-  draw(shelfAt(ms, key), true);
+  sec.addEventListener('click', (e) => {
+    const view = e.target.closest('[data-view]');
+    const cell = e.target.closest('.mx-cal [data-i]');
+    if (cell) {
+      view.querySelectorAll('.mx-cal [data-i]').forEach((x) => x.setAttribute('aria-pressed', String(x === cell)));
+      read(view, Number(cell.dataset.i));
+      return;
+    }
+    // A day's bar is about 11 px wide, too thin for a thumb: a tap anywhere on the chart takes the day under it, and a day still
+    // to come takes the last day gone by.
+    const svg = e.target.closest('.mx-bars');
+    if (svg) {
+      const n = svg.querySelectorAll('rect.b').length;
+      const hit = e.target.closest('.hit');
+      const r = svg.getBoundingClientRect();
+      let i = e.clientX && r.width ? Math.floor(((e.clientX - r.left) / r.width) * n) : hit ? Number(hit.dataset.i) : -1;
+      i = Math.min(i, days.length - 1);
+      if (i < 0) return;
+      const sel = view.querySelector('.hsel');
+      sel.setAttribute('x', ((i * 342) / n).toFixed(1));
+      sel.setAttribute('opacity', '1');
+      read(view, i);
+    }
+  });
 }

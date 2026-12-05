@@ -14,6 +14,16 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '8.11',
+    items: [
+      {
+        icon: 'sync',
+        title: "The opening stays until your screen is ready",
+        text: "The first start after an update can be slow. The opening now stays until your screen is drawn: a light runs round the shield and a line fills as the new version arrives. If it takes very long it says so and offers Reload.",
+      },
+    ],
+  },
+  {
     version: '8.9.1',
     items: [
       {

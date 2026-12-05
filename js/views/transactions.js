@@ -14,7 +14,7 @@ import { lgIco } from './summary-looks.js';
 // The month stepper is drawn in the header (js/haven-ui.js moves it there once the screen is on show); until then it is in the screen.
 const navEl = (container, selector) => container.querySelector(selector) || document.querySelector(`.app-header ${selector}`);
 import { ringSlices, ringHtml, wireRing } from '../haven-ring.js';
-import { mixOn, mixHistoryParts, mixHistory, wireMixHistory } from '../mix.js';
+import { mixOn, mixHistoryFigures, mixHistory, wireMixHistory } from '../mix.js';
 import { categoryIcon } from '../category-icons.js';
 import { isSplit, categorySlices, needsCategory, splitTotal } from '../splits.js';
 import { showToast } from '../toast.js';
@@ -226,7 +226,7 @@ export async function render(container, params = {}) {
   });
 
   const step = (delta) => {
-    // The slide's direction only: Mix's shelf can jump two months at once.
+    // The slide's direction only (8.10's Mix shelf could jump two months at once; the sign is kept, harmless).
     monthSwap(Math.sign(delta), () => ['#hist-month', '#hist-net', '#hist-stats', '#hist-days', '#txn-list'].map((q) => navEl(container, q)), () => {
       filters.month = shiftMonth(filters.month, delta);
       expanded = null;
@@ -328,26 +328,27 @@ export async function render(container, params = {}) {
 
   drawMixTop();
 
-  // Mix (js/mix.js, only on a phone that unlocked it): the month shown as a rangoli above the ring, on a shelf of the three months
-  // ending at it. A shelf tap moves the whole of History to that month (as the arrows do), so rangoli, ring and list show one month.
-  // Three months of figures take a moment, so the list is drawn first and the rangoli fills a space kept for it (css/mix.css).
+  // Mix (js/mix.js, only on a phone that unlocked it): the month shown, day by day against its daily amount, above the ring, as a
+  // calendar or as bars. It follows History's own month arrows. The month's figures take a moment, so the list is drawn first and
+  // the top fills a space kept for it (css/mix.css).
   function drawMixTop() {
     const old = container.querySelector('.mx-hist');
     if (!mixOn() || filters.accountId || acrossMonths()) { old?.remove(); return; }
     const key = filters.month;
-    if (old?.mixShow?.(key)) return;
+    if (old && old.dataset.key === key) return;
     const slot = document.createElement('section');
     slot.className = 'mx-hist';
+    slot.dataset.key = key;
     slot.setAttribute('aria-busy', 'true');
     const ring = container.querySelector('#hist-ring');
     if (old) old.replaceWith(slot); else if (ring) ring.before(slot); else container.prepend(slot);
-    const ix = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7));
-    mixHistoryParts(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 15))
-      .then((parts) => {
+    mixHistoryFigures(key)
+      .then((f) => {
         if (!container.contains(slot)) return;
-        if (!parts.ms.length) { slot.remove(); return; }
-        slot.outerHTML = mixHistory(parts, key);
-        wireMixHistory(container, parts, key, (to) => step(ix(to) - ix(filters.month)));
+        const html = f ? mixHistory(f, key) : '';
+        if (!html) { slot.remove(); return; }
+        slot.outerHTML = html;
+        wireMixHistory(container);
       })
       .catch((err) => { console.warn('Mix History top could not be drawn', err); slot.remove(); });
   }

@@ -474,7 +474,10 @@ export async function render(container) {
   `;
 
   if (!inBusiness) {
-    havenArrange(container, figures, todayIso, skippedItems);
+    // Mix groups the costs by kind: an insurance policy is Insurance, then the category the person gave it; with neither, js/mix.js
+    // planGroups goes by the cost's name
+    const catName = new Map(categories.map((c) => [c.id, c.name]));
+    havenArrange(container, figures, todayIso, skippedItems, new Map(recurring.map((r) => [r.id, isPolicy(r) ? 'Insurance' : catName.get(r.categoryId) || ''])));
     // Plan in three parts (7.14), so one scroll no longer holds fifteen blocks. What is being edited or added is always in sight.
     if (editingId) layer = 'costs';
     if (addingBudget) layer = 'budget';
@@ -1260,7 +1263,7 @@ const monthWord = (key) => new Date(`${key}-01T12:00`).toLocaleDateString('en-IN
 /* Haven (5.52): Plan in the prototype's order - what is short, what is still to pay, the commitments, the next three
  * months - and then the rest of what Plan has (the budget, its parts, goals, budgets), which the prototype does not
  * show. The pieces are the screen's own; they are moved, not rebuilt, so every button keeps working. */
-function havenArrange(container, figures, todayIso, skipped) {
+function havenArrange(container, figures, todayIso, skipped, kindOf) {
   const kids = () => [...container.children];
   const headBefore = (el) => (el && el.previousElementSibling && el.previousElementSibling.classList.contains('section-head') ? el.previousElementSibling : null);
   const notes = kids().filter((n) => n.classList.contains('plan-flag'));
@@ -1295,10 +1298,10 @@ function havenArrange(container, figures, todayIso, skipped) {
   else monthWrap.classList.add('hv-month-extra');
   if (!keepWrap) oldMonthHead?.remove();
   container.prepend(...ordered);
-  // Mix (js/mix.js, only on a phone that unlocked it): the month's plan as a flower and a sum, in the place of the "This month"
-  // box, which css/mix.css hides under it. The notices stay above it and the tabs below.
+  // Mix (js/mix.js, only on a phone that unlocked it): the month's plan as a bar or a flower of the costs by kind, in the place of
+  // the "This month" box, which css/mix.css hides under it. The notices stay above it and the tabs below.
   if (mixOn() && figures && month && !container.querySelector('.mx-plan')) {
-    month.insertAdjacentHTML('beforebegin', mixPlan(figures, new Date(`${todayIso}T12:00`).toLocaleDateString('en-GB', { month: 'long' })));
+    month.insertAdjacentHTML('beforebegin', mixPlan(figures, new Date(`${todayIso}T12:00`).toLocaleDateString('en-GB', { month: 'long' }), kindOf));
     wireMixPlan(container);
   }
   wireHaven(container);
