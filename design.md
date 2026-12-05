@@ -109,10 +109,9 @@ What the money colours do and do not mean:
 
 Five surfaces, in this order: `--bg` (the paper), `--surface` (a card),
 `--surface-alt`, `--surface-hi` (a raised strip inside a card), and
-`--bg-elevated` (a field, which is sunk rather than raised). Three states:
-`--surface-press` when you are touching something, `--surface-selected` for
-the one that is chosen, `--text-disabled` for what is not available. All of
-them exist in both themes, so a pressed row looks pressed either way.
+`--bg-elevated` (a field, which is sunk rather than raised). One state:
+`--surface-press` when you are touching something. It exists in both themes,
+so a pressed row looks pressed either way.
 
 Depth is three steps and nothing more:
 
@@ -137,6 +136,9 @@ section, never a screen-by-screen change.
 - Display and body: **Geist** (variable, 100-900), shipped inside the app in
   `fonts/` under the SIL Open Font License. No font is ever fetched from
   anywhere: the app makes no third-party calls.
+- The hidden Mix look (`css/mix.css`, `js/mix.js`) sets its figures in
+  **Bricolage Grotesque** (two woff2 files in `fonts/`, SIL Open Font License);
+  every other word stays Geist.
 - Headings are upright (never italic) and sentence case. **No uppercase
   labels above sections** - a quiet sentence-case heading instead.
 - Figures: `font-variant-numeric: tabular-nums` wherever money is listed, so
@@ -164,10 +166,9 @@ than one product.
 | `--text-micro` | 0.72rem | the smallest label that still has to be read |
 
 Weight carries meaning, not loudness, so the same kind of information is the
-same weight everywhere: `--weight-fig` 650 for a figure, `--weight-strong` 700
-for a name that must be found, `--weight-label` 500 for a label,
-`--weight-body` 400 for a sentence. Figures track tighter as they grow
-(`--tracking-fig`, `--tracking-hero`).
+same weight everywhere: `--weight-fig` 650 for a figure, `--weight-label` 500
+for a label, `--weight-body` 400 for a sentence. The biggest figure is tracked
+tighter (`--tracking-hero`).
 
 Icons have three sizes and never set their own: `--icon-lg` for the one icon a
 screen is about, `--icon-md` for navigation and an icon standing alone,
@@ -364,9 +365,9 @@ below are the whole vocabulary; a seventh gets added here first.
 
 **One family of lines.** Every drawing is made of the same four strokes, and
 they are set in `style.css` rather than in the markup so they cannot drift
-apart: `.chart-line` (`--chart-line`, cyan, the line that carries the answer),
-`.chart-pace` (`--chart-pace`, dim, the comparison it is measured against),
-`.chart-axis` (`--chart-hair`, a baseline), `.chart-ring-track` and
+apart: `.chart-line` (cyan, the line that carries the answer),
+`.chart-pace` (dim, the comparison it is measured against),
+`.chart-axis` (a baseline), `.chart-ring-track` and
 `.chart-ring-fill` (`--chart-ring`). A drawing sits in a `.chart-block` with
 `--space-sm` above it, and its sentence is a `.chart-note`, set like every
 other piece of metadata in the app.
@@ -417,9 +418,8 @@ they do not count against it. All six live in `js/charts.js`.
 
 ## 10. Motion
 
-- Easings: `--ease-out` cubic-bezier(0.16, 1, 0.3, 1), `--ease-in`,
-  `--ease-in-out`. Never the browser's default, never a spring or bounce on a
-  control.
+- Easing: `--ease-out` cubic-bezier(0.16, 1, 0.3, 1). Never the browser's
+  default, never a spring or bounce on a control.
 - Durations: `--dur-fast` 140ms, `--dur` 220ms, `--dur-slow` 480ms.
 - A screen never fades in or builds up in front of you: it is made out of
   sight and appears whole, and a screen redrawing itself keeps its old
@@ -721,9 +721,9 @@ the burn line, but it is built from the same blocks.
 
 ## 16. Haven (5.52, rebuilt from its prototype in 5.53; the default look)
 
-Haven is the calm inside the shield, and it is built from the prototype the owner approved (mockups/7.1-haven): the same
-stylesheet (ported by tools/haven_port.py, not rewritten), the same markup, the same motion. Nothing is "close enough":
-compare with tools/release/vs.mjs before shipping.
+Haven is the calm inside the shield, and it was built from the prototype the owner approved: the same stylesheet
+(css/haven-proto.css, the prototype's values), the same markup, the same motion. Nothing is "close enough": a screen is
+compared with the mockup the owner approved before shipping.
 
 - **The tide leads.** What is left to spend is water rising in a shield; a dashed line is where an even pace would have it
   today. Its moods (Ahead, Behind pace, Almost out) are always written in words as well, never colour alone.
@@ -731,7 +731,7 @@ compare with tools/release/vs.mjs before shipping.
 - **Gems.** Icons are gradient squircles in six colours that hold a white glyph, day and night.
 - **Add is the middle.** The tab bar is a frosted pill, 68px high, with Add raised; it opens a sheet with a keypad, so the
   phone's keyboard never covers the form.
-- **Motion is a spring or a short fade** (`linear()` easings from tools/spring.mjs); every loop stops for reduced motion.
+- **Motion is a spring or a short fade** (the `linear()` easings at the top of css/haven-proto.css); every loop stops for reduced motion.
 - **Colours** are in tools/looks.py (haven-day, haven-night) and the prototype's tokens, checked by the contrast scan.
 - **Alive (5.56).** What the owner chose in the motion lab (mockups/7.4-motion-lab) lives in `css/haven-motion.css` and
   `js/haven-motion.js`, nothing more: the tide breathes (1px, 6.5s, its pace set by the mood) and its edge glows; the Add

@@ -36,12 +36,9 @@
   /* The one pixel of light along the top of a raised surface. */
   --edge-lum: oklch(100% 0 0 / 0.07);
 
-  /* What a surface does when you touch it, when it is chosen, and when it is
-     not available. Defined in both themes, so a pressed row looks pressed
-     whichever one you are in. */
+  /* What a surface does when you touch it. Defined in both themes, so a
+     pressed row looks pressed whichever one you are in. */
   --surface-press: oklch(24% 0.018 265);
-  --surface-selected: oklch(26% 0.05 232);
-  --text-disabled: oklch(48% 0.014 258);
 
   /* Cyan is interaction: the main action, where you are, focus, and the line
      a chart draws. Not a mood - the colour of "this responds". */
@@ -52,7 +49,6 @@
   /* The second voice in a comparison - the flexible half of a budget, the
      second bar in a ranking. Never an action. */
   --violet: oklch(68% 0.148 295);
-  --violet-soft: oklch(26% 0.055 295);
   /* Kawach's own green now says one thing: money in good standing - what is
      free, what is saved, a goal on track. Never chrome, never a border. */
   --emerald: oklch(72% 0.13 162);
@@ -116,8 +112,6 @@
      is being pointed at. */
   --glow-cyan: 0 0 24px color-mix(in srgb, var(--accent) 26%, transparent);
   --glow-blue: 0 0 22px color-mix(in srgb, var(--accent) 18%, transparent);
-  --glow-violet: 0 0 24px color-mix(in srgb, var(--violet) 22%, transparent);
-  --glow-warm: 0 0 24px color-mix(in srgb, var(--warn) 20%, transparent);
   /* For a figure: light thrown by the text itself, not a box behind it. */
   --glow-text: 0 0 30px color-mix(in srgb, var(--accent) 16%, transparent);
 
@@ -158,12 +152,10 @@
   /* Weight says what something is, not how loud it is. A figure is always
      650, a label always 500: the same meaning looks the same everywhere. */
   --weight-fig: 650;
-  --weight-strong: 700;
   --weight-label: 500;
   --weight-body: 400;
 
   /* Figures are tracked tighter as they grow, the way a set figure reads. */
-  --tracking-fig: -0.015em;
   --tracking-hero: -0.052em;
 
   /* ---- Controls: three heights, and one rule about touching them. ----
@@ -179,10 +171,7 @@
   --icon-md: 1.3rem; /* navigation, and an icon standing alone */
   --icon-sm: 1.15rem; /* an icon beside text */
 
-  /* ---- Drawings: one line weight family for every chart. ---- */
-  --chart-line: 2.25px; /* the line that carries the answer */
-  --chart-pace: 2px; /* the comparison it is measured against */
-  --chart-hair: 1px; /* a baseline or an axis */
+  /* ---- Drawings. ---- */
   --chart-ring: 6px; /* a ring's track and its fill */
 
   /* ---- Space: a 4-point scale. Nothing is spaced by a raw value. ---- */
@@ -203,10 +192,8 @@
   --radius-sm: 11px;
   --radius-pill: 999px;
 
-  /* ---- Motion: three easings, no springs on controls. ---- */
+  /* ---- Motion: one easing, no springs on controls. ---- */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-fast: 140ms;
   --dur: 220ms;
   --dur-slow: 480ms;
@@ -232,8 +219,6 @@
     --edge-lum: oklch(17.5% 0.014 262 / 0.05);
 
     --surface-press: oklch(96% 0.005 255);
-    --surface-selected: oklch(95% 0.035 232);
-    --text-disabled: oklch(65% 0.014 258);
 
     --accent: oklch(52% 0.13 235);
     --accent-ink: oklch(100% 0 0);
@@ -241,7 +226,6 @@
     --accent-line: oklch(86% 0.07 230);
     --emerald: oklch(50% 0.11 162);
     --violet: oklch(50% 0.17 295);
-    --violet-soft: oklch(95% 0.03 295);
 
     /* Measured on the paper: 3.78, 4.17 and 4.06 before this. Same colours,
        darker, so a figure reads as well on the paper as on a card. */
@@ -293,8 +277,6 @@
 
     --glow-cyan: 0 0 18px color-mix(in srgb, var(--accent) 12%, transparent);
     --glow-blue: 0 0 16px color-mix(in srgb, var(--accent) 9%, transparent);
-    --glow-violet: 0 0 18px color-mix(in srgb, var(--violet) 10%, transparent);
-    --glow-warm: 0 0 18px color-mix(in srgb, var(--warn) 10%, transparent);
     --glow-text: none;
 
     --amb-warm: oklch(72% 0.13 55);
@@ -308,7 +290,7 @@
     --shadow-lift: 0 10px 30px oklch(16.8% 0.007 258 / 0.12);
   }
 }
-/* generated from the block above by tools/theme; do not edit by hand */
+/* the same as the block above, for a theme chosen by hand: change both */
 :root[data-theme="light"] {
     --bg: oklch(97.2% 0.004 255);
     --bg-elevated: oklch(100% 0 0);
@@ -326,8 +308,6 @@
     --edge-lum: oklch(17.5% 0.014 262 / 0.05);
 
     --surface-press: oklch(96% 0.005 255);
-    --surface-selected: oklch(95% 0.035 232);
-    --text-disabled: oklch(65% 0.014 258);
 
     --accent: oklch(52% 0.13 235);
     --accent-ink: oklch(100% 0 0);
@@ -335,7 +315,6 @@
     --accent-line: oklch(86% 0.07 230);
     --emerald: oklch(50% 0.11 162);
     --violet: oklch(50% 0.17 295);
-    --violet-soft: oklch(95% 0.03 295);
 
     /* Measured on the paper: 3.78, 4.17 and 4.06 before this. Same colours,
        darker, so a figure reads as well on the paper as on a card. */
@@ -387,8 +366,6 @@
 
     --glow-cyan: 0 0 18px color-mix(in srgb, var(--accent) 12%, transparent);
     --glow-blue: 0 0 16px color-mix(in srgb, var(--accent) 9%, transparent);
-    --glow-violet: 0 0 18px color-mix(in srgb, var(--violet) 10%, transparent);
-    --glow-warm: 0 0 18px color-mix(in srgb, var(--warn) 10%, transparent);
     --glow-text: none;
 
     --amb-warm: oklch(72% 0.13 55);

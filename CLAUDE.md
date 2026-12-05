@@ -275,8 +275,8 @@ A named commitment (not a set-aside) is met by a payment that carries its name o
 Netflix on a credit card is the plan's money, never spending on top of it (`namesCommitment`, `cardNamedFor` in js/free-to-spend.js; 5.89.2). The same
 amount with another name is still spending, and a plan set to a card keeps to that card.
 
-Haven is the only look (5.90): Instrument retired like Tactile and Charts before it, its stylesheet is gone, and `styleFor()` returns Haven for
-anything saved. The colours are Follow the sun, Always day and Always night; every other colouring (Instrument's three, Ember dusk, Atelier,
+Haven is the only look (5.90): Instrument retired like Tactile and Charts before it, its stylesheet is gone, and a saved style is
+ignored. The colours are Follow the sun, Always day and Always night; every other colouring (Instrument's three, Ember dusk, Atelier,
 Follow my phone ...) retired and a saved one now follows the sun (`appearance('colour')` falls back to `sun`). How it looks shows five things:
 Colours, Where you are, Text size, Motion, When Kawach opens, and the order of lists folded away. The layout options (Summary, Accounts, Add,
 History), spacing, what fills the shield and festival touches are gone: a value saved for one is ignored, except balances kept covered, which the
@@ -506,42 +506,25 @@ Found by a hostile review of 5.43 and fixed together. Tests: `tests/safety.test.
 - **Releases are gated.** `tools/release/gate.py` (in the project, not a temp folder) runs the static check, the
   tests (and refuses if fewer ran than last time), the 66-check animation probe and a screen audit in a real browser;
   `release.py` will not push unless it passes. `tools/release/push.py` pushes with the GitHub CLI's own sign-in.
-  The other scripts there (`kh.mjs` harness, `corrupt.mjs`, `fuzz2.mjs`, `perf.mjs`...) are the checks used for the
-  review and are worth re-running after any change to storage, sync or the money rule.
+  `kh.mjs` there is the harness the browser checks share.
 
 ## Design
 
-**Styles and colourings (5.0).** Kawach comes in four styles (Haven,
-Charts, Tactile, Instrument) and the colourings, chosen in How it looks
-(`js/looks.js`). Peaks and Mindora were retired in 5.41 (the owner found them
-useless); anyone who wore one is moved to the default once, with a toast
-(`retireOldLooks` in `js/appearance.js`). Charts is the base every screen is built on; the other
-two are layers over it, restyling what they have caught up with and
-falling back to Charts elsewhere. **Haven is the default style (5.52; Instrument
-was from 5.27, Tactile from 5.17), and every new feature gets its look in Haven first**; Charts and
-Tactile are brought up to date together in a "mass update" (the last one was
-5.24: the short Summary's cards, the explain bubble, Lent and borrowed and the
-salary question in each look's own card language) - never ship anything that
-breaks in them. **Instrument (5.25 to 5.89)** is gone (retired 5.90, its code removed 5.92). `css/style-tactile.css` keeps only the plain `.tl-*` and `.pl-*` rules
-that Haven's Summary and Plan still use; its name is historical.
-**Haven (5.52, rebuilt from its prototype in 5.53)** is the default and the fourth look: calm and light by day, deep
-navy by night (`haven-day` / `haven-night`, always paired with the style; "Follow my phone" picks between them). **What
-the owner is shown is what ships**: Haven is built from the prototype in `mockups/7.1-haven`, never reinterpreted. Its
-stylesheet is the prototype's own, ported by `tools/haven_port.py` into `css/haven-proto.css` (generated, never edited;
-every class is prefixed `hv-`, every property `--hv-`), and `css/style-haven.css` is only the glue for the app's own
-blocks the prototype does not show. It is not a Tactile repaint. The prototype's screens are drawn with its own markup
-and real figures: Summary (`summary-looks.js` `havenTop`: the vault with the tide and its moods in words, "How <month> is
+**One look, Haven (5.52, rebuilt from its prototype in 5.53).** Calm and light by day, deep navy by night
+(`haven-day` / `haven-night`; `js/looks.js` puts it on the page). Every other style went in turn: Peaks and Mindora in
+5.41, Tactile and Charts in 5.57, Instrument in 5.90 (its code in 5.92). Anyone who wore one lands on Haven once, told
+by a toast (`retireOldLooks` in `js/appearance.js`). Some old names stayed because Haven uses them: `tactileTop` and
+`.pl-top--tactile` are the Summary and Plan markup, and `css/style-tactile.css` holds only the plain `.tl-*` and
+`.pl-*` rules. **What the owner is shown is what ships**: a screen is built from the mockup the owner approved, never
+reinterpreted. Haven's stylesheet began as its prototype's own, `css/haven-proto.css` (edited by hand since; its
+classes are prefixed `hv-`, its properties `--hv-`), and `css/style-haven.css` is the glue for the app's own blocks the
+prototype did not show. Its screens are drawn with their own markup and real figures: Summary (`summary-looks.js` `havenTop`: the vault with the tide and its moods in words, "How <month> is
 going" you can drag across, the three shortcuts, Needs you, Latest payments, Where it went), Plan (`plan-looks.js`
 `havenMonth` and `plan.js` `havenArrange`: still to pay as cards with Mark paid, then Commitments, then Next 3 months),
 Accounts (`haven-ui.js` `havenAccounts`: cards you slide through), History (one net card with the days under it), Coach
 (a vault on top). Add is a sheet that springs up from the raised middle button (`haven-sheet.js`), amount first on its own
 keypad with everything else behind "Details" (`add.js` `havenArrangeAdd`); a guide or the demo uses the Add screen instead.
 The tab bar is five tabs with Add raised in the middle; Coach is a button on Plan, and Plan stays lit while it is open.
-Before shipping any change to Haven, `tools/release/vs.mjs <view> [colour]` takes the app and the prototype at the same
-size, and `measure.mjs` gives the same parts' sizes in both; they must match.
-Tactile and Charts retired in 5.57, Instrument in 5.90 (Haven is the only look; whoever wore another lands on Haven once, told by
-a toast: `retireOldLooks`). Some of their markup stayed because Haven uses it: `tactileTop` and `.pl-top--tactile` are the Summary and Plan
-markup, and Charts is the base every screen sits on, not a choice.
 Haven's second layer of life (5.60) is `js/haven-life.js`: the Summary carries its data on `data-life`, `data-recap`, `data-story`, `data-weather` (summary-looks.js `havenTop`), and `havenMore` in summary.js adds goals, a salary just landed, last month's line, the story and the badges.
 Haven's motion (5.56) is `js/haven-motion.js` + `css/haven-motion.css`, chosen in Settings (Alive, Calm, Still) and always off for a
 phone set to reduce motion; see design.md section 16. A save from the Add sheet fires `hv-saved` (the coin, the Add ring) and
@@ -561,33 +544,21 @@ loaded report, and contrast measured in both colourings (see the 5.23 and 5.24
 notes in the commit messages). A colouring is a set of token values in `css/looks.css` (written by hand since 5.92: the generator
 `tools/looks.py` and its ten other colourings are gone); `data-colour`
 on <html> picks it and `data-theme` follows its light or dark, so the light
-and dark material in the stylesheets comes with it. The three Charts
+and dark material in the stylesheets comes with it. The three card
 gradients are `--k-grad-1a/1b`, `-2a/2b`, `-3a/3b`, with `--k-grad-N-ink` for
-text on each. A style other than Charts is one stylesheet keyed on
-`data-style` (`css/style-tactile.css` 5.6) that
-changes material, never markup, and brings its own colouring (Tactile
-copper) for "Follow my phone". The drawing that differs is
-Summary's month: Instrument draws a ruled scale (`monthScale`), chosen in
-`monthWaves` by the style worn. Paint alone made the styles look alike, so
-since 5.9 each also lays out Summary's top half as its mockup does
-(`js/views/summary-looks.js`, same figures, own markup) and has its own tab
-bar and title. By 5.16 every tab is laid out per style after its mockup:
-Add regroups the same form (`arrangeAdd` in add.js), Accounts and History
-regroup and restyle theirs, Plan and Coach draw their top and month in
-`plan-looks.js` / `coachTop` in coach.js. Charts' layout never changes.
-**Every style says exactly the same things** (the owner's rule, 5.10): only
-how they look may differ. The list is in summary-looks.js's header; a card
-in a chart is always named (`cardTag`: first word and last four digits).
-Settings and How it looks follow the style too. Summary has a short version (5.18, `appearance('summary') === 'short'`, the
+text on each. The stylesheets still key many rules on `data-style="haven"`.
+Summary's top is drawn in `js/views/summary-looks.js` (what it says is listed
+in that file's header), Plan's and Coach's tops in `plan-looks.js` /
+`coachTop` in coach.js. A card in a chart is always named (`cardTag`: first
+word and last four digits). Summary has a short version (5.18, `appearance('summary') === 'short'`, the
 default for someone new; app.js keeps anyone who already had data on the full
 one): three set-up steps until income and commitments are in, then the
 answer under the figure, "Needs you" (three at most: bank short, commitments
 due in three days, then the To do rows; the rest behind "N more"), the month,
 and everything else in one "More about this month" fold. The version line
 lives in Settings. No bare percentages on screen anywhere: amounts or words. Tabs swipe left and right
-round and round (`js/swipe.js`, nav order). "Follow my phone" gives a style its own
-colouring only when that matches the phone's light or dark. dna.css's tab and shell rules carry an id (`:has(#view-
-container.k)`): a style beats them with `#tabs` or `#view-container`. Mix
+round and round (`js/swipe.js`, nav order). dna.css's tab and shell rules carry an id (`:has(#view-
+container.k)`): a later rule beats them with `#tabs` or `#view-container`. Mix
 `color-mix(in oklch, x, transparent)` or white in srgb instead: in oklch the
 hue is lost and drifts red. SVG gradient ids are numbered per drawing. The
 in-app browser pane's screenshots can drop SVG gradients and fixed layers
@@ -639,7 +610,7 @@ Node (v24) and Python (`py`) are installed; there is no git. The browser checks 
 3. Every release a user would notice gets its lines in `NOTES` in
    `js/whats-new.js`, kept in Settings -> What's new, and every new feature a
    `guide`: the screen, the thing to point at, one line of tip (`js/guide.js`).
-   Only a real overhaul is marked `major` (`ship.py --major`): that alone is
+   Only a real overhaul is marked `major` (`major: true` on its entry): that alone is
    shown on the card after an update, at most three items, newest first, so the
    card is short and its button is never scrolled away. A small change is in the
    list but never pops up.

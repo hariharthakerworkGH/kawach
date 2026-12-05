@@ -64,7 +64,8 @@ export function comingUp(f) {
   return (f.tracker || [])
     .filter((t) => t.due && !t.setAside && !t.skipped && ['due', 'late', 'part'].includes(t.status))
     .sort((a, b) => (a.due < b.due ? -1 : 1))
-    .map((t) => ({ label: t.label, due: t.due, late: t.status === 'late', amount: t.status === 'part' && t.left > 0 ? t.left : t.amount }));
+    // id and cycleKey let the Mix look's "I paid it" (js/mix.js) use Summary's own Mark paid.
+    .map((t) => ({ label: t.label, due: t.due, late: t.status === 'late', amount: t.status === 'part' && t.left > 0 ? t.left : t.amount, id: t.id, cycleKey: t.cycleKey }));
 }
 
 /* A card as a bar can name it: the first word of its name and, when known,

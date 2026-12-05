@@ -19,14 +19,14 @@ import { icon } from '../icons.js';
 import { brandMark } from '../brand.js';
 import { havenAccounts, softRedraw, glideAround } from '../haven-ui.js';
 import { reminderText, reminderAllText, updatePerson, shareReminder } from '../people.js';
-import { allocationRing, tickGauge } from '../charts.js';
+import { tickGauge } from '../charts.js';
 import { appearance, setAppearance } from '../appearance.js';
 import { sortAccounts, sortPicker, flipOrder, az, azWords } from '../list-order.js';
 import { displayName, newestFirst } from './transactions.js';
 import { moveWord } from '../transfers.js';
 import { cushion, cushionRows } from '../goals.js';
 import { limitUse, bestDay, payBy } from '../card-smarts.js';
-import { escapeHtml, escapeAttr, emptyState, hero, moneyTone, shapeLike } from '../ui.js';
+import { escapeHtml, escapeAttr, emptyState, moneyTone, shapeLike } from '../ui.js';
 // NEW for the bill-payment panel: reading a pasted bank SMS or email, and
 // saying what happened.
 import { parseAlert, alertFingerprint, acceptsAsBillPayment } from '../alerts.js';
@@ -146,7 +146,6 @@ export async function render(container) {
       ${accounts.length > 1 ? sortPicker('accounts-sort', 'accountOrder', 'Order of your accounts') : ''}
       ${accounts.length > 1 && accountOrder === 'yours' ? `<button type="button" id="accounts-reorder" class="k-btn k-btn--ghost">${reordering ? 'Done' : 'Reorder'}</button>` : ''}
     </div>
-    ${accountsTotal(groups, transactions, homeFigures)}
     ${holdOwe(groups, transactions, homeFigures)}
     ${cushionCard(homeFigures)}
     ${editing === 'new' ? accountForm(null, transactions, accounts) : ''}
@@ -1251,12 +1250,10 @@ function accountCard(account, transactions, importBatches, allLoans = [], place 
     const day = statementDay(account, importBatches);
     const standing = standings.get(account.id);
     const position = standing && standing.positioned ? standing : null;
-    const cycleStart = standing ? standing.cycleStart : null;
     const cycleSpend = standing ? standing.owed : 0;
     // What is owed on the card right now: bills not yet paid plus this cycle's spending. It drops the moment a payment is saved.
     const billsLeft = standing ? standing.unpaid : 0;
     const owedNow = cycleSpend + billsLeft;
-    const since = position ? position.lastClose : cycleStart;
     const bill = cardBillDue(account, transactions);
 
     return `
@@ -1265,20 +1262,14 @@ function accountCard(account, transactions, importBatches, allLoans = [], place 
           account,
           acctTxns,
           accountRow(account, {
-            meta: `${
-              position && billsLeft > 0
-                ? // Something is still owed from a closed cycle: say how it splits, so a payment visibly moves the number.
-                  `${formatRupees(billsLeft)} billed${cycleSpend > 0 ? ` · ${formatRupees(cycleSpend)} this cycle` : ''}`
-                : position
-                ? // The cycle opens the day after the last statement, the same
-                  // dates the Summary shows for it.
-                  `${formatDateNice(dayAfter(position.lastClose))} to ${formatDateNice(position.cycleClose)}`
-                : `since ${since ? formatDateNice(since) : 'the cycle began'}`
-            }${
-              // CHANGED: "bills on the 25th" is dropped. The cycle's end date
-              // is already on the line, so it said the same thing twice.
-              day ? '' : ' · import a statement to set its cycle'
-            }`,
+            meta: !position
+              ? // No statement yet, so no cycle and no dates. Short enough to show whole on the narrowest phone.
+                'add a statement to set dates'
+              : billsLeft > 0
+              ? // Something is still owed from a closed cycle: say how it splits, so a payment visibly moves the number.
+                `${formatRupees(billsLeft)} billed${cycleSpend > 0 ? ` · ${formatRupees(cycleSpend)} this cycle` : ''}`
+              : // The cycle opens the day after the last statement, the same dates the Summary shows for it.
+                `${formatDateNice(dayAfter(position.lastClose))} to ${formatDateNice(position.cycleClose)}`,
             value: formatRupees(owedNow),
             tone: moneyTone(owedNow),
             canOpen: true,
@@ -1827,48 +1818,4 @@ function holdOwe(groups, transactions, fts) {
   const hold = sum(groups.bank) + sum(groups.cash) + sum(groups.savings) + pfSum(groups.pf, transactions) + sum([...depositsOf.values()].flat());
   const owe = Math.max(0, ((fts && fts.totals && fts.totals.owedCards) || 0) + ((fts && fts.totals && fts.totals.unpaidBills) || 0)) + (((fts && fts.loans) || []).reduce((s, l) => s + (l.outstanding || 0), 0));
   return `<div id="hv-hold" data-hold="${hold}" data-owe="${owe}" hidden></div>`;
-}
-
-function accountsTotal(groups, transactions, fts = null) {
-  // Label and figure together, so the drawing and the total are made of the
-  // same rows and cannot drift apart.
-  const known = (list) =>
-    (list || [])
-      .map((a) => ({ label: a.label, amount: bankBalance(a, transactions) }))
-      .filter((x) => x.amount != null);
-  const spendableRows = [...known(groups.bank), ...known(groups.cash)];
-  const spendable = spendableRows.map((x) => x.amount);
-  if (!spendable.length) return '';
-  const total = spendable.reduce((s, v) => s + v, 0);
-  // Savings and the provident fund are yours but not spendable, so they are
-  // named beside the total rather than folded into it - and named whenever
-  // such an account exists, so the figure above is never read as everything.
-  // Money put away is not part of the ring: it is not what "In your accounts"
-  // counts, and drawing it beside the same total would show it twice.
-  const putAway = [...known(groups.savings).map((x) => x.amount), ...(groups.pf || []).map((a) => pfSum([a], transactions))];
-  // The supporting line counts the very accounts just added up, not every
-  // account on screen: an account whose balance is not known yet is not in
-  // the figure, and saying otherwise would make the total look wrong.
-  const across = `Counted from ${spendable.length} account${spendable.length === 1 ? '' : 's'} with a known balance`;
-  return `<div class="acct-total">${hero({
-    label: 'In your accounts',
-    amount: formatRupees(total),
-    negative: total < 0,
-    figures: [
-      ...(fts && (fts.cards || []).length
-        ? [{ label: 'Owed on cards', value: formatRupees(Math.max(0, ((fts.totals && fts.totals.owedCards) || 0) + ((fts.totals && fts.totals.unpaidBills) || 0))) }]
-        : []),
-      ...(putAway.length ? [{ label: 'Put away', value: formatRupees(putAway.reduce((s, v) => s + v, 0)) }] : []),
-      ...(fts && (fts.loans || []).some((l) => l.outstanding != null)
-        ? [{ label: 'Loans', value: formatRupees(fts.loans.reduce((s, l) => s + (l.outstanding || 0), 0)) }]
-        : []),
-    ],
-    status: across,
-    // The ring's slices are the rows above, so they add to the figure above them exactly.
-    extra: allocationRing({
-      slices: spendableRows.filter((x) => x.amount > 0),
-      centre: '',
-      caption: 'Every slice is an account you can spend from. Money put away is counted apart.',
-    }),
-  })}</div>`;
 }

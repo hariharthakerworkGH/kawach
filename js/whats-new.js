@@ -14,6 +14,16 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '8.9',
+    items: [
+      {
+        icon: 'card',
+        title: "Cards without a statement say so",
+        text: "On Accounts, a card with no statement yet now reads \"add a statement to set dates\" instead of showing dates the app could only guess. Add one statement and its real cycle dates appear.",
+      },
+    ],
+  },
+  {
     version: '8.8.2',
     items: [
       {

@@ -1,8 +1,8 @@
 /* The Haven style (5.52): the default look, in day and night.
  *
- * css/haven-proto.css is the prototype's own stylesheet (mockups/7.1-haven), ported unchanged in value by
- * tools/haven_port.py: the tokens, the shell and core, the vault and tide, rows and gems, chips, buttons, the month
- * picker, the sheet, the keypad. The screens Haven draws itself use those classes (hv-shell, hv-row ...).
+ * css/haven-proto.css is the prototype's own stylesheet (mockups/7.1-haven), with the prototype's values:
+ * the tokens, the shell and core, the vault and tide, rows and gems, chips, buttons, the sheet, the keypad.
+ * The screens Haven draws itself use those classes (hv-shell, hv-row ...).
  *
  * This file is only the glue the prototype does not need, because the prototype has no other screens:
  *  1. the page (sky, grain), the header and the floating tab bar, with the prototype's values;
@@ -54,10 +54,8 @@
 :root[data-style="haven"] .k .tl-card,
 :root[data-style="haven"] .k .tl-list,
 :root[data-style="haven"] .k .k-pane,
-:root[data-style="haven"] .k .add-card,
 :root[data-style="haven"] .k .account-group,
 :root[data-style="haven"] .k .hist-day-card,
-:root[data-style="haven"] .k .hist-days-card,
 :root[data-style="haven"] .k .setup-card,
 :root[data-style="haven"] .k .sum-needs,
 :root[data-style="haven"] .k .sum-more,
@@ -226,7 +224,7 @@ html:root[data-style="haven"] #tabs:has(.nav-btn[data-view="add"].active) .nav-i
   html:root[data-style="haven"] #tabs .nav-btn > span:not(.nav-icon) { font-size: 10px; letter-spacing: -0.02em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-style="haven"] .hv-rise, :root[data-style="haven"] .hv-chart *, :root[data-style="haven"] .hv-screen * { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; }
+  :root[data-style="haven"] .hv-rise, :root[data-style="haven"] .hv-screen * { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; }
   html:root[data-style="haven"] #tabs .nav-ind.is-ready, html:root[data-style="haven"] #tabs .nav-btn { transition: none; }
 }
 
@@ -277,7 +275,7 @@ html:root[data-style="haven"] #tabs:has(.nav-btn[data-view="add"].active) .nav-i
 :root[data-style="haven"] #hist-hero .hero-label { font-size: var(--hv-fs-label); font-weight: 400; color: var(--hv-ink-2); letter-spacing: 0; }
 :root[data-style="haven"] #hist-hero .hero-amount { margin: 2px 0 10px; font-size: var(--hv-fs-figure); font-weight: 600; letter-spacing: -0.035em; color: var(--hv-ink); text-shadow: none; }
 :root[data-style="haven"] #hist-hero .hero-amount.negative { color: var(--hv-bad); }
-:root[data-style="haven"] #hist-days.hist-days-card, :root[data-style="haven"] #hist-hero #hist-days { background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; }
+:root[data-style="haven"] #hist-hero #hist-days { background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; }
 :root[data-style="haven"] #hist-hero .hist-days__title { display: none; }
 :root[data-style="haven"] #hist-hero .hist-days__bars { display: flex; align-items: end; gap: 3px; height: 54px; padding: 0; background: none; box-shadow: none; }
 :root[data-style="haven"] #hist-hero .hist-days__col { flex: 1; min-width: 0; }

@@ -16,6 +16,7 @@ import { CYCLE_SETTING_KEY } from '../spending-month.js';
 import { redraw } from '../redraw.js';
 import { playTour, shareKawach } from '../tour.js';
 import { APP_VERSION, versionStatus, checkForUpdate, startFresh } from '../version.js';
+import { wireMixUnlock } from '../mix.js';
 import { wireRecordRow } from '../haven-record.js';
 import { enhancePasswords, checkPair, MIN_PASSPHRASE } from '../password-field.js';
 import { moneyProfile, addBusiness, renameBusiness, removeBusiness, setBusinessGst, setCurrentSpace } from '../business.js';
@@ -339,6 +340,7 @@ export async function render(container, params = {}) {
   container.querySelector('#watch-tour').addEventListener('click', playTour);
   container.querySelector('#start-demo').addEventListener('click', async () => (await import('../demo.js')).startDemoFlow());
   renderVersionLine(container);
+  wireMixUnlock(container);
   wireRecordRow(container);
   container.querySelector('#safe-backup')?.addEventListener('click', () => {
     container.querySelector('#fold-backup').open = true;

@@ -12,16 +12,14 @@ html:root[data-style="haven"][data-colour="haven-night"] {
   --lg-ink: #EAF0FA; --lg-ink2: #A8B4CC; --lg-ink3: #8392AD;
   --lg-tide: #3FD8C6; --lg-tide-ink: #04231F; --lg-tide-soft: rgba(63, 216, 198, 0.14);
   --lg-amber: #F4B541; --lg-amber-soft: rgba(244, 181, 65, 0.16); --lg-coral: #FF8080; --lg-coral-soft: rgba(255, 128, 128, 0.14);
-  --lg-ok: #62E3A5; --lg-ok-soft: rgba(98, 227, 165, 0.14); --lg-hero1: #18366A; --lg-hero2: #0E2249; --lg-scrim: rgba(4, 8, 16, 0.62);
-  --lg-blue: #9DB4FF; --lg-seg-on-line: rgba(255, 255, 255, 0.07);
+  --lg-ok: #62E3A5; --lg-ok-soft: rgba(98, 227, 165, 0.14); --lg-scrim: rgba(4, 8, 16, 0.62);
 }
 html:root[data-style="haven"][data-colour="haven-day"] {
   --lg-bg: #F2F0EA; --lg-dock: #FBFAF7; --lg-s1: #FFFFFF; --lg-s2: #ECE9E1; --lg-s3: #FFFFFF; --lg-line: rgba(16, 24, 40, 0.10);
   --lg-ink: #101828; --lg-ink2: #475467; --lg-ink3: #5A6578;
   --lg-tide: #08695F; --lg-tide-ink: #FFFFFF; --lg-tide-soft: rgba(8, 105, 95, 0.12);
   --lg-amber: #8F5300; --lg-amber-soft: rgba(190, 120, 0, 0.15); --lg-coral: #BB2D2D; --lg-coral-soft: rgba(187, 45, 45, 0.10);
-  --lg-ok: #0D7446; --lg-ok-soft: rgba(13, 116, 70, 0.12); --lg-hero1: #18366A; --lg-hero2: #0E2249; --lg-scrim: rgba(16, 24, 40, 0.40);
-  --lg-blue: #3453C8; --lg-seg-on-line: rgba(16, 24, 40, 0.10);
+  --lg-ok: #0D7446; --lg-ok-soft: rgba(13, 116, 70, 0.12); --lg-scrim: rgba(16, 24, 40, 0.40);
 }
 
 /* The older token families take the Ledger colours, so every screen is on the same palette. */
@@ -31,11 +29,11 @@ html:root[data-style="haven"][data-colour] {
   --hv-ink: var(--lg-ink); --hv-ink-2: var(--lg-ink2); --hv-ink-3: var(--lg-ink3);
   --hv-link: var(--lg-tide); --hv-good: var(--lg-ok); --hv-good-tile: var(--lg-ok-soft); --hv-bad: var(--lg-coral); --hv-bad-tile: var(--lg-coral-soft);
   --hv-warn: var(--lg-amber); --hv-warn-tile: var(--lg-amber-soft);
-  --hv-primary: var(--lg-tide); --hv-on-primary: var(--lg-tide-ink); --hv-tab-on: var(--lg-tide); --hv-bar-bg: var(--lg-dock);
-  --hv-fab: var(--lg-tide); --hv-on-fab: var(--lg-tide-ink); --hv-scrim: var(--lg-scrim); --hv-stage: var(--lg-bg);
-  --hv-toast-bg: var(--lg-s3); --hv-blob: var(--lg-tide-soft); --hv-grain-op: 0;
+  --hv-primary: var(--lg-tide); --hv-on-primary: var(--lg-tide-ink); --hv-bar-bg: var(--lg-dock);
+  --hv-scrim: var(--lg-scrim);
+  --hv-toast-bg: var(--lg-s3); --hv-grain-op: 0;
   --hv-tide-a: var(--lg-tide); --hv-tide-b: color-mix(in srgb, var(--lg-tide) 70%, #fff);
-  --hv-lift: none; --hv-lift-hero: none; --hv-card-edge: transparent;
+  --hv-lift: none; --hv-lift-hero: none;
   --k-bg: var(--lg-bg); --k-bg-elev: var(--lg-dock); --k-surface: var(--lg-s1); --k-surface-elev: var(--lg-s2); --k-surface-hero: var(--lg-s1); --k-surface-press: var(--lg-s2);
   --k-text: var(--lg-ink); --k-text-2: var(--lg-ink2); --k-text-3: var(--lg-ink3);
   --k-hairline: var(--lg-line); --k-border-subtle: var(--lg-line); --k-border: color-mix(in srgb, var(--lg-ink) 14%, transparent);
@@ -384,8 +382,8 @@ html:root[data-style="haven"] #tabs .nav-ind.is-ready { transition: transform 28
 :root[data-style=haven] .people-sec .account-group-label { display: block; margin: 14px 4px 6px; font-size: 13px; font-weight: 600; color: var(--lg-ink2); }
 
 /* ================================================================ every card the app draws wears the ledger skin =========================== */
-:root[data-style=haven] .k .totals-card, :root[data-style=haven] .k .tl-card, :root[data-style=haven] .k .tl-list, :root[data-style=haven] .k .k-pane, :root[data-style=haven] .k .add-card,
-:root[data-style=haven] .k .account-group, :root[data-style=haven] .k .hist-day-card, :root[data-style=haven] .k .hist-days-card, :root[data-style=haven] .k .setup-card,
+:root[data-style=haven] .k .totals-card, :root[data-style=haven] .k .tl-card, :root[data-style=haven] .k .tl-list, :root[data-style=haven] .k .k-pane,
+:root[data-style=haven] .k .account-group, :root[data-style=haven] .k .hist-day-card, :root[data-style=haven] .k .setup-card,
 :root[data-style=haven] .k .sum-needs, :root[data-style=haven] .k .owed-list, :root[data-style=haven] .k .hero, :root[data-style=haven] .k .empty-state, :root[data-style=haven] .k .pl-top, :root[data-style=haven] .k .coach-q {
   background: var(--lg-s1); border: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--lg-line); margin-inline: 0; color: var(--lg-ink);
 }

@@ -1586,7 +1586,7 @@ h3 {
 
 @media (prefers-reduced-motion: reduce) {
   .recap-card { animation: none; }
-  .hero-meter-fill, .budget-fill { transition: none; }
+  .budget-fill { transition: none; }
   button:active { transform: none; }
 }
 
@@ -2766,7 +2766,6 @@ details:has(> .muted-note:last-child) + .bank-card,
      every bar in the app moves the same way and stops the same way. They
      start after the hero figure has counted (600ms in js/ui.js): two things
      moving at once reads as fidgeting, one after the other reads as arriving. */
-  .view-enter .hero-meter-fill,
   .view-enter .committed-bar i,
   .view-enter .cat-bar-track i,
   .view-enter .cat-share-track i,
@@ -2777,8 +2776,7 @@ details:has(> .muted-note:last-child) + .bank-card,
   }
 
   /* The pace line draws itself in over the same beat. */
-  .view-enter .chart path[stroke],
-  .view-enter .goal-ring .chart-ring-fill {
+  .view-enter .chart path[stroke] {
     animation: draw-in var(--dur-slow) var(--ease-out) 600ms backwards;
   }
 
@@ -4267,7 +4265,6 @@ summary {
 /* SUBTLE SURFACE. The bank position and what needs you: grouped because the
    grouping means something, but flatter than the hero. */
 .bank-card,
-.due-soon,
 .install-card,
 .totals-card {
   box-shadow: none;
@@ -4585,7 +4582,6 @@ select.chip {
 
 /* A raised strip inside a pane (a meter track, a bar's ground) is part of
    the pane, so it is a tint of it rather than a second opaque surface. */
-.hero-meter,
 .budget-meter,
 .committed-bar,
 .cat-bar-track,
@@ -4596,7 +4592,6 @@ select.chip {
 
 /* The filled part of any bar is lit, the same way a chart line is. One rule
    for every meter in the app. */
-.hero-meter-fill,
 .budget-fill,
 .committed-must,
 .cat-bar-track > i,
@@ -4961,7 +4956,6 @@ body::after {
 /* The subtle surfaces get the proportions the references use: more inner
    room, a slightly softer corner, and nothing fighting for attention. */
 .bank-card,
-.due-soon,
 .install-card {
   padding: var(--space-md);
   border-radius: var(--radius-xl);

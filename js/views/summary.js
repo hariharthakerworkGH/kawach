@@ -42,6 +42,7 @@ import { settleBills } from '../bills.js';
 import { escapeHtml, escapeAttr, sectionHead, pill, hero, panel, arrivalNow, monthSwap } from '../ui.js';
 import { lateBack, reminderText, shareReminder } from '../people.js';
 import { cashSide, spendMoves, isCardBill } from '../transfers.js';
+import { mixOn, mixSummary, wireMixSummary } from '../mix.js';
 
 let currentRange = 'this-month';
 
@@ -466,8 +467,10 @@ async function renderDashboard(container) {
     const done = await withSlices(await computeFreeToSpend(endOfMonthNoon(viewMonth)));
     dashboardEl.innerHTML = `${renderSpendingLimit(done, { past, nav: monthNav(viewMonth, months) })}
       <button type="button" class="btn-secondary btn-block" id="sum-month-payments">See ${past.name}'s payments</button>`;
+    if (mixOn()) (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(done, [], [], { past: true }));
     wireMonthNav();
     wireCharts(dashboardEl);
+    if (mixOn()) wireMixSummary(dashboardEl, done, { past: true });
     dashboardEl.querySelector('#sum-month-payments').addEventListener('click', () => {
       container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', month: past.key } }));
     });
@@ -516,11 +519,14 @@ async function renderDashboard(container) {
     </details>`,
     install,
   ].join('');
+  // The Mix look (js/mix.js, only on a phone that unlocked it) puts its own top first; css/mix.css hides Haven's hero under it.
+  if (mixOn()) (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(fts, transactions, accountList));
   wireSetup(dashboardEl, container);
 
   wireMonthNav();
   wireCharts(dashboardEl);
   wireHaven(dashboardEl);
+  if (mixOn()) wireMixSummary(dashboardEl, fts);
 
   // The set-aside figure opens the list that explains it, rather than being
   // a number with nowhere to go.

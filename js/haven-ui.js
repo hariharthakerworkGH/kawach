@@ -312,8 +312,6 @@ function dressAccounts(container, justOpened) {
   if (container.querySelector('.lg-hold')) return;
   const groups = [...container.querySelectorAll('.account-group-sec')];
   const holdBox = container.querySelector('#hv-hold');
-  // the old total and ring give way to the two figures
-  container.querySelector('.acct-total')?.remove();
   // the two buttons that matter, and one quiet line for the rest
   const btns = el('div', 'lg-accbtns');
   for (const [id, ic] of [['add-account-btn', 'add'], ['go-import-btn', 'download']]) {

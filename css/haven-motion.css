@@ -463,8 +463,6 @@ html:root[data-style="haven"] .view-container.k { background: transparent; }
 :root[data-style="haven"] .hv-addways { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 2px; }
 
 /* ---- Accounts as a stack of cards (5.74, mockups/7.12-cards-and-ring) ---- */
-:root[data-style="haven"] { --hv-card-a: #1c4aa8; --hv-card-b: #10306f; }
-:root[data-style="haven"][data-theme="dark"] { --hv-card-a: #1a3a78; --hv-card-b: #0f2352; }
 .hv-count { display: inline-block; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--hv-bad); color: var(--hv-on-navy); font: 650 11px/18px var(--hv-font); font-style: normal; text-align: center; }
 html:root[data-style="haven"] #tabs .nav-btn[data-view="add"] .nav-icon { position: relative; }
 html:root[data-style="haven"] #tabs .nav-btn[data-view="add"][data-waiting] .nav-icon::after { content: ""; position: absolute;   width: 14px; height: 14px; border-radius: 50%; background: var(--hv-bad); box-shadow: 0 0 0 3px var(--hv-paper); }

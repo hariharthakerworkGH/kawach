@@ -62,18 +62,15 @@
      never muddies. Cyan leads; magenta is the far end and is used sparingly,
      mostly inside a drawing. */
   --k-cyan: oklch(82% 0.13 206);
-  --k-cyan-deep: oklch(58% 0.14 216);
   --k-violet: oklch(66% 0.17 292);
   --k-magenta: oklch(72% 0.19 330);
   --k-accent: var(--k-cyan); /* the one thing you can press */
-  --k-accent-2: var(--k-violet); /* the second voice in a comparison */
   --k-accent-ink: oklch(17% 0.04 220); /* text on a filled accent */
 
-  /* Money. These four never decorate anything. */
+  /* Money. These three never decorate anything. */
   --k-positive: oklch(80% 0.16 158);
   --k-negative: oklch(70% 0.18 22);
   --k-warning: oklch(83% 0.15 78);
-  --k-info: var(--k-cyan);
 
   /* ====================================================================
      02 · GLASS
@@ -92,7 +89,6 @@
 
   /* L3 · focused: what you have opened, chosen, or are being pointed at. */
   --k-glass-3: color-mix(in srgb, var(--k-surface-elev) 74%, transparent);
-  --k-blur-3: 22px;
 
   /* L4 · hero: one per screen. The answer. */
   --k-glass-4: color-mix(in srgb, var(--k-surface-hero) 70%, transparent);
@@ -120,10 +116,9 @@
   --k-inner-top-hero: inset 0 1px 0 0 oklch(100% 0 0 / 0.14);
 
   /* ====================================================================
-     03 · SHADOW  ·  three depths, no more
+     03 · SHADOW  ·  two depths, no more
      ==================================================================== */
   --k-shadow-soft: 0 1px 2px oklch(0% 0 0 / 0.3), 0 4px 14px oklch(0% 0 0 / 0.22);
-  --k-shadow-elev: 0 2px 6px oklch(0% 0 0 / 0.36), 0 12px 32px oklch(0% 0 0 / 0.3);
   --k-shadow-hero: 0 3px 10px oklch(0% 0 0 / 0.4), 0 24px 60px oklch(0% 0 0 / 0.42);
 
   /* ====================================================================
@@ -132,11 +127,6 @@
      gets at most three glowing objects. Numbers are drop-shadow radii.
      ==================================================================== */
   --k-glow-cyan: 0 0 26px color-mix(in srgb, var(--k-cyan) 30%, transparent);
-  --k-glow-violet: 0 0 26px color-mix(in srgb, var(--k-violet) 28%, transparent);
-  --k-glow-magenta: 0 0 26px color-mix(in srgb, var(--k-magenta) 28%, transparent);
-  --k-glow-positive: 0 0 22px color-mix(in srgb, var(--k-positive) 26%, transparent);
-  --k-glow-negative: 0 0 22px color-mix(in srgb, var(--k-negative) 26%, transparent);
-  --k-glow-warning: 0 0 22px color-mix(in srgb, var(--k-warning) 24%, transparent);
   /* Light thrown by a figure itself, not by a box behind it. */
   --k-glow-text: 0 0 34px color-mix(in srgb, var(--k-cyan) 18%, transparent);
 
@@ -183,8 +173,6 @@
   --k-6: 24px;
   --k-8: 32px;
   --k-10: 40px;
-  --k-12: 48px;
-  --k-16: 64px;
 
   /* ====================================================================
      07 · RADIUS  ·  nothing is ever rounder than its parent
@@ -194,7 +182,6 @@
   --k-r-md: 16px; /* an input, a raised strip */
   --k-r-lg: 22px; /* a data card */
   --k-r-xl: 28px; /* a hero, a sheet */
-  --k-r-2xl: 36px; /* a full-bleed feature panel */
   --k-r-pill: 999px;
 
   /* ====================================================================
@@ -213,17 +200,10 @@
      Short, and always about cause and effect. Nothing loops, nothing
      bounces, nothing moves that is not answering something.
      ==================================================================== */
-  --k-t-instant: 0ms;
   --k-t-fast: 140ms; /* a press */
   --k-t-normal: 240ms; /* a state change */
   --k-t-slow: 420ms; /* something arriving */
-  /* The expressive ceiling. 900ms was the old value and nothing ever used
-     it; 600ms is the top of the band a person still reads as one motion
-     rather than as waiting. A chart that needs longer is staggered out of
-     several of these, never stretched into one slow one. */
-  --k-t-draw: 600ms;
   --k-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --k-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --k-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
   /* The one spring, for a sheet arriving. Overshoot is tiny on purpose. */
   --k-spring: cubic-bezier(0.16, 1, 0.3, 1); /* no overshoot: a sheet is UI, not a thing thrown */
@@ -264,7 +244,6 @@
     --k-border-emphasis: oklch(19% 0.014 264 / 0.26);
 
     --k-cyan: oklch(54% 0.14 232);
-    --k-cyan-deep: oklch(44% 0.13 228);
     --k-violet: oklch(50% 0.17 292);
     --k-magenta: oklch(54% 0.19 330);
     --k-accent-ink: oklch(100% 0 0);
@@ -285,15 +264,9 @@
     --k-inner-top-hero: var(--k-inner-top);
 
     --k-shadow-soft: 0 1px 2px oklch(19% 0.014 264 / 0.05), 0 3px 12px oklch(19% 0.014 264 / 0.06);
-    --k-shadow-elev: 0 2px 6px oklch(19% 0.014 264 / 0.07), 0 10px 28px oklch(19% 0.014 264 / 0.09);
     --k-shadow-hero: 0 3px 10px oklch(19% 0.014 264 / 0.08), 0 20px 48px oklch(19% 0.014 264 / 0.12);
 
     --k-glow-cyan: 0 0 18px color-mix(in srgb, var(--k-cyan) 12%, transparent);
-    --k-glow-violet: 0 0 18px color-mix(in srgb, var(--k-violet) 11%, transparent);
-    --k-glow-magenta: 0 0 18px color-mix(in srgb, var(--k-magenta) 11%, transparent);
-    --k-glow-positive: 0 0 16px color-mix(in srgb, var(--k-positive) 10%, transparent);
-    --k-glow-negative: 0 0 16px color-mix(in srgb, var(--k-negative) 10%, transparent);
-    --k-glow-warning: 0 0 16px color-mix(in srgb, var(--k-warning) 10%, transparent);
     --k-glow-text: none;
 
     --k-atm-cyan: 7%;
@@ -302,7 +275,7 @@
     --k-atm-warm: 3%;
   }
 }
-/* generated from the block above by tools/theme; do not edit by hand */
+/* the same as the block above, for a theme chosen by hand: change both */
 :root[data-theme="light"] {
     --k-bg: oklch(97% 0.004 258);
     --k-bg-elev: oklch(100% 0 0);
@@ -321,7 +294,6 @@
     --k-border-emphasis: oklch(19% 0.014 264 / 0.26);
 
     --k-cyan: oklch(54% 0.14 232);
-    --k-cyan-deep: oklch(44% 0.13 228);
     --k-violet: oklch(50% 0.17 292);
     --k-magenta: oklch(54% 0.19 330);
     --k-accent-ink: oklch(100% 0 0);
@@ -342,15 +314,9 @@
     --k-inner-top-hero: var(--k-inner-top);
 
     --k-shadow-soft: 0 1px 2px oklch(19% 0.014 264 / 0.05), 0 3px 12px oklch(19% 0.014 264 / 0.06);
-    --k-shadow-elev: 0 2px 6px oklch(19% 0.014 264 / 0.07), 0 10px 28px oklch(19% 0.014 264 / 0.09);
     --k-shadow-hero: 0 3px 10px oklch(19% 0.014 264 / 0.08), 0 20px 48px oklch(19% 0.014 264 / 0.12);
 
     --k-glow-cyan: 0 0 18px color-mix(in srgb, var(--k-cyan) 12%, transparent);
-    --k-glow-violet: 0 0 18px color-mix(in srgb, var(--k-violet) 11%, transparent);
-    --k-glow-magenta: 0 0 18px color-mix(in srgb, var(--k-magenta) 11%, transparent);
-    --k-glow-positive: 0 0 16px color-mix(in srgb, var(--k-positive) 10%, transparent);
-    --k-glow-negative: 0 0 16px color-mix(in srgb, var(--k-negative) 10%, transparent);
-    --k-glow-warning: 0 0 16px color-mix(in srgb, var(--k-warning) 10%, transparent);
     --k-glow-text: none;
 
     --k-atm-cyan: 7%;
@@ -900,8 +866,7 @@ body:has(#view-container.k)::after {
 .k .bank-amount.small { font-size: var(--k-value); }
 
 /* A warning keeps a visible edge. That is the one thing an edge is for. */
-.k .warn-card,
-.k .due-soon {
+.k .warn-card {
   border-color: color-mix(in srgb, var(--k-warning) 30%, transparent);
 }
 
@@ -1163,7 +1128,7 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
     color: oklch(from var(--k-warning) 38% c h);
   }
 }
-/* generated from the block above by tools/theme; do not edit by hand */
+/* the same as the block above, for a theme chosen by hand: change both */
 :root[data-theme="light"] .k .hist-needs {
     color: color-mix(in oklch, var(--k-warning) 68%, oklch(0% 0 0));
     color: oklch(from var(--k-warning) 38% c h);
@@ -1298,7 +1263,7 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
     color: oklch(38% 0.12 var(--k-hue, 206));
   }
 }
-/* generated from the block above by tools/theme; do not edit by hand */
+/* the same as the block above, for a theme chosen by hand: change both */
 :root[data-theme="light"] .k-brand--mono {
     background: color-mix(in srgb, oklch(55% 0.14 var(--k-hue, 206)) 10%, transparent);
     border-color: color-mix(in srgb, oklch(55% 0.14 var(--k-hue, 206)) 26%, transparent);
@@ -1680,7 +1645,6 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
      FAST        --k-t-fast     140ms   a press, a toggle, a hover
      STANDARD    --k-t-normal   240ms   a sheet, a transition, a reveal
      EXPRESSIVE  --k-t-slow     420ms   something arriving
-                 --k-t-draw     600ms   a chart, the ceiling
 
    Anything that would need longer is staggered, not stretched.
    --------------------------------------------------------------------- */
@@ -1699,7 +1663,7 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
    which is here rather than up with the other light-mode rules: a colour
    set by the later rule wins whatever the media query says. */
 
-/* generated from the block above by tools/theme; do not edit by hand */
+/* the same as the block above, for a theme chosen by hand: change both */
 
 /* ---------------------------------------------------------------------
    MIGRATION · Accounts  (phase 9E)
@@ -3334,7 +3298,7 @@ html { overscroll-behavior-y: contain; }
    What was spent outside the budget, on every look (5.38): hatched, as Instrument had it since 5.33.
    ====================================================================== */
 .k .waves__other { stroke: none; opacity: 0.85; }
-.k .waves__hatch, .k .scale__hatch { stroke: var(--k-text-2); stroke-width: 1.4; }
+.k .waves__hatch { stroke: var(--k-text-2); stroke-width: 1.4; }
 .k .waves__note { display: flex; align-items: flex-start; gap: 8px; margin: 8px var(--k-4) 0; font-size: var(--k-caption); line-height: 1.4; color: var(--k-text-2); }
 .k .waves__note i { flex: none; width: 12px; height: 8px; margin-top: 4px; border-radius: 2px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--k-text) 34%, transparent) 0 2px, transparent 2px 4px); }
 

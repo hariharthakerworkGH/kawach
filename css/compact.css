@@ -84,7 +84,6 @@
 :root[data-style] .k .tl-hero,
 :root[data-style] .k .tl-card,
 :root[data-style] .k .hero,
-:root[data-style] .k .hist-days-card,
 :root[data-style] .k .plan-sums,
 :root[data-style] .k .summary-viz,
 :root[data-style] .k .k-context,
@@ -93,7 +92,6 @@
 :root[data-style] .k .tl-hero,
 :root[data-style] .k .tl-card,
 :root[data-style] .k .hero,
-:root[data-style] .k .hist-days-card,
 :root[data-style] .k .plan-sums,
 :root[data-style] .k .tl-list,
 :root[data-style] .k .segmented { margin-top: 0; margin-bottom: 12px; }
@@ -147,9 +145,6 @@
 .k .k-picker--select::before { display: none; }
 
 /* Every field is exactly one height, whatever it holds. */
-.k .add-card .k-input:not(textarea),
-.k .add-card .k-picker,
-.k .add-card .k-picker--select .k-select,
 .k .hist-edit .rv-field:not([type="checkbox"]),
 .k .hist-edit select.hist-catsel,
 .k .hist-amount { box-sizing: border-box; height: var(--k-ctl-md); min-height: var(--k-ctl-md); }

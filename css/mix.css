@@ -1,0 +1,143 @@
+/* Mix: the second look beside Haven (js/mix.js), ported from mockups/9.3-one-look (index.html, screen A and way X).
+ *
+ * Every rule here is under html:root[data-skin="mix"], which only a phone that unlocked the look carries, so Haven is not
+ * changed by a pixel. The one exception is the Settings row that switches the look (.mx-lkrow, .mx-cnt): it exists only after
+ * the 7 taps, so it has to read in both looks.
+ *
+ * Colour: the mockup's cotton, indigo, marigold, madder and leaf by day; the same inks on a night indigo by night. They go in
+ * through the --lg-* tokens (css/v8.css), which every older token family follows (css/ledger.css), so screens the mockup
+ * does not show wear the same palette. Type: figures in Bricolage Grotesque (fonts/, SIL OFL 1.1), all other text Geist.
+ */
+
+/* The figures' font, Google Fonts' own two files (v9): Latin holds the digits and letters, Latin-Ext holds the rupee sign.
+   Declared for everyone, but a browser only fetches a face something on screen uses, and only Mix uses it. */
+@font-face { font-family: "Bricolage Grotesque"; src: url("../fonts/BricolageGrotesque-Latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("../fonts/BricolageGrotesque-LatinExt.woff2") format("woff2"); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+/* ---------------------------------------------------------------- palette */
+html:root[data-style="haven"][data-skin="mix"][data-colour="haven-day"] {
+  --lg-bg: #f7f1e6; --lg-dock: #f7f1e6; --lg-s1: #fffaf0; --lg-s2: #efe5d3; --lg-s3: #fffaf0; --lg-line: rgba(34, 48, 106, 0.11); --lg-line2: rgba(34, 48, 106, 0.2);
+  --lg-ink: #22306a; --lg-ink2: #5f5649; --lg-ink3: #5f5649;
+  --lg-tide: #22306a; --lg-tide-ink: #f7f1e6; --lg-tide-soft: rgba(34, 48, 106, 0.12);
+  --lg-amber: #94560a; --lg-amber-soft: rgba(217, 139, 30, 0.18); --lg-coral: #9c3426; --lg-coral-soft: rgba(156, 52, 38, 0.1);
+  --lg-ok: #2f6b4f; --lg-ok-soft: rgba(47, 107, 79, 0.12); --lg-scrim: rgba(34, 48, 106, 0.34);
+  --lg-c1: #2f6b4f; --lg-c2: #d98b1e; --lg-c3: #9c3426; --lg-c4: #22306a; --lg-c5: #c9b99a; --lg-c6: #7b7466;
+  --mx-acc: #d98b1e; --mx-rule: #ded0b8; --mx-on-acc: #1c1c1e;
+}
+html:root[data-style="haven"][data-skin="mix"][data-colour="haven-night"] {
+  --lg-bg: #121a3f; --lg-dock: #121a3f; --lg-s1: #19224d; --lg-s2: #1d2756; --lg-s3: #232e62; --lg-line: rgba(243, 234, 216, 0.09); --lg-line2: rgba(243, 234, 216, 0.18);
+  --lg-ink: #f3ead8; --lg-ink2: #bdb6cc; --lg-ink3: #aaa3bd;
+  --lg-tide: #e9b45c; --lg-tide-ink: #1c1c1e; --lg-tide-soft: rgba(233, 180, 92, 0.16);
+  --lg-amber: #f0c27a; --lg-amber-soft: rgba(240, 194, 122, 0.16); --lg-coral: #f08a72; --lg-coral-soft: rgba(240, 138, 114, 0.14);
+  --lg-ok: #82cfa3; --lg-ok-soft: rgba(130, 207, 163, 0.14); --lg-scrim: rgba(5, 8, 25, 0.62);
+  --lg-c1: #82cfa3; --lg-c2: #e9b45c; --lg-c3: #f08a72; --lg-c4: #9aa8f0; --lg-c5: #e2d6bd; --lg-c6: #8a84a3;
+  --mx-acc: #e9b45c; --mx-rule: #323c74; --mx-on-acc: #1c1c1e;
+}
+
+/* ---------------------------------------------------------------- Summary (mockup A) */
+/* Haven's hero gives way to Mix's own top; everything under it stays. */
+html:root[data-skin="mix"] .hv-screen > .mx-sum ~ .hv-rise:first-of-type { display: none; }
+html:root[data-skin="mix"] .mx-num { font-family: "Bricolage Grotesque", Geist, sans-serif; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; letter-spacing: -0.01em; }
+html:root[data-skin="mix"] .mx-sum { container-type: inline-size; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-sum svg circle, html:root[data-skin="mix"] .mx-sum svg path { transform-box: fill-box; transform-origin: center; }
+html:root[data-skin="mix"] .mx-sh { margin: 18px 0 8px; font-size: 17px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+html:root[data-skin="mix"] .mx-sh small { font-size: 13px; font-weight: 500; color: var(--lg-ink2); }
+
+html:root[data-skin="mix"] .mx-hero { position: relative; background: var(--lg-ink); color: var(--lg-bg); border-radius: 20px; padding: 16px 18px; }
+html:root[data-skin="mix"] .mx-hero small { display: block; font-size: 14px; opacity: 0.85; }
+html:root[data-skin="mix"] .mx-hero .mx-hf { display: block; font-size: min(54px, 16cqi); font-weight: 750; letter-spacing: -0.04em; line-height: 1.05; }
+html:root[data-skin="mix"][data-colour="haven-day"] .mx-hero.is-over .mx-hf { color: #f6b8a8; }
+html:root[data-skin="mix"][data-colour="haven-night"] .mx-hero.is-over .mx-hf { color: #9c3426; }
+html:root[data-skin="mix"] .mx-hero .mx-hd { font-size: 15px; }
+
+/* the kolam */
+html:root[data-skin="mix"] .mx-kw { position: relative; }
+html:root[data-skin="mix"] .mx-kw svg { display: block; width: 100%; height: auto; overflow: visible; }
+html:root[data-skin="mix"] .mx-kb { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 0; padding: 0; background: none; border-radius: 50%; min-height: 0; }
+html:root[data-skin="mix"] .mx-ln { fill: none; stroke: var(--mx-acc); stroke-width: 3; stroke-linecap: round; }
+html:root[data-skin="mix"] .mx-ln.br { stroke: var(--mx-rule); stroke-width: 2; stroke-dasharray: 2 6; }
+html:root[data-skin="mix"] .mx-fut { fill: none; stroke: var(--mx-rule); stroke-width: 2; stroke-dasharray: 3 5; }
+html:root[data-skin="mix"] .mx-d { fill: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-o { fill: var(--lg-coral); }
+html:root[data-skin="mix"] .mx-today { fill: none; stroke: var(--lg-ink); stroke-width: 1.6; }
+html:root[data-skin="mix"] .mx-fut2 { fill: var(--lg-bg); stroke: var(--mx-rule); stroke-width: 1.5; stroke-dasharray: 2 2; }
+html:root[data-skin="mix"] .mx-sel { fill: none; stroke: var(--mx-acc); stroke-width: 2.5; }
+html:root[data-skin="mix"] .mx-strk { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; font-size: 15px; }
+html:root[data-skin="mix"] .mx-strk > .mx-num { font-size: 30px; font-weight: 750; color: var(--lg-amber); }
+html:root[data-skin="mix"] .mx-rd { margin: 10px 0 0; min-height: 70px; padding: 10px 12px; border-radius: 12px; background: var(--lg-s2); font-size: 15px; line-height: 1.35; }
+html:root[data-skin="mix"] .mx-rd b { display: block; font-size: 16px; }
+html:root[data-skin="mix"] .mx-rd .hot { color: var(--lg-coral); font-weight: 600; }
+html:root[data-skin="mix"] .mx-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 13px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-key span { display: inline-flex; align-items: center; gap: 6px; }
+html:root[data-skin="mix"] .mx-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--lg-coral); }
+html:root[data-skin="mix"] .mx-key i.kln { width: 18px; height: 3px; border-radius: 2px; background: var(--mx-acc); }
+
+/* bills as dots counting down */
+html:root[data-skin="mix"] .mx-fz { list-style: none; margin: 0; padding: 0; }
+html:root[data-skin="mix"] .mx-liw { border-bottom: 1px solid var(--mx-rule); padding: 10px 0; position: relative; }
+html:root[data-skin="mix"] .mx-fr { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+html:root[data-skin="mix"] .mx-nm { display: flex; flex-direction: column; font-size: 16px; line-height: 1.25; font-weight: 600; }
+html:root[data-skin="mix"] .mx-nm small { font-size: 14px; font-weight: 400; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-nm small.hot { color: var(--lg-coral); font-weight: 600; }
+html:root[data-skin="mix"] .mx-fr .mx-num { font-size: 20px; font-weight: 650; }
+html:root[data-skin="mix"] .mx-fl { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+html:root[data-skin="mix"] .mx-fuse { flex: 1; display: flex; justify-content: space-between; align-items: center; }
+html:root[data-skin="mix"] .mx-fuse i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--mx-rule); }
+html:root[data-skin="mix"] .mx-fuse i.l { background: var(--mx-acc); border-color: var(--mx-acc); }
+html:root[data-skin="mix"] .mx-fuse.hot i.l { background: var(--lg-coral); border-color: var(--lg-coral); }
+html:root[data-skin="mix"] .mx-paid { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--lg-ink); background: none; color: var(--lg-ink); font: 600 15px Geist, sans-serif; white-space: nowrap; }
+html:root[data-skin="mix"] .done .mx-paid { visibility: hidden; }
+html:root[data-skin="mix"] .mx-stamp { position: absolute; right: 4px; bottom: 12px; padding: 4px 10px; border: 2.5px solid var(--lg-ok); border-radius: 8px; color: var(--lg-ok); font-weight: 800; font-size: 14px; line-height: 1.1; transform: rotate(-6deg); opacity: 0; pointer-events: none; }
+html:root[data-skin="mix"] .done .mx-stamp { opacity: 1; }
+html:root[data-skin="mix"] .mx-tally, html:root[data-skin="mix"] .mx-none { margin: 10px 0 0; font-size: 15px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-tally b { color: var(--lg-ok); }
+
+/* today's slip, printed from a slot */
+html:root[data-skin="mix"] .mx-slot { height: 10px; margin: 0 6px; border-radius: 0 0 8px 8px; background: var(--lg-ink); position: relative; z-index: 3; opacity: 0.9; }
+html:root[data-skin="mix"] .mx-rw { overflow: hidden; margin: 0 14px; padding-bottom: 10px; }
+html:root[data-skin="mix"] .mx-rc { position: relative; background: var(--lg-s1); color: var(--lg-ink); padding: 10px 14px 12px; font-size: 15px; box-shadow: 0 1px 0 var(--mx-rule); }
+html:root[data-skin="mix"] .mx-rc::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 7px; background: radial-gradient(circle at 6px 0, var(--lg-s1) 6px, transparent 6.5px) 0 0 / 12px 7px repeat-x; }
+html:root[data-skin="mix"] .mx-rt { margin: 0 0 4px; font-size: 13px; color: var(--lg-ink2); text-align: center; }
+html:root[data-skin="mix"] .mx-rc ul { list-style: none; margin: 0; padding: 0; }
+html:root[data-skin="mix"] .mx-rc li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--mx-rule); overflow: hidden; }
+html:root[data-skin="mix"] .mx-rc li small { display: block; font-size: 12.5px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-more, html:root[data-skin="mix"] .mx-empty { margin: 6px 0 0; font-size: 14px; color: var(--lg-ink2); text-align: center; }
+html:root[data-skin="mix"] .mx-rtot { margin: 8px 0 0; display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; }
+
+/* Earlier / Later: the months, in screen A's pill buttons (they press Haven's own month arrows, js/mix.js) */
+html:root[data-skin="mix"] .mx-sh .mx-mnav { display: inline-flex; gap: 6px; margin-left: auto; }
+html:root[data-skin="mix"] .mx-step { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--lg-ink); background: none; color: var(--lg-ink); font: 600 14px Geist, sans-serif; white-space: nowrap; }
+html:root[data-skin="mix"] .mx-step:disabled { border-color: var(--mx-rule); color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-sum.is-past + * { margin-top: 0; }
+
+/* Below the slip: Haven's goal card, Latest / To do, the More fold and the install card keep their content and actions, drawn in
+   screen A's language: plain rounded cards on the cotton (or night indigo) ground, the read-out well for the goal, dashed slip
+   rules between payments, an ink pill for the switch, every figure in the figures' font. Only on Summary with Mix's top above. */
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-card,
+html:root[data-skin="mix"] #dashboard:has(.mx-sum) > .sum-more,
+html:root[data-skin="mix"] #dashboard:has(.mx-sum) > .lg-card { border-radius: 20px; border: 0; box-shadow: none; background: var(--lg-s1); }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-goal { border-radius: 16px; background: var(--lg-s2); }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-goal .lg-pbar { height: 8px; border-radius: 4px; background: var(--lg-bg); }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-goal .lg-pbar > i { border-radius: 4px; background: var(--mx-acc); }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-goal__top > b > span { font-family: "Bricolage Grotesque", Geist, sans-serif; color: var(--lg-amber); white-space: nowrap; }
+/* At 320 the name and "₹18,182 a month" do not fit side by side; Haven breaks both mid-phrase ("a / month", "60%" alone).
+   Here the monthly figure keeps its words together and drops to its own line, right-aligned, when it has to. */
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-goal__top { flex-wrap: wrap; row-gap: 2px; }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-goal__top > span { white-space: nowrap; margin-left: auto; }
+html:root[data-skin="mix"] #dashboard:has(.mx-sum) .hv-amt { font-family: "Bricolage Grotesque", Geist, sans-serif; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-act .hv-lp { border-bottom: 1px dashed var(--mx-rule); }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-act .hv-lp:last-of-type { border-bottom: 0; }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-seg { border-radius: 22px; background: var(--lg-s2); }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-seg > button { border-radius: 20px; }
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-seg > .on { background: var(--lg-ink); color: var(--lg-bg); box-shadow: none; }
+html:root[data-skin="mix"] #dashboard:has(.mx-sum) > .sum-more > summary .sum-more__t { font-size: 17px; font-weight: 700; color: var(--lg-ink); }
+
+/* ---------------------------------------------------------------- Settings: the row that picks the look (way X) */
+/* Shown only after the 7 taps, in either look, so these two are not under data-skin. */
+.mx-cnt { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: #d98b1e; color: #1c1c1e; font-size: 12px; font-weight: 700; vertical-align: 1px; }
+.mx-lkrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 50px; padding: 4px 0; border-top: 1px solid var(--lg-line, rgba(127, 127, 127, 0.2)); }
+.mx-lk2 { display: flex; gap: 4px; padding: 3px; border-radius: 22px; background: var(--lg-s2, rgba(127, 127, 127, 0.15)); }
+.mx-lk2 button { min-height: 44px; min-width: 64px; padding: 0 14px; border: 0; border-radius: 20px; background: none; color: inherit; font: 600 15px Geist, sans-serif; }
+.mx-lk2 [aria-pressed="true"] { background: var(--lg-ink, #22306a); color: var(--lg-bg, #f7f1e6); }
