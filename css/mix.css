@@ -139,6 +139,126 @@ html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-seg > button { border-r
 html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-seg > .on { background: var(--lg-ink); color: var(--lg-bg); box-shadow: none; }
 html:root[data-skin="mix"] #dashboard:has(.mx-sum) > .sum-more > summary .sum-more__t { font-size: 17px; font-weight: 700; color: var(--lg-ink); }
 
+/* ---------------------------------------------------------------- Accounts (mockup B) */
+/* Mix's own top takes the place of Haven's hold/owe card; the filter, the other accounts and the cushion stay. Haven's card
+   rows stay in the page for their bills and buttons, hidden until "Bill and details of ..." shows one (js/mix.js). A card
+   being edited (its form) or rearranged keeps the whole group on show. */
+html:root[data-skin="mix"] .mx-acc ~ .lg-hold-wrap .lg-hold, html:root[data-skin="mix"] .mx-acc ~ .lg-hold-wrap [data-f="Cards"] { display: none; }
+html:root[data-skin="mix"] .mx-acc ~ .lg-acclist .account-group-sec:has(.account-row--card):not(:has(.mx-show)):not(:has(.account-form)) { display: none; }
+html:root[data-skin="mix"] .mx-acc ~ .lg-acclist .account-block:has(> .account-row--card):not(.mx-show) { display: none; }
+html:root[data-skin="mix"] .mx-acc { container-type: inline-size; color: var(--lg-ink); margin-bottom: 14px; }
+html:root[data-skin="mix"] .mx-bank { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0 12px; border-bottom: 1px solid var(--mx-rule); margin-bottom: 12px; }
+html:root[data-skin="mix"] .mx-bank b { display: block; font-size: 16px; }
+html:root[data-skin="mix"] .mx-bank small { display: block; font-size: 13px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-bank small.hot { color: var(--lg-coral); }
+html:root[data-skin="mix"] .mx-bank > .mx-num { font-size: 24px; font-weight: 700; }
+html:root[data-skin="mix"] .mx-pile { --e: cubic-bezier(.16, 1, .3, 1); position: relative; height: calc((var(--n) - 1) * 12px + 126px); transition: height .55s var(--e); }
+html:root[data-skin="mix"] .mx-pile.open { height: calc(var(--n) * 182px - 10px); }
+html:root[data-skin="mix"] .mx-pc { position: absolute; left: calc((var(--n) - 1 - var(--i)) * 10px); right: calc((var(--n) - 1 - var(--i)) * 10px); top: calc(var(--i) * 12px); height: 60px; min-height: 0; border: 0; padding: 0; background: none; text-align: left; color: #fff; perspective: 1100px; font: inherit;
+  transition: top .55s var(--e), left .55s var(--e), right .55s var(--e), height .55s var(--e); transition-delay: calc(var(--i) * 40ms); }
+html:root[data-skin="mix"] .mx-pile.open .mx-pc { left: 0; right: 0; top: calc(var(--i) * 182px); height: 172px; }
+html:root[data-skin="mix"] .mx-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .7s var(--e); }
+html:root[data-skin="mix"] .mx-pc[aria-pressed="true"] .mx-in { transform: rotateY(180deg); }
+html:root[data-skin="mix"] .mx-f, html:root[data-skin="mix"] .mx-b { position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; padding: 14px 16px; display: flex; flex-direction: column; }
+html:root[data-skin="mix"] .mx-f { background: var(--c); }
+html:root[data-skin="mix"] .mx-f > * { opacity: 0; transition: opacity .25s; }
+html:root[data-skin="mix"] .mx-pile.open .mx-f > * { opacity: 1; transition-delay: .3s; }
+html:root[data-skin="mix"] .mx-b { background: var(--lg-s1); color: var(--lg-ink); transform: rotateY(180deg); box-shadow: inset 0 0 0 2px var(--c); gap: 6px; }
+html:root[data-skin="mix"] .mx-b > b { font-size: 15px; }
+html:root[data-skin="mix"] .mx-rowc { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+html:root[data-skin="mix"] .mx-rowc > span:first-child { min-width: 0; }
+html:root[data-skin="mix"] .mx-rowc b { display: block; font-size: 18px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+html:root[data-skin="mix"] .mx-rowc small { display: block; font-size: 13px; opacity: .9; }
+html:root[data-skin="mix"] .mx-v { text-align: right; flex: none; }
+html:root[data-skin="mix"] .mx-v .mx-num { display: block; font-size: 26px; font-weight: 750; letter-spacing: -.03em; }
+html:root[data-skin="mix"] .mx-pill { align-self: flex-start; white-space: nowrap; margin-top: 6px; padding: 2px 10px; border-radius: 10px; background: #faf8f4; color: #9c3426; font-size: 13px; font-weight: 650; }
+html:root[data-skin="mix"] .mx-rail { display: flex; gap: 2px; align-items: flex-end; height: 20px; margin-top: auto; }
+html:root[data-skin="mix"] .mx-rail i { flex: 1; height: 9px; border-radius: 2px; background: rgba(255, 255, 255, .28); }
+html:root[data-skin="mix"] .mx-rail i.l { background: #faf8f4; }
+html:root[data-skin="mix"] .mx-rail i.t { height: 20px; background: #e9b45c; }
+html:root[data-skin="mix"] .mx-rl { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-top: 4px; opacity: .95; }
+html:root[data-skin="mix"] .mx-br { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 14px; }
+html:root[data-skin="mix"] .mx-br > span:first-child { overflow-wrap: anywhere; }
+html:root[data-skin="mix"] .mx-br i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--lg-s2); overflow: hidden; }
+html:root[data-skin="mix"] .mx-br i b { display: block; height: 100%; border-radius: 3px; background: var(--c); width: 0; transition: width .6s var(--e) .35s; }
+html:root[data-skin="mix"] .mx-pc[aria-pressed="true"] .mx-br i b { width: var(--w); }
+html:root[data-skin="mix"] .mx-brn { font-size: 14px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-cover { position: absolute; left: 0; right: 0; top: calc((var(--n) - 1) * 12px); height: 126px; min-height: 0; border: 0; border-radius: 18px; background: var(--lg-ink); color: var(--lg-bg); padding: 14px 16px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; text-align: left; font: inherit; transition: opacity .3s, transform .45s var(--e); }
+html:root[data-skin="mix"] .mx-cover small { display: block; font-size: 14px; opacity: .85; }
+html:root[data-skin="mix"] .mx-cover > span:first-child > .mx-num { display: block; font-size: min(38px, 12cqi); font-weight: 750; letter-spacing: -.03em; line-height: 1.05; }
+html:root[data-skin="mix"] .mx-chip { flex: none; background: var(--lg-bg); color: var(--lg-coral); border-radius: 12px; padding: 6px 10px; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: right; white-space: nowrap; }
+html:root[data-skin="mix"] .mx-chip .mx-num { display: block; font-size: 16px; font-weight: 700; }
+html:root[data-skin="mix"] .mx-pile.open .mx-cover { opacity: 0; transform: translateY(-12px); pointer-events: none; }
+html:root[data-skin="mix"] .mx-pfoot { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+html:root[data-skin="mix"] .mx-stack, html:root[data-skin="mix"] .mx-cdet { margin-top: 10px; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid var(--lg-ink); background: none; color: var(--lg-ink); font: 600 15px Geist, sans-serif; }
+html:root[data-skin="mix"] .mx-stack[hidden], html:root[data-skin="mix"] .mx-cdet[hidden] { display: none; }
+html:root[data-skin="mix"] .mx-ph { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--lg-ink2); }
+
+/* ---------------------------------------------------------------- Plan (mockup C) */
+/* The flower and the sum take the place of Haven's "This month" box (paid, to pay, kept aside); the tabs and the costs stay. */
+html:root[data-skin="mix"] .mx-plan ~ [data-hv-box] { display: none; }
+html:root[data-skin="mix"] .mx-plan { container-type: inline-size; color: var(--lg-ink); margin-bottom: 16px; }
+html:root[data-skin="mix"] .mx-ttl { margin: 0 0 4px; font-size: 19px; font-weight: 700; }
+html:root[data-skin="mix"] .mx-ttl small { display: block; font-size: 14px; font-weight: 400; color: var(--lg-ink2); margin-top: 2px; }
+html:root[data-skin="mix"] .mx-flw svg { display: block; width: min(100%, 320px); height: auto; margin: 0 auto; overflow: visible; }
+html:root[data-skin="mix"] .mx-pt { cursor: pointer; }
+html:root[data-skin="mix"] .mx-pt:focus { outline: none; }
+html:root[data-skin="mix"] .mx-pt:focus-visible path { stroke: var(--mx-acc); stroke-width: 4; }
+html:root[data-skin="mix"] .mx-pt path { stroke: var(--lg-bg); stroke-width: 1.5; transition: opacity .4s; transform-box: fill-box; transform-origin: 0 50%; }
+html:root[data-skin="mix"] .mx-pt.paid path { fill: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-pt.saved path { fill: var(--lg-ok); }
+html:root[data-skin="mix"] .mx-pt.due path { fill: var(--lg-bg); stroke: var(--lg-ink); stroke-width: 1.8; }
+html:root[data-skin="mix"] .mx-pt.aside .mx-ptb { fill: var(--lg-bg); stroke: var(--mx-acc); stroke-width: 1.8; }
+html:root[data-skin="mix"] .mx-pt.aside .mx-ptu { fill: var(--mx-acc); stroke: none; }
+html:root[data-skin="mix"] .mx-pt.off path { opacity: .16; }
+html:root[data-skin="mix"] .mx-fc0 { fill: var(--lg-bg); stroke: var(--lg-ink); stroke-width: 1.5; }
+html:root[data-skin="mix"] .mx-ftx { fill: var(--lg-ink2); font: 500 12px Geist, sans-serif; }
+html:root[data-skin="mix"] .mx-ffig { fill: var(--lg-ink); font: 750 20px "Bricolage Grotesque", Geist, sans-serif; }
+html:root[data-skin="mix"] .mx-prd .mx-key { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+html:root[data-skin="mix"] .mx-prd .mx-key i { margin-left: 0; }
+html:root[data-skin="mix"] .mx-key i.paid { background: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-key i.due { background: var(--lg-bg); box-shadow: inset 0 0 0 1.5px var(--lg-ink); }
+html:root[data-skin="mix"] .mx-key i.aside { background: var(--mx-acc); }
+html:root[data-skin="mix"] .mx-key i.saved { background: var(--lg-ok); }
+html:root[data-skin="mix"] .mx-sumx { margin-top: 10px; }
+html:root[data-skin="mix"] .mx-sumx > p { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+html:root[data-skin="mix"] .mx-inc { padding: 8px 0; font-size: 16px; font-weight: 600; }
+html:root[data-skin="mix"] .mx-inc .mx-num { font-size: 19px; }
+html:root[data-skin="mix"] .mx-lnd > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; list-style: none; cursor: pointer; font-size: 15px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-lnd > summary::-webkit-details-marker { display: none; }
+html:root[data-skin="mix"] .mx-lnd > summary > span:first-child { min-width: 0; text-wrap: balance; }
+html:root[data-skin="mix"] .mx-lnw { white-space: nowrap; }
+html:root[data-skin="mix"] .mx-lnd > summary .mx-lnw::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 2px 8px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; transform: rotate(45deg); transition: transform .2s; }
+html:root[data-skin="mix"] .mx-lnd[open] > summary .mx-lnw::after { transform: rotate(-135deg); margin-bottom: -2px; }
+html:root[data-skin="mix"] .mx-lnd > summary .mx-num { font-size: 17px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-lns { padding-left: 12px; border-left: 2px solid var(--mx-rule); }
+html:root[data-skin="mix"] .mx-lns .mx-pl { margin: 0; width: 100%; padding: 0; }
+html:root[data-skin="mix"] .mx-pl { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; margin: 0 -6px; width: calc(100% + 12px); border: 0; border-radius: 8px; background: none; text-align: left; font: 15px Geist, sans-serif; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-pl > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+html:root[data-skin="mix"] .mx-pl .mx-num { font-size: 17px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-pl[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--lg-coral); opacity: .5; }
+html:root[data-skin="mix"] .mx-tot { border-top: 1px solid var(--lg-ink); margin-top: 6px !important; padding-top: 12px; font-weight: 700; font-size: 16px; }
+html:root[data-skin="mix"] .mx-tot .mx-num { font-size: min(38px, 11cqi); font-weight: 750; padding-bottom: 4px; border-bottom: 4px double var(--lg-ink); }
+html:root[data-skin="mix"] .mx-tryn[hidden] { display: none !important; }
+html:root[data-skin="mix"] .mx-tryn { margin: 10px 0 0 !important; font-size: 14px; color: var(--lg-coral); font-weight: 600; align-items: center !important; }
+html:root[data-skin="mix"] .mx-tryn button { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--lg-ink); background: none; font: 600 14px Geist, sans-serif; color: var(--lg-ink); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- History (mockup D) */
+html:root[data-skin="mix"] .mx-hist { color: var(--lg-ink); margin-bottom: 14px; min-height: 380px; }
+html:root[data-skin="mix"] .mx-rbig { display: block; width: min(100%, 260px); height: auto; margin: 0 auto; overflow: visible; }
+html:root[data-skin="mix"] .mx-rin { fill: none; stroke: var(--lg-ink); opacity: .55; }
+html:root[data-skin="mix"] .mx-rmp { fill: none; stroke: var(--mx-acc); stroke-linecap: round; stroke-linejoin: round; }
+html:root[data-skin="mix"] .mx-kst { margin: 6px 0 0; text-align: center; font-size: 15px; }
+html:root[data-skin="mix"] .mx-kst .mx-num { font-weight: 700; }
+html:root[data-skin="mix"] .mx-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+html:root[data-skin="mix"] .mx-shelf button { border: 1.5px solid transparent; border-radius: 14px; background: var(--lg-s2); color: var(--lg-ink); padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; font: 600 14px Geist, sans-serif; min-height: 44px; }
+html:root[data-skin="mix"] .mx-shelf button[aria-pressed="true"] { border-color: var(--lg-ink); background: var(--lg-s1); }
+html:root[data-skin="mix"] .mx-shelf svg { width: 60px; height: 60px; }
+
+/* the turning, fanning and growing stand still for people who asked for less motion */
+@media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-pile, .mx-pc, .mx-in, .mx-cover, .mx-br i b, .mx-f > *) { transition: none; } }
+html:root[data-skin="mix"][data-motion="still"] :is(.mx-pile, .mx-pc, .mx-in, .mx-cover, .mx-br i b, .mx-f > *) { transition: none; }
+
 /* ---------------------------------------------------------------- Settings: the row that picks the look (way X) */
 /* Shown only after the 7 taps, in either look, so these two are not under data-skin. */
 .mx-cnt { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: #d98b1e; color: #1c1c1e; font-size: 12px; font-weight: 700; vertical-align: 1px; }

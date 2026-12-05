@@ -4,6 +4,7 @@ import { planTop, havenCommitments } from './plan-looks.js';
 import { openAddSheet, moreFields, paidFromField, wirePeriod, validResetDay } from './plan-add.js';
 import { wireHaven } from '../haven-ui.js';
 import { paidOut, setDueDot } from '../haven-motion.js';
+import { mixOn, mixPlan, wireMixPlan } from '../mix.js';
 import { icon } from '../icons.js';
 import { formatRupees, ordinal, formatDateNice, formatMonthYear } from '../format.js';
 import { detectRecurring } from '../recurring.js';
@@ -1294,6 +1295,12 @@ function havenArrange(container, figures, todayIso, skipped) {
   else monthWrap.classList.add('hv-month-extra');
   if (!keepWrap) oldMonthHead?.remove();
   container.prepend(...ordered);
+  // Mix (js/mix.js, only on a phone that unlocked it): the month's plan as a flower and a sum, in the place of the "This month"
+  // box, which css/mix.css hides under it. The notices stay above it and the tabs below.
+  if (mixOn() && figures && month && !container.querySelector('.mx-plan')) {
+    month.insertAdjacentHTML('beforebegin', mixPlan(figures, new Date(`${todayIso}T12:00`).toLocaleDateString('en-GB', { month: 'long' })));
+    wireMixPlan(container);
+  }
   wireHaven(container);
   // The Plan tab carries a dot only while a cost needs you (js/free-to-spend-parts.js, the same rule Summary uses).
   setDueDot(needsYou(figures && figures.tracker, isoLocal(new Date())));
@@ -1314,7 +1321,7 @@ function layerPlan(container, counts) {
     const n = kids[i];
     const head = n.classList.contains('section-head') ? n.querySelector('h3')?.textContent.trim() : null;
     let l = 'costs';
-    if (n.matches('.plan-flag, .hv-note-wrap, [data-hv-box], .plan-month, .hv-month-extra, #plan-coach') || head === 'This month') l = null;
+    if (n.matches('.plan-flag, .hv-note-wrap, .mx-plan, [data-hv-box], .plan-month, .hv-month-extra, #plan-coach') || head === 'This month') l = null;
     else if (n.matches('.pl-top, .hero, .plan-sums, .plan-meter, .hv-plan-forecast, #budget-form, .budget-card') || head === 'Category budgets') l = 'budget';
     else if (n.matches('.plan-goals')) l = 'goals';
     else if (head) l = layers.get(kids[i + 1]) || 'costs';

@@ -34,6 +34,7 @@ import { showToast } from '../toast.js';
 import { markOf } from '../marker.js';
 import { readPerks } from '../rewards.js';
 import { isIncomeCategory } from '../merchant-rules.js';
+import { mixOn, mixAccounts, wireMixAccounts } from '../mix.js';
 
 // null = form closed, 'new' = adding, otherwise the id being edited
 let editing = null;
@@ -206,6 +207,20 @@ export async function render(container) {
 
   havenAccounts(container, justOpened);
   justOpened = null;
+  // Mix (js/mix.js, only on a phone that unlocked it): the bank in one line and the cards as a pile, over Haven's list. Home
+  // only, where the figures are; the cards' figures are the same standings Haven's rows read.
+  if (mixOn() && homeFigures && !container.querySelector('.mx-acc')) {
+    const st = standingsOf(accounts, transactions, importBatches);
+    const cards = (groups.card || []).map((a) => ({ account: a, standing: st.get(a.id), bill: cardBillDue(a, transactions) }));
+    const today = isoLocal(new Date());
+    // what each card's back lists: its spends since its cycle began (or, with no cycle yet, since its last statement)
+    const spends = new Map(cards.map(({ account, standing }) => {
+      const since = standing && standing.positioned ? standing.lastClose : standing && standing.since;
+      return [account.id, transactions.filter((t) => t.accountId === account.id && t.direction === 'debit' && !t.isTransfer && t.date <= today && (!since || t.date > since))];
+    }));
+    container.insertAdjacentHTML('afterbegin', mixAccounts(homeFigures, cards, spends, new Map(allCategories.map((c) => [c.id, c.name])), today));
+    wireMixAccounts(container);
+  }
   // Absent while the empty state is showing, which is the one time it would
   // be saying the same thing twice.
   const addBtn = container.querySelector('#add-account-btn');
