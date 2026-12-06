@@ -43,6 +43,7 @@ import { escapeHtml, escapeAttr, sectionHead, pill, hero, panel, arrivalNow, mon
 import { lateBack, reminderText, shareReminder } from '../people.js';
 import { cashSide, spendMoves, isCardBill } from '../transfers.js';
 import { mixOn, mixSummary, wireMixSummary } from '../mix.js';
+import { mixMoneySummary } from '../mix-money.js';
 
 let currentRange = 'this-month';
 
@@ -527,6 +528,8 @@ async function renderDashboard(container) {
   wireCharts(dashboardEl);
   wireHaven(dashboardEl);
   if (mixOn()) wireMixSummary(dashboardEl, fts);
+  // Mix: the bank line with what stayed in it from last month's set-aside (Q1), and money coming back to you (T).
+  if (mixOn()) mixMoneySummary(dashboardEl, fts, transactions, accountList);
 
   // The set-aside figure opens the list that explains it, rather than being
   // a number with nowhere to go.

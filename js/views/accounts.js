@@ -2,7 +2,7 @@ import { getAll, put, remove, newId, getSetting } from '../db.js';
 import { paiseFrom } from '../records.js';
 import { computeFreeToSpend } from '../free-to-spend.js';
 import { formatCurrency, formatDateNice, formatMonthYear, formatRupees, ordinal } from '../format.js';
-import { bankBalance, balanceAt, cardBillDue, billPayments, statementKey, statementDay, isPutAway } from '../account-metrics.js';
+import { bankBalance, balanceAt, cardBillDue, billPayments, statementDay, isPutAway } from '../account-metrics.js';
 import { cardStandings } from '../card-standing.js';
 import { loanPosition, loanPayments, paymentsFor, payFasterPlan, loanHistory, isLoanAccount } from '../loans.js';
 import { askConfirm } from '../dialog.js';
@@ -34,7 +34,8 @@ import { showToast } from '../toast.js';
 import { markOf } from '../marker.js';
 import { readPerks } from '../rewards.js';
 import { isIncomeCategory } from '../merchant-rules.js';
-import { mixOn, mixAccounts, wireMixAccounts } from '../mix.js';
+import { mixOn, mixAccounts, wireMixAccounts, mixAccountsBack } from '../mix.js';
+import { markBillPaid, markBillUnpaid, cardName, billSources } from '../bill-pay.js';
 
 // null = form closed, 'new' = adding, otherwise the id being edited
 let editing = null;
@@ -80,6 +81,8 @@ export function onBack() {
     ticks.open = false;
     return true;
   }
+  // Mix's wallet (js/mix.js): its open card, then the spread wallet; a form or bill panel open inside the card goes first, below.
+  if (editing === null && !reordering && !payingBill && mixAccountsBack()) return true;
   // An account that is open closes first (the same tap that opened it, so it closes the same smooth way).
   if (shownIn && shownIn.isConnected && editing === null && !reordering && !payingBill) {
     // everything that is open closes together, each by its own tap (all of them open and close on the spot)
@@ -118,7 +121,7 @@ export async function render(container) {
   accountLabels = new Map(accounts.map((a) => [a.id, a.label]));
   // NEW: where a card bill can be paid from. Not a fixed deposit inside a
   // savings account, and only this lane's accounts.
-  payFrom = accounts.filter((a) => ['bank', 'cash', 'savings'].includes(a.type) && !a.depositOf && accountInSpace(space)(a));
+  payFrom = billSources(accounts, accountInSpace(space));
   const ids = new Set(accounts.map((a) => a.id));
   const isInsideParent = (a) => a.depositOf && ids.has(a.depositOf);
   depositsOf = new Map();
@@ -212,7 +215,7 @@ export async function render(container) {
   if (mixOn() && homeFigures && !container.querySelector('.mx-acc')) {
     const st = standingsOf(accounts, transactions, importBatches);
     const cards = (groups.card || []).map((a) => ({ account: a, standing: st.get(a.id), bill: cardBillDue(a, transactions) }));
-    container.insertAdjacentHTML('afterbegin', mixAccounts(homeFigures, cards, isoLocal(new Date())));
+    container.insertAdjacentHTML('afterbegin', mixAccounts(homeFigures, cards, isoLocal(new Date()), container));
     wireMixAccounts(container);
   }
   // Absent while the empty state is showing, which is the one time it would
@@ -328,33 +331,9 @@ export async function render(container) {
         // Kept so the bank's statement can recognise this exact payment later.
         fromMessage = { alertKey: alertFingerprint(read), alertRef: read.ref || null, ...(read.time && read.date === date ? { time: read.time } : {}) };
       }
-      // Tapping Confirm twice (or on two devices) must not pay a bill twice.
-      const key = statementKey(card);
-      if (!transactions.some((t) => t.paysStatement === key)) {
-        await put('transactions', {
-          id: newId(),
-          accountId: sourceId,
-          date,
-          rawDescription: `Card bill · ${cardName(card)}`,
-          // The statement's own figure, to the paisa: never rounded.
-          amount: bill.amount,
-          direction: 'debit',
-          categoryId: null,
-          source: 'manual',
-          importBatchId: null,
-          // Money moved to pay a card is not spending, and that is a decision
-          // made here, so nothing automatic undoes it.
-          isTransfer: true,
-          transferManual: true,
-          paysCardId: card.id,
-          paysStatement: key,
-          notes: null,
-          createdAt: Date.now(),
-          ...fromMessage,
-        });
-      }
-      const fresh = (await getAll('accounts')).find((a) => a.id === card.id) || card;
-      await put('accounts', { ...fresh, statementDuePaid: true });
+      // The payment and the paid mark are written in js/bill-pay.js (Mix's slide on Add writes them the same way); tapping
+      // Confirm twice, or on two devices, never pays a bill twice.
+      await markBillPaid(card, sourceId, { date, fromMessage });
       payingBill = null;
       showToast(`${cardName(card)} bill paid`);
       const before = balanceOf(container, sourceId);
@@ -378,10 +357,8 @@ export async function render(container) {
           danger: true,
         });
         if (!sure) return;
-        for (const t of recorded) await remove('transactions', t.id);
       }
-      account.statementDuePaid = false;
-      await put('accounts', account);
+      await markBillUnpaid(account);
       redraw(container, () => render(container));
     });
   });
@@ -1594,7 +1571,6 @@ function months(n) {
 // NEW: a card's name without the "CC " the label is saved with. Only what is
 // shown changes; the saved label (and so everything that finds a card by it)
 // stays as it was.
-const cardName = (account) => String(account.label || '').replace(/^CC\s+/i, '').trim() || String(account.label || '');
 const shownName = (account) => (account.type === 'card' ? cardName(account) : account.label);
 
 // CHANGED: the bill is one line - when it is due and the minimum on the left,

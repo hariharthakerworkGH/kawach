@@ -59,7 +59,10 @@ export async function openAddSheet(params = {}) {
   }
   const add = await import('./views/add.js');
   // A save puts the sheet away and tells the screen underneath to draw itself again, so the figure it shows is the new one.
-  await add.render(body, { ...params, onSaved: () => { window.dispatchEvent(new Event('hv-refresh')); close(); } });
+  // In the Mix look the sheet stays (the owner's E, mockups/9.3-one-look): the row prints on today's slip under the form and
+  // Left counts down there, ready for the next one; the close button, the scrim, back or a drag put it away.
+  const mix = document.documentElement.getAttribute('data-skin') === 'mix';
+  await add.render(body, { ...params, onSaved: () => { window.dispatchEvent(new Event('hv-refresh')); if (!mix) close(); } });
   // the keyboard stays down: the amount is typed on the keypad (the form's own focus() on the amount is harmless, it has no keyboard)
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('sheet-open')));
   release = holdFocus(sheet, { initial: sheet.querySelector('#hv-close') });

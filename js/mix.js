@@ -242,6 +242,8 @@ export function wireMixSummary(root, f, { past = false } = {}) {
 
 const EASE = 'cubic-bezier(.16,1,.3,1)';
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.getAttribute('data-motion') === 'still';
+// Shared with js/mix-money.js (Add's keypad and slip, the bank line, kept money, money coming back): one way of drawing them.
+export { todayRows, dayName, num, rupees, still, EASE, MONTHS, at };
 
 /* The arrival, as the mockup plays it. Every element is drawn complete first; an animation only moves it from a visible start, and
  * the figure rolls over the final text already in place, so a stalled frame never leaves the screen blank or wrong. */
@@ -282,10 +284,13 @@ function arrive(sum) {
 
 /* ---------------------------------------------------------------- Accounts (mockup B) */
 // The top of Accounts in Mix (9.4, the owner's C2): the bank in one line, what all cards owe now with the next bill, then the cards
-// as a small dark wallet: deep colours, only each card's top edge showing (name, ending, bill date, owed now). A tap spreads them;
-// a tap on a card shows its Haven row (bill, facts, buttons), opened, under the wallet. Every figure is the one Haven's rows show
-// (js/card-standing.js through accounts.js), never worked out again here. 8.10's pile of full-size bright cards was "too bright
-// and too big" (owner, 5 Dec 2026).
+// as a small dark wallet: deep colours, only each card's top edge showing (name, ending, bill date, owed now). A tap spreads them.
+// 9.5's B and D (owner, 6 Dec 2026): a tap on a card rings it and ONE panel under the wallet shows its bill (Haven's own block for
+// that card, moved in: bill, facts, buttons); the same card again, or Close, takes the ring off and folds the panel; another card
+// swaps what the panel shows. The phone's back closes the card, then stacks the wallet, then leaves. A new visit starts stacked
+// with nothing picked, the page moves only as far as the panel needs, and the Cards group of the list below is not drawn (the
+// wallet is where cards are). 8.11 rang a card for good, opened it far below and jumped there. Every figure is the one Haven's
+// rows show (js/card-standing.js through accounts.js), never worked out again here.
 const CARD_INKS = ['#2b3a67', '#24584a', '#5a2d45', '#5b4321', '#3b3f72', '#2d5560'];
 const shortDay = (iso) => at(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 // a card's top edge every 38 px closed, the whole card (70) and a gap open
@@ -293,9 +298,13 @@ const WAL_SHUT = 38;
 const WAL_OPEN = 76;
 let walletOpen = false;
 let shownCard = null;
+// the screen the wallet was last drawn in: app.js builds a new one for each visit, a redraw (a bill marked paid, an edit) reuses it
+let walletRoot = null;
+const walletTap = (open) => (open ? `<span>${shownCard ? 'Tap the card again to fold it' : 'Tap a card for its bill'}</span> · <button type="button" class="mx-wstk">Stack</button>` : 'Tap to spread');
 
-/* cards: [{ account, standing, bill }] in the order Haven lists them. */
-export function mixAccounts(f, cards, today = isoLocal(new Date())) {
+/* cards: [{ account, standing, bill }] in the order Haven lists them; root: the screen it goes in. */
+export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null) {
+  if (root !== walletRoot) { walletRoot = root; walletOpen = false; shownCard = null; }
   const bank = f && f.bank != null ? f.bank : null;
   const after = f && f.bankAfterBills != null ? f.bankAfterBills : null;
   const bankLine = bank == null ? '' : `<div class="mx-bank"><span><b>In the bank</b>${after == null ? '' : after < 0 ? `<small class="hot">short by ${num(-after)} for bills still due</small>` : `<small>after bills still due: ${num(after)}</small>`}</span>${num(bank)}</div>`;
@@ -316,7 +325,8 @@ export function mixAccounts(f, cards, today = isoLocal(new Date())) {
   return `<section class="mx-acc" aria-label="Your money">${bankLine}
     <div class="mx-ctot"><span><small>${n} card${n === 1 ? ' owes' : 's owe'} now</small>${num(total)}</span>${next ? `<span class="mx-cchip hot">Bill ${shortDay(next.dueDate)} · ${rupees(next.amount)}</span>` : ''}</div>
     <div class="mx-wal${walletOpen ? ' open' : ''}" style="--n:${n}">${faces.join('')}<button type="button" class="mx-wopen" aria-label="Your ${n} card${n === 1 ? '' : 's'}. Tap to spread them"${walletOpen ? ' hidden' : ''}></button></div>
-    <p class="mx-wtap">${walletOpen ? 'Tap a card for its bill and details · <button type="button" class="mx-wstk">Stack</button>' : 'Tap to spread'}</p></section>`;
+    <div class="mx-pf"><div><div class="mx-panel"><div class="mx-ph"><span class="mx-phn"></span><button type="button" class="mx-pcl">Close</button></div><div class="lg-acclist mx-pbody"></div></div></div></div>
+    <p class="mx-wtap">${walletTap(walletOpen)}</p></section>`;
 }
 
 export function wireMixAccounts(root) {
@@ -326,33 +336,92 @@ export function wireMixAccounts(root) {
   const faces = [...wal.querySelectorAll('.mx-wc')];
   const opener = wal.querySelector('.mx-wopen');
   const tap = acc.querySelector('.mx-wtap');
-  const set = (open) => {
-    walletOpen = open;
-    wal.classList.toggle('open', open);
-    faces.forEach((c, i) => { c.style.top = `${i * (open ? WAL_OPEN : WAL_SHUT)}px`; c.inert = !open; });
-    opener.hidden = open;
-    tap.innerHTML = open ? 'Tap a card for its bill and details · <button type="button" class="mx-wstk">Stack</button>' : 'Tap to spread';
-    if (!open) opener.focus();
+  const pf = acc.querySelector('.mx-pf');
+  const pin = acc.querySelector('.mx-pbody');
+  // a card's block in the list, or its form while Edit is open (the form takes the block's place), so Edit opens in the panel too
+  const blockOf = (id) => root.querySelector(`.lg-acclist .account-row[data-id="${CSS.escape(id)}"]`)?.closest('.account-block')
+    || root.querySelector(`.lg-acclist form.account-form[data-id="${CSS.escape(id)}"]`);
+  // the list's Cards group is not drawn in Mix (css/mix.css), except while a card in it is being edited or rearranged
+  faces.forEach((c) => blockOf(c.dataset.id)?.closest('.account-group-sec')?.classList.add('mx-cgrp'));
+  // a card's block goes back to its place in the list, shut, once the panel no longer shows it
+  const putBack = (b) => {
+    b.classList.remove('is-open');
+    b.querySelector('.account-row')?.setAttribute('aria-expanded', 'false');
+    if (b._mxHome?.parentNode) b._mxHome.replaceWith(b);
   };
-  opener.addEventListener('click', () => set(true));
-  tap.addEventListener('click', (e) => { if (e.target.closest('.mx-wstk')) set(false); });
-  const reveal = (id) => {
-    const row = root.querySelector(`.account-open[data-id="${CSS.escape(id)}"]`);
-    const block = row && row.closest('.account-block');
-    root.querySelectorAll('.account-block.mx-show').forEach((b) => { if (b !== block) b.classList.remove('mx-show'); });
-    if (block) block.classList.add('mx-show');
-    faces.forEach((c) => c.classList.toggle('on', c.dataset.id === id));
-    return { row, block };
+  let settleT = 0;
+  const paint = () => {
+    let block = shownCard && blockOf(shownCard);
+    if (shownCard && !block) shownCard = null; // the card is gone (deleted, or in another lane)
+    wal.classList.toggle('open', walletOpen);
+    faces.forEach((c, i) => {
+      c.style.top = `${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px`;
+      c.inert = !walletOpen;
+      const on = c.dataset.id === shownCard;
+      c.classList.toggle('on', on);
+      c.setAttribute('aria-expanded', String(on));
+    });
+    opener.hidden = walletOpen;
+    tap.innerHTML = walletTap(walletOpen);
+    clearTimeout(settleT);
+    if (block) {
+      [...pin.children].forEach((b) => { if (b !== block) putBack(b); });
+      if (block.parentNode !== pin) {
+        const mark = document.createComment('mix wallet');
+        block.before(mark);
+        block._mxHome = mark;
+        pin.append(block);
+      }
+      block.classList.add('is-open');
+      block.querySelector('.account-row')?.setAttribute('aria-expanded', 'true');
+      const face = faces.find((c) => c.dataset.id === shownCard);
+      // the ending stays in one piece ("•• 5678" never splits at 320)
+      const end = face?.querySelector('.mx-we')?.textContent;
+      acc.querySelector('.mx-phn').innerHTML = `${escapeHtml(face?.querySelector('.mx-wnm')?.textContent || '')}${end ? ` <span class="mx-phe">${escapeHtml(end)}</span>` : ''}`;
+    } else {
+      // folding: the bill stays in the panel while it shrinks, then goes back
+      settleT = setTimeout(() => { if (!shownCard) [...pin.children].forEach(putBack); }, still() ? 0 : 460);
+    }
+    pf.classList.toggle('show', !!block);
+    pf.inert = !block;
   };
-  faces.forEach((c) => c.addEventListener('click', () => {
-    const { row, block } = reveal(c.dataset.id);
-    if (!block) return;
-    shownCard = c.dataset.id;
-    if (row.getAttribute('aria-expanded') !== 'true') row.click();
-    block.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' });
-  }));
-  // a redraw (a bill marked paid, an edit) keeps the card that was shown
-  if (shownCard) reveal(shownCard);
+  // only as far as the panel needs: its foot above the tab bar, never its top under the header
+  const bring = () => {
+    const top = pf.getBoundingClientRect().top + 10;
+    const foot = top + acc.querySelector('.mx-panel').offsetHeight;
+    const head = document.querySelector('.app-header')?.getBoundingClientRect().bottom || 0;
+    const floor = document.getElementById('tabs')?.getBoundingClientRect().top || window.innerHeight;
+    const dy = Math.min(foot - (floor - 12), top - head - 12);
+    if (dy > 0) window.scrollBy({ top: dy, behavior: still() ? 'auto' : 'smooth' });
+  };
+  const show = (id) => { shownCard = id; paint(); if (shownCard) bring(); };
+  opener.addEventListener('click', () => { walletOpen = true; paint(); });
+  tap.addEventListener('click', (e) => {
+    if (!e.target.closest('.mx-wstk')) return;
+    walletOpen = false;
+    shownCard = null;
+    paint();
+    opener.focus();
+  });
+  faces.forEach((c) => c.addEventListener('click', () => show(shownCard === c.dataset.id ? null : c.dataset.id)));
+  acc.querySelector('.mx-pcl').addEventListener('click', () => {
+    const face = faces.find((c) => c.dataset.id === shownCard);
+    show(null);
+    face?.focus();
+  });
+  // the phone's back (accounts.js onBack): the open card first, then the spread wallet
+  acc._mxBack = () => {
+    if (shownCard) { show(null); return true; }
+    if (walletOpen) { walletOpen = false; paint(); return true; }
+    return false;
+  };
+  // a redraw (a bill marked paid, an edit) keeps the card that was shown, without moving the page
+  paint();
+}
+
+export function mixAccountsBack() {
+  const acc = walletRoot?.isConnected && walletRoot.querySelector('.mx-acc');
+  return !!(acc && acc._mxBack && acc._mxBack());
 }
 
 /* ---------------------------------------------------------------- Plan (mockup C, then 9.4's P2 and P3) */

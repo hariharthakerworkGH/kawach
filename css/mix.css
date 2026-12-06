@@ -143,12 +143,11 @@ html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-seg > .on { background:
 html:root[data-skin="mix"] #dashboard:has(.mx-sum) > .sum-more > summary .sum-more__t { font-size: 17px; font-weight: 700; color: var(--lg-ink); }
 
 /* ---------------------------------------------------------------- Accounts (mockup B) */
-/* Mix's own top takes the place of Haven's hold/owe card; the filter, the other accounts and the cushion stay. Haven's card
-   rows stay in the page for their bills and buttons, hidden until "Bill and details of ..." shows one (js/mix.js). A card
-   being edited (its form) or rearranged keeps the whole group on show. */
+/* Mix's own top takes the place of Haven's hold/owe card; the filter, the other accounts and the cushion stay. The list's Cards
+   group is not drawn: the wallet is where cards are (9.5 D), and a tapped card's Haven block moves into the panel under the
+   wallet (js/mix.js). The group comes back only while a card in it is being rearranged, or edited without being in the panel. */
 html:root[data-skin="mix"] .mx-acc ~ .lg-hold-wrap .lg-hold, html:root[data-skin="mix"] .mx-acc ~ .lg-hold-wrap [data-f="Cards"] { display: none; }
-html:root[data-skin="mix"] .mx-acc ~ .lg-acclist .account-group-sec:has(.account-row--card):not(:has(.mx-show)):not(:has(.account-form)) { display: none; }
-html:root[data-skin="mix"] .mx-acc ~ .lg-acclist .account-block:has(> .account-row--card):not(.mx-show) { display: none; }
+html:root[data-skin="mix"] .mx-acc ~ .lg-acclist .mx-cgrp:not(:has(.account-form, .account-row--move)) { display: none; }
 html:root[data-skin="mix"] .mx-acc { container-type: inline-size; color: var(--lg-ink); margin-bottom: 14px; }
 html:root[data-skin="mix"] .mx-bank { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0 12px; border-bottom: 1px solid var(--mx-rule); margin-bottom: 12px; }
 html:root[data-skin="mix"] .mx-bank b { display: block; font-size: 16px; }
@@ -160,8 +159,7 @@ html:root[data-skin="mix"] .mx-ctot { display: flex; justify-content: space-betw
 html:root[data-skin="mix"] .mx-ctot small { display: block; font-size: 13px; color: var(--lg-ink2); }
 html:root[data-skin="mix"] .mx-ctot > span > .mx-num { font-size: 24px; font-weight: 750; letter-spacing: -.02em; }
 html:root[data-skin="mix"] .mx-cchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; background: var(--lg-s2); font-size: 12px; font-weight: 600; white-space: nowrap; }
-html:root[data-skin="mix"] .mx-cchip.hot { background: color-mix(in srgb, var(--lg-coral) 18%, var(--lg-bg)); color: var(--lg-coral); }
-html:root[data-skin="mix"] .mx-wal { --e: cubic-bezier(.16, 1, .3, 1); position: relative; height: calc(var(--n) * 38px + 32px); transition: height .45s var(--e); }
+html:root[data-skin="mix"] .mx-cchip.hot { background: color-mix(in srgb, var(--lg-coral) 18%, var(--lg-bg)); color: var(--lg-coral); }html:root[data-skin="mix"] .mx-wal { --e: cubic-bezier(.16, 1, .3, 1); position: relative; height: calc(var(--n) * 38px + 32px); transition: height .45s var(--e); }
 html:root[data-skin="mix"] .mx-wal.open { height: calc(var(--n) * 76px - 6px); }
 html:root[data-skin="mix"] .mx-wc { position: absolute; left: 0; right: 0; height: 70px; min-height: 0; border-radius: 14px; padding: 9px 14px; border: 0; text-align: left; font: inherit; color: #f3ead8;
   background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 70%, #000)); box-shadow: 0 -1px 0 #ffffff22 inset, 0 6px 14px -10px #000;
@@ -176,6 +174,24 @@ html:root[data-skin="mix"] .mx-wch.hot { background: #f08a72; color: #1c1c1e; }
 html:root[data-skin="mix"] .mx-wopen { position: absolute; inset: 0; z-index: 2; min-height: 0; border: 0; padding: 0; border-radius: 14px; background: none; }
 html:root[data-skin="mix"] .mx-wopen[hidden] { display: none; }
 html:root[data-skin="mix"] .mx-wtap { margin: 6px 0 0; font-size: 12px; color: var(--lg-ink2); text-align: center; }
+/* 9.5 B: one panel under the wallet, folding open and shut; Haven's row is left out in it (the card face and the panel's head
+   already name the card) */
+html:root[data-skin="mix"] .mx-pf { --e: cubic-bezier(.16, 1, .3, 1); display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s var(--e); }
+html:root[data-skin="mix"] .mx-pf > div { overflow: hidden; min-height: 0; }
+html:root[data-skin="mix"] .mx-pf.show { grid-template-rows: 1fr; }
+html:root[data-skin="mix"] .mx-panel { margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: var(--lg-s2); }
+html:root[data-skin="mix"] .mx-ph { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 6px; }
+html:root[data-skin="mix"] .mx-phn { min-width: 0; overflow-wrap: anywhere; }
+html:root[data-skin="mix"] .mx-phe { white-space: nowrap; }
+html:root[data-skin="mix"] .mx-pcl { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--lg-ink); background: none; color: var(--lg-ink); font: 600 14px Geist, sans-serif; }
+html:root[data-skin="mix"] .mx-pbody { margin: 0; }
+html:root[data-skin="mix"] .mx-pbody .account-block > .account-row { display: none; }
+html:root[data-skin="mix"] .mx-pbody :is(.account-recent-row, .bill-pay button) { min-height: 44px; }
+/* one panel, not a card inside a card: Haven's opened-card box (css/v8.css) gives way to the panel's own ground */
+html:root[data-skin="mix"] .mx-pbody .account-block.is-open { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+/* the bill first, as in 9.5 B (Haven draws it after the latest payments) */
+html:root[data-skin="mix"] .mx-pbody .account-block { display: flex; flex-direction: column; }
+html:root[data-skin="mix"] .mx-pbody .account-block > :is(.bill-line, .bill-payby, .bill-actions, .bill-pay) { order: -1; }
 html:root[data-skin="mix"] .mx-wstk { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--lg-ink); font: 600 13px Geist, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------------------------------------------------------------- Plan (mockup C) */
@@ -274,9 +290,99 @@ html:root[data-skin="mix"] .mx-pace i { position: absolute; left: 0; top: 0; bot
 html:root[data-skin="mix"] .mx-pace i.ov { background: var(--lg-coral); }
 html:root[data-skin="mix"] .mx-pace b { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px solid var(--lg-ink); }
 
+/* ---------------------------------------------------------------- 8.12: E (Add), Q1-Q3 (kept from set-aside), T (coming back) */
+/* shared bits: a quiet round button, the line that says what just happened, a figure that flies between two boxes */
+html:root[data-skin="mix"] .mx-btn { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--lg-ink); background: none; color: var(--lg-ink); font: 600 14px Geist, sans-serif; white-space: nowrap; }
+html:root[data-skin="mix"] .mx-btn.fill { background: var(--lg-ink); color: var(--lg-bg); }
+html:root[data-skin="mix"] .mx-btn:disabled { opacity: 0.45; }
+html:root[data-skin="mix"] .mx-said { min-height: 22px; margin: 8px 0 0; font-size: 15px; font-weight: 600; color: var(--lg-ok); text-align: center; }
+html:root[data-skin="mix"] .mx-said:empty { min-height: 0; margin: 0; }
+.mx-fly { position: fixed; z-index: 90; pointer-events: none; white-space: nowrap; }
+.mx-fly.drop { width: 12px; height: 12px; border-radius: 50% 50% 50% 0; background: var(--mx-acc, #d98b1e); }
+.mx-fly.fig { font: 750 18px "Bricolage Grotesque", Geist, sans-serif; color: var(--lg-ok, #2f6b4f); }
+html:root[data-skin="mix"] .mx-from { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-from select { flex: 1; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1.5px solid var(--mx-rule); background: var(--lg-s1); color: var(--lg-ink); font: 500 15px Geist, sans-serif; }
+
+/* Summary: the bank line (Q1) under the hero, the hero's "stays the same", last month's pots dropping in, and the lane (T) */
+html:root[data-skin="mix"] .mx-same { position: absolute; right: 18px; top: 16px; font-size: 13px; opacity: 0; transition: opacity .4s; }
+html:root[data-skin="mix"] .mx-same.show { opacity: 0.9; }
+html:root[data-skin="mix"] .mx-bankr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: var(--lg-s2); }
+html:root[data-skin="mix"] .mx-bankr b { display: block; font-size: 15px; }
+html:root[data-skin="mix"] .mx-bankr small { display: block; font-size: 13px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-bankr small[hidden] { display: none; }
+html:root[data-skin="mix"] .mx-bankr > .mx-num { font-size: 20px; font-weight: 700; }
+html:root[data-skin="mix"] .mx-kept { color: var(--lg-ok); font-weight: 650; }
+html:root[data-skin="mix"] .mx-jars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+html:root[data-skin="mix"] .mx-jars[hidden] { display: none; }
+html:root[data-skin="mix"] .mx-jarc { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; text-align: center; }
+html:root[data-skin="mix"] .mx-j { width: 100%; max-width: 84px; height: 110px; border: 2.5px solid var(--lg-ink); border-top-width: 6px; border-radius: 10px 10px 18px 18px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+html:root[data-skin="mix"] .mx-un { display: block; background: var(--mx-acc); }
+html:root[data-skin="mix"] .mx-us { display: block; background: var(--lg-ink); opacity: 0.35; }
+html:root[data-skin="mix"] .mx-jarc b { font-size: 14px; overflow-wrap: anywhere; }
+html:root[data-skin="mix"] .mx-lane { list-style: none; margin: 4px 0 0; padding: 0; }
+html:root[data-skin="mix"] .mx-lane li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--mx-rule); transition: opacity .4s; }
+html:root[data-skin="mix"] .mx-lane li.back { opacity: 0.35; }
+html:root[data-skin="mix"] .mx-lnm { display: flex; flex-direction: column; font-weight: 600; font-size: 15px; }
+html:root[data-skin="mix"] .mx-lnm small { font-weight: 400; font-size: 13px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-lrt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+html:root[data-skin="mix"] .mx-lrt > .mx-num { font-size: 19px; font-weight: 700; }
+
+/* Plan: kept from set-aside (Q2), the ask (Q3) and the savings pot */
+html:root[data-skin="mix"] .mx-keptp[hidden] { display: none; }
+html:root[data-skin="mix"] .mx-keptp { margin: 6px 0 14px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-ask { margin-top: 8px; padding: 12px 14px; border-radius: 16px; background: var(--lg-s1); border: 1.5px solid var(--mx-rule); }
+html:root[data-skin="mix"] .mx-ask p { margin: 0 0 10px; font-size: 15px; }
+html:root[data-skin="mix"] .mx-row2 { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+html:root[data-skin="mix"] .mx-big { display: flex; gap: 14px; align-items: flex-end; margin-top: 12px; }
+html:root[data-skin="mix"] .mx-bj { flex: none; width: 96px; height: 150px; border: 2.5px solid var(--lg-ink); border-top-width: 7px; border-radius: 12px 12px 22px 22px; overflow: hidden; display: flex; flex-direction: column-reverse; }
+html:root[data-skin="mix"] .mx-bj span { display: block; border-top: 1.5px solid var(--lg-bg); background: var(--mx-acc); }
+html:root[data-skin="mix"] .mx-bj .l0 { opacity: 0.5; }
+html:root[data-skin="mix"] .mx-bj .l1 { opacity: 0.75; }
+html:root[data-skin="mix"] .mx-bl { flex: 1; list-style: none; margin: 0; padding: 0; font-size: 14px; }
+html:root[data-skin="mix"] .mx-bl li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--mx-rule); }
+html:root[data-skin="mix"] .mx-bl li .mx-num { margin-left: auto; font-weight: 650; }
+html:root[data-skin="mix"] .mx-bl li.new { color: var(--lg-ok); }
+html:root[data-skin="mix"] .mx-bl li.tot { border: 0; font-weight: 700; font-size: 15px; }
+html:root[data-skin="mix"] .mx-pot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 14px; border-radius: 14px; border: 1.5px dashed var(--lg-ok); }
+html:root[data-skin="mix"] .mx-pot[hidden] { display: none; }
+html:root[data-skin="mix"] .mx-pot b { display: block; font-size: 15px; }
+html:root[data-skin="mix"] .mx-pot small { display: block; font-size: 13px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-pot > .mx-num { font-size: 20px; font-weight: 700; color: var(--lg-ok); }
+
+/* Add (E): Left on top, the pad as the mockup draws it, Add in marigold, today's slip and the next card bill under the form */
+html:root[data-skin="mix"] .mx-mini { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--lg-ink); color: var(--lg-bg); }
+html:root[data-skin="mix"] .mx-mini small { font-size: 14px; opacity: 0.85; }
+html:root[data-skin="mix"] .mx-mini .mx-num { font-size: 28px; font-weight: 750; letter-spacing: -0.03em; }
+html:root[data-skin="mix"] .mx-add .hv-amountbig input { font-family: "Bricolage Grotesque", Geist, sans-serif; }
+html:root[data-skin="mix"] .mx-add .hv-keypad .hv-key { height: 48px; border-radius: 14px; background: var(--lg-s2); box-shadow: none; font: 650 22px "Bricolage Grotesque", Geist, sans-serif; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-add .hv-keypad .hv-key:active { background: var(--mx-acc); color: var(--mx-on-acc); }
+html:root[data-skin="mix"] .mx-add .lg-save { background: var(--mx-acc); color: var(--mx-on-acc); }
+html:root[data-skin="mix"] .mx-addx { margin-top: 6px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-wcard { position: relative; margin-top: 16px; padding: 16px; border-radius: 20px; background: #2e5e4b; color: #fff; }
+html:root[data-skin="mix"] .mx-rowc { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+html:root[data-skin="mix"] .mx-rowc b { display: block; font-size: 16px; }
+html:root[data-skin="mix"] .mx-rowc small { display: block; font-size: 13px; opacity: 0.85; }
+html:root[data-skin="mix"] .mx-v { text-align: right; }
+html:root[data-skin="mix"] .mx-v > .mx-num { font-size: 18px; font-weight: 700; }
+html:root[data-skin="mix"] .mx-billx { position: relative; margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: #faf8f4; color: #1c1c1e; }
+html:root[data-skin="mix"] .mx-billx small { font-size: 14px; color: #615d57; }
+html:root[data-skin="mix"] .mx-billx > .mx-num { display: block; font-size: 24px; font-weight: 750; letter-spacing: -0.02em; }
+html:root[data-skin="mix"] .mx-pstamp { position: absolute; right: 12px; top: 50%; margin-top: -24px; padding: 4px 10px; border: 3px solid #2e5e4b; border-radius: 10px; color: #2e5e4b; font-weight: 800; font-size: 14px; line-height: 1.1; text-align: center; transform: rotate(-8deg); opacity: 0; }
+html:root[data-skin="mix"] .mx-wcard.ok .mx-pstamp { opacity: 1; }
+html:root[data-skin="mix"] .mx-sl { position: relative; margin-top: 12px; height: 56px; border-radius: 28px; background: rgba(255, 255, 255, 0.18); touch-action: pan-y; overflow: hidden; }
+html:root[data-skin="mix"] .mx-slf { position: absolute; left: 0; top: 0; bottom: 0; width: 56px; border-radius: 28px; background: #faf8f4; opacity: 0.25; }
+html:root[data-skin="mix"] .mx-slt { position: absolute; inset: 0; display: grid; place-items: center; padding-left: 40px; font-weight: 650; font-size: 16px; }
+html:root[data-skin="mix"] .mx-kn { position: absolute; left: 4px; top: 4px; width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: #faf8f4; color: #2e5e4b; display: grid; place-items: center; touch-action: none; }
+html:root[data-skin="mix"] .mx-wcard.ok .mx-sl { background: #faf8f4; color: #2e5e4b; }
+html:root[data-skin="mix"] .mx-wcard.ok .mx-kn { background: #2e5e4b; color: #faf8f4; }
+html:root[data-skin="mix"] .mx-aft { margin: 10px 0 0; font-size: 15px; line-height: 1.35; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .48s cubic-bezier(.16, 1, .3, 1); }
+html:root[data-skin="mix"] .mx-aft > span { overflow: hidden; }
+html:root[data-skin="mix"] .mx-aft.show { grid-template-rows: 1fr; }
+html:root[data-skin="mix"] .mx-aft .mx-undo { margin-top: 8px; }
+
 /* the spreading and unfolding stand still for people who asked for less motion */
-@media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-wal, .mx-wc, .mx-gsel, .mx-fp path) { transition: none; } }
-html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-gsel, .mx-fp path) { transition: none; }
+@media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path) { transition: none; } }
+html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path) { transition: none; }
 
 /* ---------------------------------------------------------------- Settings: the row that picks the look (way X) */
 /* Shown only after the 7 taps, in either look, so these two are not under data-skin. */

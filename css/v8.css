@@ -51,6 +51,9 @@ html:root[data-style="haven"] #tabs .nav-btn .nav-icon { width: 20px; height: 20
 html:root[data-style="haven"] #tabs .nav-btn[data-view="add"] { min-height: 62px; }
 html:root[data-style="haven"] #tabs .nav-btn[data-view="add"] .nav-icon { width: 40px; height: 40px; border-radius: 13px; }
 html:root[data-style="haven"] #tabs .nav-btn[data-view="add"] .nav-icon svg { width: 20px; height: 20px; stroke-width: 1.8; }
+/* The lit tab paints its icon in the tide colour (line 49), which is the Add button's own ground: on the Add page (the demo, the
+   tour) the "+" vanished. The Add button keeps its ink when lit. */
+html:root[data-style="haven"] #tabs .nav-btn[data-view="add"].active .nav-icon { color: var(--lg-tide-ink); }
 
 /* ---------------------------------------------------------------- the parts */
 /* small uppercase labels: a section's name, a figure's name */

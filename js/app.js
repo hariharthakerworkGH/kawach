@@ -128,8 +128,11 @@ window.addEventListener('resize', () => {
 
 // fromHistory: shown because of the back button (or on start-up). scrollY: where to put you on it, and folds: the sections that
 // were open when you left it. (Screens do not slide: you change screen by the tab bar only.)
+// A redraw of the screen under the Add sheet (hv-refresh) leaves the sheet open: in Mix it stays after a save (js/haven-sheet.js).
+let underSheet = false;
 async function showView(name, params = {}, fromHistory = false, scrollY = 0, folds = null) {
-  closeAddSheet();
+  if (!underSheet) closeAddSheet();
+  underSheet = false;
   const view = views[name];
   currentView = name;
   currentParams = params;
@@ -944,7 +947,10 @@ async function init() {
   document.getElementById('settings-btn').addEventListener('click', () => openView('settings'));
   // The Add sheet saved something: the screen under it is drawn again, as it was, with the new figures.
   window.addEventListener('hv-refresh', () => {
-    if (['summary', 'accounts', 'plan', 'transactions'].includes(currentView)) showView(currentView, here(), true, window.scrollY, foldsNow());
+    if (['summary', 'accounts', 'plan', 'transactions'].includes(currentView)) {
+      underSheet = true;
+      showView(currentView, here(), true, window.scrollY, foldsNow());
+    }
   });
   wireExplain();
   // iPhone Safari ignores the page setting for a pinch; it announces the gesture first, and that is stopped here.

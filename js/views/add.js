@@ -18,6 +18,8 @@ import { brandMark } from '../brand.js';
 import { peopleStanding, personNamed, updatePerson } from '../people.js';
 import { isIncomeCategory } from '../merchant-rules.js';
 import { bestCardFor } from '../rewards.js';
+import { mixOn } from '../mix.js';
+import { mixAdd } from '../mix-money.js';
 
 export async function render(container, params = {}) {
   const [categories, allAccounts, recurring, space, transactions, people] = await Promise.all([
@@ -943,4 +945,6 @@ function havenArrangeAdd(container) {
   form.dataset.hvStep = '1';
   saying();
   wireHaven(container);
+  // Mix (js/mix-money.js, the owner's E): Left on top, the pad's 00, "Add ₹X", today's slip and the next card bill under the form.
+  if (mixOn()) mixAdd(container);
 }
