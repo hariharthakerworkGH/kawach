@@ -202,13 +202,24 @@ html:root[data-skin="mix"] .mx-cchip.hot { background: color-mix(in srgb, var(--
 html:root[data-skin="mix"] .mx-wal.open { height: calc(var(--n) * 76px - 6px); }
 html:root[data-skin="mix"] .mx-wc { position: absolute; left: 0; right: 0; height: 70px; min-height: 0; border-radius: 14px; padding: 9px 14px; border: 0; text-align: left; font: inherit; color: #f3ead8;
   background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 70%, #000)); box-shadow: 0 -1px 0 #ffffff22 inset, 0 6px 14px -10px #000;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px; transition: top .45s var(--e); }
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px; transition: top .45s var(--e);
+  /* rows packed at the top: a card with no "•• 1234" row (its name already ends in the number, 8.14 F1) had its one row stretched over
+     the whole card, which centred the name under the next card's edge (8.14.1, owner's screenshot) */
+  align-content: start; }
 html:root[data-skin="mix"] .mx-wc.on { box-shadow: 0 0 0 3px var(--mx-acc), 0 6px 14px -10px #000; }
 html:root[data-skin="mix"] .mx-wnm { grid-column: 1; grid-row: 1; min-width: 0; font-weight: 650; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
 html:root[data-skin="mix"] .mx-we { grid-column: 1; grid-row: 2; font-size: 12px; opacity: .8; }
 html:root[data-skin="mix"] .mx-wc > .mx-num { grid-column: 3; grid-row: 1; font-size: 17px; font-weight: 700; color: #fff; }
 html:root[data-skin="mix"] .mx-wch { grid-column: 2; grid-row: 1; justify-self: end; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #ffffff26; white-space: nowrap; }
 html:root[data-skin="mix"] .mx-wch.hot { background: #f08a72; color: #1c1c1e; }
+/* 8.14.1: on a narrow phone the "bill 28 Dec" tag left a long name too little room and its second line went under the next card
+   (320, "City Bank Blue Card"): closed, the tag is a dot (the line above the wallet names the bill, the button's label says it), and
+   a name that still does not fit ends in "…" on the edge instead of hiding; spread, the cards show it whole */
+@media (max-width: 360px) {
+  html:root[data-skin="mix"] .mx-wal:not(.open) .mx-wch { font-size: 0; width: 9px; height: 9px; padding: 0; border-radius: 50%; background: #e9b45c; }
+  html:root[data-skin="mix"] .mx-wal:not(.open) .mx-wch.hot { background: #f08a72; }
+}
+html:root[data-skin="mix"] .mx-wal:not(.open) .mx-wnm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* closed, the whole wallet is one button over the cards; open, each card is its own */
 html:root[data-skin="mix"] .mx-wopen { position: absolute; inset: 0; z-index: 2; min-height: 0; border: 0; padding: 0; border-radius: 14px; background: none; }
 html:root[data-skin="mix"] .mx-wopen[hidden] { display: none; }
