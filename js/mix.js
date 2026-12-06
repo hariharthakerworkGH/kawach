@@ -21,6 +21,7 @@ import { showToast } from './toast.js';
 import { comingUp } from './views/summary-looks.js';
 import { displayName } from './views/transactions.js';
 import { computeFreeToSpend } from './free-to-spend.js';
+import { limitUse, daysToPay } from './card-smarts.js';
 
 const KEY = 'kawach-mix';
 const TAPS = 7;
@@ -310,16 +311,24 @@ function arrive(sum) {
 // rows show (js/card-standing.js through accounts.js), never worked out again here.
 const CARD_INKS = ['#2b3a67', '#24584a', '#5a2d45', '#5b4321', '#3b3f72', '#2d5560'];
 const shortDay = (iso) => at(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-// a card's top edge every 38 px closed, the whole card (70) and a gap open
+// a card's top edge every 38 px closed (56 when an edge has a second line: days, a bill, a used line), the whole card (70) and a gap open
 const WAL_SHUT = 38;
+const WAL_TALL = 56;
 const WAL_OPEN = 76;
+const billWords = (d) => (d < 0 ? 'bill overdue' : d === 0 ? 'bill today' : d === 1 ? 'bill tomorrow' : `bill in ${d} days`);
 let walletOpen = false;
 let shownCard = null;
 // the screen the wallet was last drawn in: app.js builds a new one for each visit, a redraw (a bill marked paid, an edit) reuses it
 let walletRoot = null;
 const walletTap = (open) => (open ? `<span>${shownCard ? 'Tap the card again to fold it' : 'Tap a card for its bill'}</span> · <button type="button" class="mx-wstk">Stack</button>` : 'Tap to spread');
 
-/* cards: [{ account, standing, bill }] in the order Haven lists them; root: the screen it goes in. */
+/* cards: [{ account, standing, bill, day }] in the order Haven lists them (day: the statement day, account-metrics statementDay);
+ * root: the screen it goes in.
+ * 9.7 C3 + D3 (owner's picks, 6 Dec 2026): each edge says how many days a spend made today gets before it is paid (the next
+ * statement's due day, card-smarts daysToPay) and the wallet goes most days first; the card with the most days that is not over 70%
+ * used says "use today"; the bill's date becomes how many days are left to pay it, on the same line under the name; a hairline
+ * shows how much of the limit is used (the edge's own figure against the typed limit), red past 70%. A card with no statement
+ * read yet, or no limit typed, shows only what is known, and keeps its place after the cards that have days. */
 export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null) {
   if (root !== walletRoot) { walletRoot = root; walletOpen = false; shownCard = null; }
   const bank = f && f.bank != null ? f.bank : null;
@@ -329,23 +338,37 @@ export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null)
   const tiles = ['money', 'loan'].map((g) => `<div class="mx-tg" data-g="${g}" hidden><h4 class="mx-sh">${g === 'money' ? 'Money' : 'Loans'}</h4><div class="mx-tiles"></div>${panelHtml(g)}</div>`).join('');
   if (!cards.length) return `<section class="mx-acc" aria-label="Your money">${bankLine}${tiles}</section>`;
   // owed now, as Haven's row says it: bills not paid plus this cycle
-  let total = 0;
-  const faces = cards.map(({ account, standing, bill }, i) => {
-    const owed = standing ? standing.owed + (standing.unpaid || 0) : 0;
-    total += owed;
-    const due = bill && !bill.paid && bill.amount > 0 && bill.dueDate ? bill : null;
-    const hot = due && daysFrom(today, due.dueDate) <= 5;
+  const rows = cards.map((c, i) => {
+    const owed = c.standing ? c.standing.owed + (c.standing.unpaid || 0) : 0;
+    const use = limitUse(c.account.creditLimit, owed);
+    const due = c.bill && !c.bill.paid && c.bill.amount > 0 && c.bill.dueDate ? c.bill : null;
+    return { ...c, ink: CARD_INKS[i % CARD_INKS.length], owed, due, billIn: due ? daysFrom(today, due.dueDate) : null,
+      pct: use ? Math.round((use.used / use.limit) * 100) : null, free: daysToPay(c.day, c.account.statementPeriodEnd, c.account.statementDueDate, today) };
+  });
+  rows.sort((a, b) => (b.free ?? -1) - (a.free ?? -1)); // most days first; cards with none keep Haven's order, last
+  const known = rows.filter((r) => r.free != null);
+  const best = known.length > 1 ? known.find((r) => r.pct == null || r.pct <= 70) : null;
+  const tall = rows.some((r) => r.free != null || r.due || r.pct != null);
+  const total = rows.reduce((t, r) => t + r.owed, 0);
+  const faces = rows.map((r, i) => {
+    const { account, owed, due, billIn, pct, free } = r;
     const name = account.label || 'Card';
     // 9.6 F1: a name that already ends in the card's number ("UPI 1234") does not repeat it as "•• 1234"
     const end = account.last4 && !new RegExp(`${String(account.last4).replace(/\D/g, '')}\\s*$`).test(name) ? account.last4 : '';
-    return `<button type="button" class="mx-wc" data-g="card" style="--c:${CARD_INKS[i % CARD_INKS.length]};top:${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px" data-id="${escapeAttr(account.id)}" aria-label="${escapeAttr(`${name}, ${rupees(owed)} owed now${due ? `, bill due ${shortDay(due.dueDate)}` : ''}. Tap for its bill and details`)}"${walletOpen ? '' : ' inert'}><span class="mx-wnm">${escapeHtml(name)}</span>${end ? `<span class="mx-we">•• ${escapeHtml(end)}</span>` : ''}${due ? `<span class="mx-wch${hot ? ' hot' : ''}">bill ${shortDay(due.dueDate)}</span>` : ''}${num(owed)}</button>`;
+    const pills = (free != null ? `<span class="mx-wp${r === best ? ' use' : ''}">${free} ${free === 1 ? 'day' : 'days'}${r === best ? ' · use today' : ''}</span>` : '')
+      + (due ? `<span class="mx-wp${billIn <= 5 ? ' hot' : ''}">${billWords(billIn)}</span>` : '');
+    const said = `${name}, ${rupees(owed)} owed now${free != null ? `, a spend today is paid in ${free} days${r === best ? ', the one to use today' : ''}` : ''}`
+      + `${due ? `, ${billWords(billIn)} (${shortDay(due.dueDate)})` : ''}${pct != null ? `, ${pct}% of its limit used` : ''}. Tap for its bill and details`;
+    return `<button type="button" class="mx-wc" data-g="card" style="--c:${r.ink};top:${i * (walletOpen ? WAL_OPEN : tall ? WAL_TALL : WAL_SHUT)}px" data-id="${escapeAttr(account.id)}" aria-label="${escapeAttr(said)}"${walletOpen ? '' : ' inert'}><span class="mx-wnm">${escapeHtml(name)}</span>${num(owed)}`
+      + `${end || pills ? `<span class="mx-wtg">${end ? `<span class="mx-we">•• ${escapeHtml(end)}</span>` : ''}${pills}</span>` : ''}`
+      + `${pct != null ? `<span class="mx-wub${pct > 70 ? ' hi' : ''}" aria-hidden="true"><i style="width:${Math.min(100, pct)}%"></i></span>` : ''}</button>`;
   });
   // the bill the line names: the soonest one still to pay
   const next = cards.map((c) => c.bill).filter((b) => b && !b.paid && b.amount > 0 && b.dueDate).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))[0];
   const n = cards.length;
   return `<section class="mx-acc" aria-label="Your money">${bankLine}
     <div class="mx-ctot"><span><small>${n} card${n === 1 ? ' owes' : 's owe'} now</small>${num(total)}</span>${next ? `<span class="mx-cchip hot">Bill ${shortDay(next.dueDate)} · ${rupees(next.amount)}</span>` : ''}</div>
-    <div class="mx-wal${walletOpen ? ' open' : ''}" style="--n:${n}">${faces.join('')}<button type="button" class="mx-wopen" aria-label="Your ${n} card${n === 1 ? '' : 's'}. Tap to spread them"${walletOpen ? ' hidden' : ''}></button></div>
+    <div class="mx-wal${walletOpen ? ' open' : ''}${tall ? ' tall' : ''}" style="--n:${n}">${faces.join('')}<button type="button" class="mx-wopen" aria-label="Your ${n} card${n === 1 ? '' : 's'}. Tap to spread them"${walletOpen ? ' hidden' : ''}></button></div>
     ${panelHtml('card')}
     <p class="mx-wtap">${walletTap(walletOpen)}</p>${tiles}</section>`;
 }
@@ -428,7 +451,7 @@ export function wireMixAccounts(root) {
     if (wal) {
       wal.classList.toggle('open', walletOpen);
       faces.filter((c) => c.dataset.g === 'card').forEach((c, i) => {
-        c.style.top = `${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px`;
+        c.style.top = `${i * (walletOpen ? WAL_OPEN : wal.classList.contains('tall') ? WAL_TALL : WAL_SHUT)}px`;
         c.inert = !walletOpen;
       });
       opener.hidden = walletOpen;

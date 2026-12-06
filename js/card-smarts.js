@@ -25,6 +25,24 @@ export function bestDay(statementDayOfMonth, periodEnd, dueDate) {
   return { day, toPay: 30 + grace };
 }
 
+/* How many days a spend made `today` gets before it has to be paid (9.7 C3): it goes on the next statement (today's own on the
+ * statement day) and is paid on that bill's due day, the statement day plus the time the bank gave after the last statement. A
+ * statement day past a month's end closes on its last day. Null without a statement day and a last statement with both dates. */
+export function daysToPay(statementDayOfMonth, periodEnd, dueDate, today) {
+  if (!statementDayOfMonth || !periodEnd || !dueDate || !today) return null;
+  const grace = days(periodEnd, dueDate);
+  if (!(grace > 0 && grace < 60)) return null;
+  const [y, m] = today.split('-').map(Number);
+  const close = (yy, mm) => {
+    const last = new Date(yy, mm, 0).getDate(); // mm is 1-12 here: day 0 of the next month is this month's last day
+    const d = new Date(yy, mm - 1, Math.min(statementDayOfMonth, last), 12);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  let statement = close(y, m);
+  if (statement < today) statement = m === 12 ? close(y + 1, 1) : close(y, m + 1);
+  return days(today, statement) + grace;
+}
+
 /* The words for an unpaid bill: pay it all by the due date to avoid interest. Null when
  * there is nothing to say (paid, or no date). */
 export function payBy(bill) {
