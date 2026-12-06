@@ -138,19 +138,33 @@ function kolamSvg(k, monthName, past = false) {
   return `<div class="mx-kw" data-h="${h}">${svg}${buttons}</div>`;
 }
 
-const FUSE = 10;
+/* A line that opens (9.6, the owner's U2 and S3): a <details>, so js/redraw.js keeps it open across a redraw ("I paid it"). */
+export const dropLine = (cls, label, figure, body) => `<details class="mx-drop ${cls}"><summary><span>${label}</span><span class="mx-dfig">${figure}<i class="mx-ar" aria-hidden="true"></i></span></summary><div class="mx-dbody">${body}</div></details>`;
+
+// One line each (9.6 U2, was two lines with a row of fuse dots and a wide button): the name over its date, the amount, a round Paid.
 function dueRows(f, today) {
-  return comingUp(f).slice(0, 3).map((c) => {
+  return comingUp(f).map((c) => {
     const days = daysFrom(today, c.due);
     const hot = c.late || days <= 3;
-    const lit = Math.max(0, Math.min(FUSE, FUSE - days));
     const when = days < 0 ? `${-days} ${days === -1 ? 'day' : 'days'} late` : days === 0 ? 'due today' : `in ${days} ${days === 1 ? 'day' : 'days'}`;
-    const d = at(c.due);
-    // Two short lines (8.9.1, was three tall ones): the name and amount, then the date with its fuse and the button.
-    return `<li><div class="mx-liw"><div class="mx-fr"><span class="mx-nm">${escapeHtml(c.label)}</span>${num(c.amount)}</div>
-      <div class="mx-fl"><small class="mx-when${hot ? ' hot' : ''}">${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} · ${when}</small><span class="mx-fuse${hot ? ' hot' : ''}" aria-hidden="true">${Array.from({ length: FUSE }, (_, i) => `<i class="${i < lit ? 'l' : ''}"></i>`).join('')}</span><button class="mx-paid commitment-mark-paid" type="button" data-id="${escapeAttr(c.id)}" data-key="${escapeAttr(c.cycleKey)}">I paid it</button></div>
-      <span class="mx-stamp" aria-hidden="true">Paid</span></div></li>`;
+    return `<li><span class="mx-lnm">${escapeHtml(c.label)}<small class="${hot ? 'hot' : ''}">${shortDay(c.due)} · ${when}</small></span>${num(c.amount)}<button class="mx-paid commitment-mark-paid" type="button" data-id="${escapeAttr(c.id)}" data-key="${escapeAttr(c.cycleKey)}" aria-label="${escapeAttr(`I paid ${c.label}`)}">Paid</button></li>`;
   }).join('');
+}
+
+// This week, Monday to Sunday (9.6 S2): a dot a day as the month's dots draw it; a day before the month's first is left empty.
+function weekDots(k, today) {
+  const t = at(today);
+  const mon = new Date(t);
+  mon.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  const byDate = new Map(k.days.map((d) => [d.date, d]));
+  return `<div class="mx-week" role="img" aria-label="${escapeAttr(`This week: ${k.days.filter((d) => d.date <= today && d.date >= isoLocal(mon)).filter(k.over).length} days over the day's share`)}">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => {
+    const d = new Date(mon);
+    d.setDate(mon.getDate() + i);
+    const iso = isoLocal(d);
+    const v = byDate.get(iso);
+    const cls = iso > today ? 'f' : !v ? 'x' : k.over(v) ? 'o' : '';
+    return `<span><small>${w}</small><i class="${cls}${iso === today ? ' t' : ''}"></i></span>`;
+  }).join('')}</div>`;
 }
 
 /* Today's slip: what went out today, as History lists it (payments, not moves between your own accounts). */
@@ -174,15 +188,22 @@ export function mixSummary(f, transactions, accounts, { past = false } = {}) {
   // Earlier / Later step through the months as Haven's arrows do: they press those arrows (hidden with Haven's hero), so the
   // months offered, the slide and the redraw are Haven's own.
   const mnav = `<span class="mx-mnav"><button type="button" class="mx-step" data-step="-1">‹ Earlier</button>${past ? '<button type="button" class="mx-step" data-step="1">Later ›</button>' : ''}</span>`;
-  const kolam = `<h4 class="mx-sh"><span>${monthName} <small>a dot a day</small></span>${mnav}</h4>${k.days.length ? `${kolamSvg(k, monthName, past)}
-    <p class="mx-strk"><span class="mx-num">${past ? k.best : k.run}</span><span>${past ? `${k.best === 1 ? 'day' : 'days'} unbroken at best` : `${k.run === 1 ? 'day' : 'days'} unbroken · best this month <b class="mx-num">${k.best}</b>`}</span></p>
-    <p class="mx-rd" aria-live="polite"><span class="mx-key"><i class="kln"></i>under the day's share <i></i>over · tap a day</span></p>` : ''}`;
+  const dots = k.days.length ? `${kolamSvg(k, monthName, past)}
+    <p class="mx-rd" aria-live="polite"><span class="mx-key"><i class="kln"></i>under the day's share <i></i>over · tap a day</span></p>` : '';
   // 8.9.1: the "Tap any day" box and the two-line key were one line of key until a day is tapped, then that day's line.
-  if (past) return `<section class="mx-sum is-past" aria-label="${escapeAttr(monthName)}" data-share="${Math.round(k.share)}">${hero}${kolam}</section>`;
-  const due = dueRows(f, today);
-  const paid = (f.tracker || []).filter((t) => !t.setAside && !t.skipped && t.status === 'paid').length;
-  // The count of bills paid sits in the heading's place for its note (8.9.1, was a line of its own under the list).
-  const bills = `<h4 class="mx-sh">Due next <small class="mx-tally">Paid this month: <b class="mx-num">${paid}</b></small></h4>${due ? `<ul class="mx-fz">${due}</ul>` : '<p class="mx-none">Nothing left to pay this month.</p>'}`;
+  if (past) {
+    const kolam = `<h4 class="mx-sh"><span>${monthName} <small>a dot a day</small></span>${mnav}</h4>${dots}${k.days.length ? `<p class="mx-strk"><span class="mx-num">${k.best}</span><span>${k.best === 1 ? 'day' : 'days'} unbroken at best</span></p>` : ''}`;
+    return `<section class="mx-sum is-past" aria-label="${escapeAttr(monthName)}" data-share="${Math.round(k.share)}">${hero}${kolam}</section>`;
+  }
+  // 9.6 (owner's S2 with S3's drop-down): this week's seven dots and the run, then the month folded into one line that opens to its
+  // dots as they were (and the way to earlier months). Was five rows of dots, most of them days still to come.
+  const overN = k.days.filter(k.over).length;
+  const week = k.days.length ? `<h4 class="mx-sh"><span>This week</span><small class="mx-run"><b class="mx-num">${k.run}</b> ${k.run === 1 ? 'day' : 'days'} unbroken</small></h4>${weekDots(k, today)}
+    ${dropLine('mx-mon', `${monthName} · ${k.days.length - overN} ${k.days.length - overN === 1 ? 'day' : 'days'} under${overN ? `, ${overN} over` : ''}`, '', `<div class="mx-mtop"><small>a dot a day · best run <b class="mx-num">${k.best}</b></small>${mnav}</div>${dots}`)}` : `<h4 class="mx-sh"><span>${monthName}</span>${mnav}</h4>`;
+  const due = comingUp(f);
+  // 9.6 U2: what is still to pay is one line with its total that opens to the list (was a card of two-line rows).
+  const bills = due.length ? dropLine('mx-due', `Due this month · ${due.length}`, num(due.reduce((t, c) => t + c.amount, 0)), `<ul class="mx-fz">${dueRows(f, today)}</ul>`) : '<p class="mx-none">Nothing left to pay this month.</p>';
+  const kolam = week;
   const rows = todayRows(transactions, accounts, today);
   const shown = rows.slice(0, 5);
   const slip = `<h4 class="mx-sh">Today</h4><div class="mx-slot"></div><div class="mx-rw"><div class="mx-rc"><p class="mx-rt">${dayName(today)}</p>${
@@ -220,12 +241,8 @@ export function wireMixSummary(root, f, { past = false } = {}) {
       if (!still()) sel.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1)' }], { duration: 300, easing: EASE });
     }));
   }
-  // "I paid it": the stamp lands at once; the commitment-mark-paid handler on Summary saves it and draws the screen again.
-  sum.querySelectorAll('.mx-paid').forEach((b) => b.addEventListener('click', () => {
-    const li = b.closest('li');
-    li.classList.add('done');
-    if (!still()) li.querySelector('.mx-stamp').animate([{ transform: 'rotate(-6deg) scale(2)', opacity: 0 }, { transform: 'rotate(-6deg) scale(1)', opacity: 1 }], { duration: 320, easing: EASE });
-  }));
+  // "Paid": the line greys at once; the commitment-mark-paid handler on Summary saves it and draws the screen again.
+  sum.querySelectorAll('.mx-paid').forEach((b) => b.addEventListener('click', () => b.closest('li').classList.add('done')));
   const playKey = `${f.cycleKey || ''}|${f.limit}`;
   let played = '';
   try { played = sessionStorage.getItem('kawach-mix-played') || ''; } catch { /* ignore */ }
@@ -275,10 +292,10 @@ function arrive(sum) {
   });
   const n = sum.querySelectorAll('.mx-dots circle').length;
   sum.querySelector('.mx-today')?.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.4)', opacity: 0.3 }, { transform: 'scale(1)', opacity: 1 }], { delay: 400 + n * STEP, duration: 1400, iterations: 3, easing: 'ease-in-out' });
-  sum.querySelectorAll('.mx-fz li').forEach((li, r) => li.querySelectorAll('.mx-fuse i.l').forEach((dot, i) => {
-    const delay = 600 + r * 160 + i * 55;
-    dot.animate([{ transform: 'scale(.3)', offset: 0 }, { transform: 'scale(.3)', offset: delay / (delay + 300) }, { transform: 'none' }], { duration: delay + 300 });
-  }));
+  sum.querySelectorAll('.mx-week i').forEach((dot, i) => {
+    const delay = 300 + i * STEP;
+    dot.animate([{ transform: 'scale(.35)', offset: 0 }, { transform: 'scale(.35)', offset: delay / (delay + 380) }, { transform: 'scale(1.3)', offset: (delay + 230) / (delay + 380) }, { transform: 'scale(1)' }], { duration: delay + 380 });
+  });
   sum.querySelector('.mx-rc')?.animate([{ transform: 'translateY(-60%)' }, { transform: 'none' }], { duration: 1000, easing: EASE });
 }
 
@@ -308,7 +325,9 @@ export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null)
   const bank = f && f.bank != null ? f.bank : null;
   const after = f && f.bankAfterBills != null ? f.bankAfterBills : null;
   const bankLine = bank == null ? '' : `<div class="mx-bank"><span><b>In the bank</b>${after == null ? '' : after < 0 ? `<small class="hot">short by ${num(-after)} for bills still due</small>` : `<small>after bills still due: ${num(after)}</small>`}</span>${num(bank)}</div>`;
-  if (!cards.length) return bankLine ? `<section class="mx-acc" aria-label="Your money">${bankLine}</section>` : '';
+  // the tiles' places (9.6 A3): filled by wireMixAccounts from Haven's own rows, so every figure is the one the list shows
+  const tiles = ['money', 'loan'].map((g) => `<div class="mx-tg" data-g="${g}" hidden><h4 class="mx-sh">${g === 'money' ? 'Money' : 'Loans'}</h4><div class="mx-tiles"></div>${panelHtml(g)}</div>`).join('');
+  if (!cards.length) return `<section class="mx-acc" aria-label="Your money">${bankLine}${tiles}</section>`;
   // owed now, as Haven's row says it: bills not paid plus this cycle
   let total = 0;
   const faces = cards.map(({ account, standing, bill }, i) => {
@@ -317,7 +336,9 @@ export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null)
     const due = bill && !bill.paid && bill.amount > 0 && bill.dueDate ? bill : null;
     const hot = due && daysFrom(today, due.dueDate) <= 5;
     const name = account.label || 'Card';
-    return `<button type="button" class="mx-wc" style="--c:${CARD_INKS[i % CARD_INKS.length]};top:${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px" data-id="${escapeAttr(account.id)}" aria-label="${escapeAttr(`${name}, ${rupees(owed)} owed now${due ? `, bill due ${shortDay(due.dueDate)}` : ''}. Tap for its bill and details`)}"${walletOpen ? '' : ' inert'}><span class="mx-wnm">${escapeHtml(name)}</span>${account.last4 ? `<span class="mx-we">•• ${escapeHtml(account.last4)}</span>` : ''}${due ? `<span class="mx-wch${hot ? ' hot' : ''}">bill ${shortDay(due.dueDate)}</span>` : ''}${num(owed)}</button>`;
+    // 9.6 F1: a name that already ends in the card's number ("UPI 1234") does not repeat it as "•• 1234"
+    const end = account.last4 && !new RegExp(`${String(account.last4).replace(/\D/g, '')}\\s*$`).test(name) ? account.last4 : '';
+    return `<button type="button" class="mx-wc" data-g="card" style="--c:${CARD_INKS[i % CARD_INKS.length]};top:${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px" data-id="${escapeAttr(account.id)}" aria-label="${escapeAttr(`${name}, ${rupees(owed)} owed now${due ? `, bill due ${shortDay(due.dueDate)}` : ''}. Tap for its bill and details`)}"${walletOpen ? '' : ' inert'}><span class="mx-wnm">${escapeHtml(name)}</span>${end ? `<span class="mx-we">•• ${escapeHtml(end)}</span>` : ''}${due ? `<span class="mx-wch${hot ? ' hot' : ''}">bill ${shortDay(due.dueDate)}</span>` : ''}${num(owed)}</button>`;
   });
   // the bill the line names: the soonest one still to pay
   const next = cards.map((c) => c.bill).filter((b) => b && !b.paid && b.amount > 0 && b.dueDate).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))[0];
@@ -325,91 +346,152 @@ export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null)
   return `<section class="mx-acc" aria-label="Your money">${bankLine}
     <div class="mx-ctot"><span><small>${n} card${n === 1 ? ' owes' : 's owe'} now</small>${num(total)}</span>${next ? `<span class="mx-cchip hot">Bill ${shortDay(next.dueDate)} · ${rupees(next.amount)}</span>` : ''}</div>
     <div class="mx-wal${walletOpen ? ' open' : ''}" style="--n:${n}">${faces.join('')}<button type="button" class="mx-wopen" aria-label="Your ${n} card${n === 1 ? '' : 's'}. Tap to spread them"${walletOpen ? ' hidden' : ''}></button></div>
-    <div class="mx-pf"><div><div class="mx-panel"><div class="mx-ph"><span class="mx-phn"></span><button type="button" class="mx-pcl">Close</button></div><div class="lg-acclist mx-pbody"></div></div></div></div>
-    <p class="mx-wtap">${walletTap(walletOpen)}</p></section>`;
+    ${panelHtml('card')}
+    <p class="mx-wtap">${walletTap(walletOpen)}</p>${tiles}</section>`;
+}
+// One panel under each kind (cards, money, loans): the tapped account's own Haven block is moved into it.
+const panelHtml = (g) => `<div class="mx-pf" data-g="${g}" inert><div><div class="mx-panel"><div class="mx-ph"><span class="mx-phn"></span><button type="button" class="mx-pcl">Close</button></div><div class="lg-acclist mx-pbody"></div></div></div></div>`;
+const TILE_INKS = { bank: '#2d5560', savings: '#3b3f72', cash: '#6a4a1c', pf: '#44474f' };
+const LOAN_INKS = ['#5e2b2b', '#3c4a2a', '#4a3560'];
+
+/* 9.6 A3: bank, savings, cash and PF as small cards two to a row, loans as wide ones with how much is paid back, built from the
+ * rows Haven drew (name, figure, the paid-back edge), so the tile and the list can never say two things. Their groups in the list
+ * are then not drawn (as the Cards group), except while one of them is being edited or the list rearranged. */
+function buildTiles(acc, root) {
+  const list = root.querySelector('.lg-acclist:not(.mx-pbody)');
+  if (!list || list.querySelector('.account-row--move')) return;
+  const by = { money: [], loan: [] };
+  for (const sec of list.querySelectorAll('.account-group-sec:not(.people-sec):not(.mx-cgrp)')) {
+    const title = sec.querySelector('.account-group-label > span:first-child')?.textContent.trim();
+    if (title === 'Cards') continue;
+    const g = title === 'Loans' ? 'loan' : 'money';
+    for (const el of sec.querySelectorAll('.account-block, form.account-form[data-id]')) {
+      const row = el.querySelector('.account-row[data-id]');
+      const id = row?.dataset.id || el.dataset.id;
+      if (!id) continue;
+      const type = row ? ([...row.classList].find((c) => /^account-row--(bank|savings|cash|pf|loan)$/.test(c)) || 'account-row--bank').slice(13) : g === 'loan' ? 'loan' : 'bank';
+      const name = row?.querySelector('.k-row__title')?.textContent.trim() || el.querySelector('input[type="text"]')?.value || 'Account';
+      const fig = row?.querySelector('.account-balance')?.textContent.trim() || '';
+      const paid = row?.querySelector('.lg-edge i')?.style.width || '';
+      by[g].push({ id, type, name, fig, paid });
+    }
+    sec.classList.add('mx-cgrp');
+  }
+  // whatever kind of account is still to be shown in the list (the filter is not drawn in Mix): every group, as "All" shows them
+  list.querySelectorAll('.account-group-sec[hidden]').forEach((s) => { s.hidden = false; });
+  root.querySelectorAll('.people-sec[hidden]').forEach((s) => { s.hidden = false; });
+  for (const g of ['money', 'loan']) {
+    const box = acc.querySelector(`.mx-tg[data-g="${g}"]`);
+    if (!box || !by[g].length) continue;
+    box.querySelector('.mx-tiles').innerHTML = by[g].map((t, i) => {
+      const ink = g === 'loan' ? LOAN_INKS[i % LOAN_INKS.length] : TILE_INKS[t.type] || TILE_INKS.bank;
+      // cash's figure is what went out this month (Haven's row says so), not what is in the pocket
+      const note = t.type === 'cash' ? '<small>spent this month</small>' : '';
+      return `<button type="button" class="mx-tile${g === 'loan' ? ' wide' : ''}" data-g="${g}" data-id="${escapeAttr(t.id)}" style="--c:${ink}" aria-expanded="false" aria-label="${escapeAttr(`${t.name}${t.fig ? `, ${t.fig}` : ''}${t.type === 'cash' ? ' spent this month' : ''}. Tap for its details`)}"><span class="mx-tnm">${escapeHtml(t.name)}</span>${note}<span class="mx-num">${escapeHtml(t.fig || '·')}</span>${g === 'loan' && t.paid ? `<span class="mx-tbar" aria-hidden="true"><i style="width:${escapeAttr(t.paid)}"></i></span>` : ''}</button>`;
+    }).join('');
+    box.hidden = false;
+  }
 }
 
 export function wireMixAccounts(root) {
   const acc = root.querySelector('.mx-acc');
-  const wal = acc && acc.querySelector('.mx-wal');
-  if (!wal) return;
-  const faces = [...wal.querySelectorAll('.mx-wc')];
-  const opener = wal.querySelector('.mx-wopen');
+  if (!acc) return;
+  // 9.6 F4: Add account, Import and the order in one quiet row under the accounts (Haven draws two big buttons and a row of its own);
+  // the order, its arrow and Reorder move as one piece, so the arrow never wraps away from its order
+  const btns = root.querySelector('.lg-accbtns');
+  const quiet = root.querySelector('.lg-accquiet');
+  if (btns && quiet && !btns.classList.contains('mx-accrow')) { btns.classList.add('mx-accrow'); btns.append(quiet); }
+  buildTiles(acc, root);
+  const wal = acc.querySelector('.mx-wal');
+  const faces = [...acc.querySelectorAll('.mx-wc, .mx-tile')];
+  if (!faces.length) return;
+  const opener = wal?.querySelector('.mx-wopen');
   const tap = acc.querySelector('.mx-wtap');
-  const pf = acc.querySelector('.mx-pf');
-  const pin = acc.querySelector('.mx-pbody');
-  // a card's block in the list, or its form while Edit is open (the form takes the block's place), so Edit opens in the panel too
+  const panels = [...acc.querySelectorAll('.mx-pf')];
+  // an account's block in the list, or its form while Edit is open (the form takes the block's place), so Edit opens in the panel too
   const blockOf = (id) => root.querySelector(`.lg-acclist .account-row[data-id="${CSS.escape(id)}"]`)?.closest('.account-block')
     || root.querySelector(`.lg-acclist form.account-form[data-id="${CSS.escape(id)}"]`);
   // the list's Cards group is not drawn in Mix (css/mix.css), except while a card in it is being edited or rearranged
-  faces.forEach((c) => blockOf(c.dataset.id)?.closest('.account-group-sec')?.classList.add('mx-cgrp'));
-  // a card's block goes back to its place in the list, shut, once the panel no longer shows it
+  faces.forEach((c) => { if (c.dataset.g === 'card') blockOf(c.dataset.id)?.closest('.account-group-sec')?.classList.add('mx-cgrp'); });
+  // an account's block goes back to its place in the list, shut, once the panel no longer shows it
   const putBack = (b) => {
     b.classList.remove('is-open');
     b.querySelector('.account-row')?.setAttribute('aria-expanded', 'false');
     if (b._mxHome?.parentNode) b._mxHome.replaceWith(b);
   };
-  let settleT = 0;
+  const settle = new Map();
+  const faceOf = (id) => faces.find((c) => c.dataset.id === id);
   const paint = () => {
     let block = shownCard && blockOf(shownCard);
-    if (shownCard && !block) shownCard = null; // the card is gone (deleted, or in another lane)
-    wal.classList.toggle('open', walletOpen);
-    faces.forEach((c, i) => {
-      c.style.top = `${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px`;
-      c.inert = !walletOpen;
+    if (shownCard && (!block || !faceOf(shownCard))) { shownCard = null; block = null; } // gone (deleted, or in another lane)
+    const g = shownCard && faceOf(shownCard).dataset.g;
+    if (wal) {
+      wal.classList.toggle('open', walletOpen);
+      faces.filter((c) => c.dataset.g === 'card').forEach((c, i) => {
+        c.style.top = `${i * (walletOpen ? WAL_OPEN : WAL_SHUT)}px`;
+        c.inert = !walletOpen;
+      });
+      opener.hidden = walletOpen;
+      tap.innerHTML = walletTap(walletOpen);
+    }
+    faces.forEach((c) => {
       const on = c.dataset.id === shownCard;
       c.classList.toggle('on', on);
       c.setAttribute('aria-expanded', String(on));
     });
-    opener.hidden = walletOpen;
-    tap.innerHTML = walletTap(walletOpen);
-    clearTimeout(settleT);
-    if (block) {
-      [...pin.children].forEach((b) => { if (b !== block) putBack(b); });
-      if (block.parentNode !== pin) {
-        const mark = document.createComment('mix wallet');
-        block.before(mark);
-        block._mxHome = mark;
-        pin.append(block);
+    for (const pf of panels) {
+      const pin = pf.querySelector('.mx-pbody');
+      const here = !!block && pf.dataset.g === g;
+      clearTimeout(settle.get(pf));
+      if (here) {
+        [...pin.children].forEach((b) => { if (b !== block) putBack(b); });
+        if (block.parentNode !== pin) {
+          const mark = document.createComment('mix wallet');
+          block.before(mark);
+          block._mxHome = mark;
+          pin.append(block);
+        }
+        block.classList.add('is-open');
+        block.querySelector('.account-row')?.setAttribute('aria-expanded', 'true');
+        const face = faceOf(shownCard);
+        // the ending stays in one piece ("•• 5678" never splits at 320)
+        const end = face?.querySelector('.mx-we')?.textContent;
+        pf.querySelector('.mx-phn').innerHTML = `${escapeHtml(face?.querySelector('.mx-wnm, .mx-tnm')?.textContent || '')}${end ? ` <span class="mx-phe">${escapeHtml(end)}</span>` : ''}`;
+      } else if (pin.children.length) {
+        // folding: what it showed stays in the panel while it shrinks, then goes back
+        settle.set(pf, setTimeout(() => { if (!pf.classList.contains('show')) [...pin.children].forEach(putBack); }, still() ? 0 : 460));
       }
-      block.classList.add('is-open');
-      block.querySelector('.account-row')?.setAttribute('aria-expanded', 'true');
-      const face = faces.find((c) => c.dataset.id === shownCard);
-      // the ending stays in one piece ("•• 5678" never splits at 320)
-      const end = face?.querySelector('.mx-we')?.textContent;
-      acc.querySelector('.mx-phn').innerHTML = `${escapeHtml(face?.querySelector('.mx-wnm')?.textContent || '')}${end ? ` <span class="mx-phe">${escapeHtml(end)}</span>` : ''}`;
-    } else {
-      // folding: the bill stays in the panel while it shrinks, then goes back
-      settleT = setTimeout(() => { if (!shownCard) [...pin.children].forEach(putBack); }, still() ? 0 : 460);
+      pf.classList.toggle('show', here);
+      pf.inert = !here;
     }
-    pf.classList.toggle('show', !!block);
-    pf.inert = !block;
   };
   // only as far as the panel needs: its foot above the tab bar, never its top under the header
   const bring = () => {
+    const pf = panels.find((x) => x.classList.contains('show'));
+    if (!pf) return;
     const top = pf.getBoundingClientRect().top + 10;
-    const foot = top + acc.querySelector('.mx-panel').offsetHeight;
+    const foot = top + pf.querySelector('.mx-panel').offsetHeight;
     const head = document.querySelector('.app-header')?.getBoundingClientRect().bottom || 0;
     const floor = document.getElementById('tabs')?.getBoundingClientRect().top || window.innerHeight;
     const dy = Math.min(foot - (floor - 12), top - head - 12);
     if (dy > 0) window.scrollBy({ top: dy, behavior: still() ? 'auto' : 'smooth' });
   };
   const show = (id) => { shownCard = id; paint(); if (shownCard) bring(); };
-  opener.addEventListener('click', () => { walletOpen = true; paint(); });
-  tap.addEventListener('click', (e) => {
+  opener?.addEventListener('click', () => { walletOpen = true; paint(); });
+  tap?.addEventListener('click', (e) => {
     if (!e.target.closest('.mx-wstk')) return;
     walletOpen = false;
-    shownCard = null;
+    if (faceOf(shownCard)?.dataset.g === 'card') shownCard = null;
     paint();
     opener.focus();
   });
   faces.forEach((c) => c.addEventListener('click', () => show(shownCard === c.dataset.id ? null : c.dataset.id)));
-  acc.querySelector('.mx-pcl').addEventListener('click', () => {
-    const face = faces.find((c) => c.dataset.id === shownCard);
+  acc.querySelectorAll('.mx-pcl').forEach((b) => b.addEventListener('click', () => {
+    const face = faceOf(shownCard);
     show(null);
     face?.focus();
-  });
-  // the phone's back (accounts.js onBack): the open card first, then the spread wallet
+  }));
+  // the phone's back (accounts.js onBack): the open account first, then the spread wallet
   acc._mxBack = () => {
     if (shownCard) { show(null); return true; }
     if (walletOpen) { walletOpen = false; paint(); return true; }

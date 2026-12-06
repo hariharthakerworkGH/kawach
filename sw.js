@@ -5,7 +5,7 @@
 // counter, not the version people see). The app compares
 // the two at runtime to tell the user when they are looking at a stale copy,
 // so they must move together.
-const CACHE_NAME = 'expense-tracker-v366';
+const CACHE_NAME = 'expense-tracker-v367';
 
 const APP_SHELL = [
   './',
@@ -49,7 +49,6 @@ const APP_SHELL = [
   './js/merchant-seed.js',
   './js/mix.js',
   './js/mix-money.js',
-  './js/kept.js',
   './js/bill-pay.js',
   './js/reimbursable.js',
   './js/people.js',

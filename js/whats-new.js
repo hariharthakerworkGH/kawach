@@ -14,6 +14,16 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '8.14',
+    items: [
+      {
+        icon: 'accounts',
+        title: "Money and Loans on Accounts show your accounts again",
+        text: "The Money and Loans tabs at the top of Accounts showed nothing. Each now lists its own accounts, and the tab you are on is only underlined.",
+      },
+    ],
+  },
+  {
     version: '8.11',
     items: [
       {

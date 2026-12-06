@@ -5,7 +5,6 @@ import { openAddSheet, moreFields, paidFromField, wirePeriod, validResetDay } fr
 import { wireHaven } from '../haven-ui.js';
 import { paidOut, setDueDot } from '../haven-motion.js';
 import { mixOn, mixPlan, wireMixPlan } from '../mix.js';
-import { mixKept } from '../mix-money.js';
 import { icon } from '../icons.js';
 import { formatRupees, ordinal, formatDateNice, formatMonthYear } from '../format.js';
 import { detectRecurring } from '../recurring.js';
@@ -1304,8 +1303,6 @@ function havenArrange(container, figures, todayIso, skipped, kindOf) {
   if (mixOn() && figures && month && !container.querySelector('.mx-plan')) {
     month.insertAdjacentHTML('beforebegin', mixPlan(figures, new Date(`${todayIso}T12:00`).toLocaleDateString('en-GB', { month: 'long' }), kindOf));
     wireMixPlan(container);
-    // Kept from set-aside (Q2) and the once-a-month "move it to savings?" (Q3), drawn when worked out, under the top.
-    mixKept(container);
   }
   wireHaven(container);
   // The Plan tab carries a dot only while a cost needs you (js/free-to-spend-parts.js, the same rule Summary uses).

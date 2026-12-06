@@ -408,7 +408,9 @@ function dressAccounts(container, justOpened) {
   const apply = () => {
     bar.querySelectorAll('[data-f]').forEach((b) => { const on = b.dataset.f === filt; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     for (const sec of groups) {
-      const title = sec.querySelector('.account-group-label')?.textContent.trim();
+      // the title only: since 8.0.1 the label also holds the count ("Bank" + "1"), which made Money and Loans match nothing
+      const label = sec.querySelector('.account-group-label');
+      const title = (label?.querySelector(':scope > span:first-child') || label)?.textContent.trim();
       sec.hidden = Boolean(FILTERS[filt]) && !FILTERS[filt].includes(title);
     }
     // the first row on show has no line above it

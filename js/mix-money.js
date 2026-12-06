@@ -4,11 +4,9 @@
  *      that the new row prints onto while Left moves. Under it the next card bill, with "Slide: I paid it". The slide writes the
  *      bill paid through js/bill-pay.js, the one way Accounts writes it too: both ends, the money out of the account it was paid
  *      from (asked, never guessed in silence: it shows which, and can be changed) and the bill marked paid. Left stays.
- *  Q1  Summary: "In the bank", with what stayed there from last month's set-aside money. The first time Summary is seen in a new
- *      month, last month's pots drop their unused part onto that line. Left to spend does not move (page 9.3.1: it never held it).
- *  Q2  Plan: "Kept from set-aside", one jar with a layer per month.
- *  Q3  Plan asks once a month: move last month's unused set-aside to savings? Move it = one transfer, bank to savings, both ends.
- *  T   Summary: "Coming back to you". A friend's share was counted as spent, so their payback raises Left; a work claim never
+ *  Q1  Summary: "In the bank". (Q1's "kept in <month>" line, Q2's jar and Q3's ask on Plan were taken out in 9.6, the owner's K3:
+ *      "it doesn't make sense at all". Money moved to savings by Q3 stays as the move it was.)
+ *  T   Summary: "Coming back to you", one line that opens (9.6 U2). A friend's share was counted as spent, so their payback raises Left; a work claim never
  *      was, so its money lands in the bank and Left stays. "Got it" writes the payback as Add would (person / settlement).
  *
  * Every figure comes from free-to-spend (or flexReport for a finished month); nothing here works money out again. A screen that
@@ -21,15 +19,13 @@ import { spendsFrom } from './transfers.js';
 import { accountInSpace, activeSpace } from './business.js';
 import { sortAccounts, az } from './list-order.js';
 import { markBillPaid, markBillUnpaid, moveBillPayment, billSources, cardName } from './bill-pay.js';
-import { keptIn, keptMonths, keptAsk, moveKept, answerKept, monthBefore, movedFromKept } from './kept.js';
 import { clockOf, isoLocal } from './frequency.js';
 import { formatRupees } from './format.js';
 import { escapeHtml, escapeAttr } from './ui.js';
 import { displayName } from './views/transactions.js';
-import { todayRows, dayName, num, rupees, still, EASE, MONTHS, at } from './mix.js';
+import { todayRows, dayName, num, rupees, still, EASE, at, dropLine } from './mix.js';
 
 const shortDay = (iso) => at(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const monthName = (key) => MONTHS[Number(key.slice(5, 7)) - 1];
 
 // A figure counts from one amount to another (paise), as the mockup's tween; at once when the phone asks for stillness.
 function tween(el, from, to, fmt = formatRupees, ms = 600) {
@@ -97,56 +93,16 @@ export function mixMoneySummary(root, f, transactions, accounts) {
   const into = intoBank(accounts);
   const back = into ? comingBack(f) : [];
   hero.insertAdjacentHTML('beforeend', '<span class="mx-same" aria-hidden="true">stays the same</span>');
-  const shown = back.slice(0, 5);
-  const html = `${bank != null ? `<div class="mx-bankr"><span><b>In the bank</b><small class="mx-keptl" hidden></small></span>${num(bank, 'mx-bk')}</div><div class="mx-jars" hidden></div>` : ''}${
-    shown.length ? `<h4 class="mx-sh">Coming back to you <small>${num(back.reduce((t, b) => t + b.amount, 0))} in all</small></h4><ul class="mx-lane">${shown
-      .map((b, i) => `<li data-i="${i}"><span class="mx-lnm">${escapeHtml(b.name)}<small>${escapeHtml(b.why)}</small></span><span class="mx-lrt">${num(b.amount)}<button type="button" class="mx-btn mx-got">Got it</button></span></li>`)
-      .join('')}</ul>${back.length > shown.length ? `<p class="mx-more">and ${back.length - shown.length} more on Accounts</p>` : ''}` : ''}<p class="mx-said" aria-live="polite"></p>`;
-  hero.insertAdjacentHTML('afterend', html);
+  if (bank != null) hero.insertAdjacentHTML('afterend', `<div class="mx-bankr"><span><b>In the bank</b></span>${num(bank, 'mx-bk')}</div>`);
+  // 9.6 U2: what is coming back is one line with its total, under "Due this month", that opens to the list with Got it.
+  const lane = back.length ? dropLine('mx-back', `Coming back to you · ${back.length}`, num(back.reduce((t, b) => t + b.amount, 0)), `<ul class="mx-lane">${back
+    .map((b, i) => `<li data-i="${i}"><span class="mx-lnm">${escapeHtml(b.name)}<small>${escapeHtml(b.why)}</small></span>${num(b.amount)}<button type="button" class="mx-got" aria-label="${escapeAttr(`Got it from ${b.name}`)}">Got</button></li>`)
+    .join('')}</ul>`) : '';
+  const after = sum.querySelector('.mx-due, .mx-none') || sum.querySelector('.mx-bankr') || hero;
+  after.insertAdjacentHTML('afterend', `${lane}<p class="mx-said" aria-live="polite"></p>`);
   // "Got it" redraws the screen 2 s later; the line it said stays for a while across that redraw.
   if (lastSaid && Date.now() - lastSaid.at < 8000) sum.querySelector('.mx-said').innerHTML = lastSaid.html;
-  wireKeptLine(sum, today);
-  sum.querySelectorAll('.mx-got').forEach((b) => b.addEventListener('click', () => gotIt(sum, b.closest('li'), shown[Number(b.closest('li').dataset.i)], into, f, today)));
-}
-
-// Q1: the line under "In the bank", and the drop the first time this month's Summary is seen.
-async function wireKeptLine(sum, today) {
-  const line = sum.querySelector('.mx-keptl');
-  if (!line) return;
-  const key = monthBefore(today.slice(0, 7), 1);
-  const kept = await keptIn(key);
-  if (!(kept.total > 0) || !line.isConnected) return;
-  line.innerHTML = `kept in ${monthName(key)}: <span class="mx-num mx-kept">${formatRupees(kept.total)}</span>`;
-  line.hidden = false;
-  const SEEN = 'kawach-mix-kept-seen';
-  let seen = '';
-  try { seen = localStorage.getItem(SEEN) || ''; } catch { /* private window */ }
-  if (seen === key || still()) return;
-  try { localStorage.setItem(SEEN, key); } catch { /* ignore */ }
-  const jars = sum.querySelector('.mx-jars');
-  const pots = kept.rows.slice(0, 3);
-  jars.innerHTML = pots.map((p) => `<div class="mx-jarc"><div class="mx-j"><span class="mx-un" style="height:${Math.min(100, (p.left / p.aside) * 100).toFixed(1)}%"></span><span class="mx-us" style="height:${Math.max(0, 100 - (p.left / p.aside) * 100).toFixed(1)}%"></span></div><b>${escapeHtml(p.label)}</b><span>${num(p.left)} not used</span></div>`).join('');
-  jars.hidden = false;
-  const fig = line.querySelector('.mx-kept');
-  fig.textContent = formatRupees(0);
-  let got = 0;
-  await Promise.all([...jars.querySelectorAll('.mx-un')].map((un, i) => {
-    un.animate([{ height: un.style.height }, { height: '0%' }], { delay: 400 + i * 300, duration: 900, easing: EASE, fill: 'forwards' });
-    return flyTo(un, fig, 'drop', '', 400 + i * 300).then(() => {
-      const from = got;
-      got += pots[i].left;
-      tween(fig, from, got, formatRupees, 400);
-      pulse(fig);
-    });
-  }));
-  // Pots beyond the three shown land at once, so the line ends on the month's whole figure.
-  tween(fig, got, kept.total, formatRupees, 300);
-  const same = sum.querySelector('.mx-same');
-  same?.classList.add('show');
-  setTimeout(() => {
-    same?.classList.remove('show');
-    jars.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400 }).onfinish = () => { jars.hidden = true; };
-  }, 2600);
+  sum.querySelectorAll('.mx-got').forEach((b) => b.addEventListener('click', () => gotIt(sum, b.closest('li'), back[Number(b.closest('li').dataset.i)], into, f, today)));
 }
 
 // The payback as Add writes it: money from a person carries the person (js/people.js: it comes off what they owe, and back onto
@@ -194,65 +150,6 @@ async function gotIt(sum, li, item, into, f, today) {
   if (said) said.innerHTML = words;
   // Then the screen is drawn again from the saved rows, so every figure under the top is the new one too.
   setTimeout(() => window.dispatchEvent(new Event('hv-refresh')), still() ? 600 : 2200);
-}
-
-/* ---------------------------------------------------------------- Plan: Q2 and Q3 */
-
-export async function mixKept(root) {
-  const plan = root.querySelector('.mx-plan');
-  if (!plan || root.querySelector('.mx-keptp')) return;
-  const holder = document.createElement('section');
-  holder.className = 'mx-keptp';
-  holder.hidden = true;
-  holder.setAttribute('aria-label', 'Kept from set-aside');
-  plan.after(holder);
-  const [months, ask, transactions] = await Promise.all([keptMonths(3), keptAsk(), getAll('transactions')]);
-  const moved = movedFromKept(transactions);
-  const withKept = months.filter((m) => m.total > 0);
-  if (!holder.isConnected || (!withKept.length && !moved && !ask)) return;
-  // A full jar is one whole month's set-aside kept (the biggest month's), or everything kept when that is more, so the layers never
-  // spill over; every month with something kept shows as a layer.
-  const cap = Math.max(1, ...months.map((m) => m.aside || 0), months.reduce((s, m) => s + m.total, 0));
-  const layer = (m) => (m.total > 0 ? Math.max(4, Math.min(100, (m.total / cap) * 100)) : 0);
-  const total = months.reduce((s, m) => s + m.total, 0);
-  const first = withKept[0];
-  // Into: a plain savings account first (one with no kind such as FD or PPF set), since a deposit usually takes no top-ups.
-  const plain = ask && (ask.savings.find((a) => !a.savingsKind || a.savingsKind === 'Other') || az(ask.savings, 'label')[0]);
-  const pick = (list, cls, word) => (list.length > 1 ? `<label class="mx-from">${word} <select class="${cls}">${az(list, 'label').map((a) => `<option value="${escapeAttr(a.id)}"${plain && a.id === plain.id ? ' selected' : ''}>${escapeHtml(a.label)}</option>`).join('')}</select></label>` : '');
-  holder.innerHTML = `<h4 class="mx-sh">Kept from set-aside <small>stayed in the bank</small></h4>${
-    ask ? `<div class="mx-ask"><p>${num(ask.amount)} of last month's set-aside money was not used. It is in your bank. Move it to savings?</p>${pick(ask.banks, 'mx-askfrom', 'From')}${pick(ask.savings, 'mx-askto', 'Into')}<div class="mx-row2"><button type="button" class="mx-btn fill mx-mv">Move it</button><button type="button" class="mx-btn mx-kp">Keep it in the bank</button></div></div>` : ''}${
-    withKept.length ? `<div class="mx-big"><div class="mx-bj" aria-hidden="true">${months.map((m, i) => `<span class="l${i + 3 - months.length}" style="height:${layer(m).toFixed(1)}%"></span>`).join('')}</div><ul class="mx-bl">${months
-      .map((m, i) => `<li${i === months.length - 1 ? ' class="new"' : ''}><span>${monthName(m.key)}</span>${num(m.total)}</li>`)
-      .join('')}<li class="tot"><span>Kept since ${monthName(first.key)}</span>${num(total)}</li></ul></div>` : ''}
-    <div class="mx-pot"><span><b>Savings</b><small>moved from set-aside</small></span>${num(moved, 'mx-sv')}</div>
-    <p class="mx-said" aria-live="polite"></p>`;
-  holder.hidden = false;
-  const top = holder.querySelector('.mx-bj span:last-child');
-  if (top && !still()) top.animate([{ height: '0%' }, { height: top.style.height }], { duration: 900, easing: EASE });
-  if (!ask) return;
-  const box = holder.querySelector('.mx-ask');
-  const said = holder.querySelector('.mx-said');
-  const gone = () => { if (still()) box.remove(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = () => box.remove(); };
-  holder.querySelector('.mx-mv').addEventListener('click', async (e) => {
-    // read before the first await: the event's currentTarget is empty by then
-    const btn = e.currentTarget;
-    box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    const fromId = holder.querySelector('.mx-askfrom')?.value || ask.banks[0].id;
-    const toId = holder.querySelector('.mx-askto')?.value || plain.id;
-    const done = await moveKept({ key: ask.key, amount: ask.amount, fromId, toId });
-    if (!done) { said.textContent = 'Nothing moved.'; return; }
-    const pot = holder.querySelector('.mx-pot');
-    await flyTo(btn || box, pot.querySelector('.mx-sv'), 'fig', `+${formatRupees(ask.amount)}`);
-    tween(pot.querySelector('.mx-sv'), moved, moved + ask.amount);
-    pulse(pot);
-    gone();
-    said.innerHTML = `Moved ${num(ask.amount)}: out of the bank, into savings.`;
-  });
-  holder.querySelector('.mx-kp').addEventListener('click', async () => {
-    await answerKept(ask.key, 'kept');
-    gone();
-    said.textContent = 'Kept in the bank. Nothing moved.';
-  });
 }
 
 /* ---------------------------------------------------------------- Add: E */
