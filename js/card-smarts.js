@@ -32,15 +32,73 @@ export function daysToPay(statementDayOfMonth, periodEnd, dueDate, today) {
   if (!statementDayOfMonth || !periodEnd || !dueDate || !today) return null;
   const grace = days(periodEnd, dueDate);
   if (!(grace > 0 && grace < 60)) return null;
+  return days(today, nextStatement(statementDayOfMonth, today)) + grace;
+}
+
+/* The statement that closes on or after `today` (today's own on the statement day); a statement day past a month's end closes
+ * on its last day. */
+export function nextStatement(statementDayOfMonth, today) {
+  if (!statementDayOfMonth || !today) return null;
   const [y, m] = today.split('-').map(Number);
   const close = (yy, mm) => {
     const last = new Date(yy, mm, 0).getDate(); // mm is 1-12 here: day 0 of the next month is this month's last day
-    const d = new Date(yy, mm - 1, Math.min(statementDayOfMonth, last), 12);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return iso(new Date(yy, mm - 1, Math.min(statementDayOfMonth, last), 12));
   };
-  let statement = close(y, m);
-  if (statement < today) statement = m === 12 ? close(y + 1, 1) : close(y, m + 1);
-  return days(today, statement) + grace;
+  const statement = close(y, m);
+  return statement >= today ? statement : m === 12 ? close(y + 1, 1) : close(y, m + 1);
+}
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/* 9.8 U1 (owner's pick, 6 Dec 2026): how lenders read the share of a card's limit in use, a common rule of thumb (CIBIL does
+ * not publish its formula): 1 up to 10%, 2 up to 30% (the safe cap), 3 up to 50%, 4 above. Null with no share known. */
+export const SAFE_USE = 30;
+export function useBand(pct) {
+  if (pct == null) return null;
+  return pct <= 10 ? 1 : pct <= SAFE_USE ? 2 : pct <= 50 ? 3 : 4;
+}
+/* The share of the limit used, in whole percent, as every screen shows it. Null with no limit typed. */
+export function usePct(limit, owed) {
+  const use = limitUse(limit, owed);
+  return use ? Math.round((use.used / use.limit) * 100) : null;
+}
+
+/* 9.8 P1: what a card's statement reports is what it owes on the statement day, so a card above 30% used says, from 5 days
+ * before that day, how much to pay by the day before for the statement to show 30% or less (rounded up to ₹100). The bill
+ * itself is not due: this only lowers what is reported. Null when at or under 30%, with no limit or statement day, more than
+ * 5 days before, or on the statement day itself (too late). Paise in, paise out. */
+export function payToReport(limit, owed, statementDayOfMonth, today) {
+  const pct = usePct(limit, owed);
+  if (pct == null || pct <= SAFE_USE || !statementDayOfMonth || !today) return null;
+  const statement = nextStatement(statementDayOfMonth, today);
+  const left = days(today, statement);
+  if (left < 1 || left > 5) return null;
+  const amount = Math.ceil((owed - (limit * SAFE_USE) / 100) / 10000) * 10000;
+  const by = new Date(`${statement}T12:00`);
+  by.setDate(by.getDate() - 1);
+  return { amount, by: iso(by), statement, pct, after: usePct(limit, owed - amount) };
+}
+
+/* 9.8 O3: how many cards and loans are new in the six months to `today`: a loan whose first EMI falls in them, or a card or loan
+ * added to the app in them once the app had been in use a month (`appFrom`, the day it first ran; what is added while setting
+ * up was there already, so it is not counted). Accounts added before 8.16 carry no `addedAt` and never count. */
+export function newCredit(accounts, today, appFrom) {
+  const from = new Date(`${today}T12:00`);
+  from.setMonth(from.getMonth() - 6);
+  const since = iso(from);
+  const settled = appFrom ? new Date(`${appFrom}T12:00`) : null;
+  if (settled) settled.setDate(settled.getDate() + 30);
+  const settledOn = settled ? iso(settled) : null;
+  return (accounts || []).filter((a) => {
+    if (a.type !== 'card' && a.type !== 'loan') return false;
+    if (a.type === 'loan' && a.loan?.startMonth && a.loan.startMonth >= since.slice(0, 7) && a.loan.startMonth <= today.slice(0, 7)) return true;
+    const added = a.addedAt ? iso(new Date(a.addedAt)) : null;
+    return Boolean(added && settledOn && added >= since && added >= settledOn && added <= today);
+  }).length;
+}
+/* Whether the add form says it (this one would be the third): only once the app has been in use a month. */
+export function manyNewCredit(accounts, today, appFrom) {
+  if (!appFrom || days(appFrom, today) < 30) return false;
+  return newCredit(accounts, today, appFrom) >= 2;
 }
 
 /* The words for an unpaid bill: pay it all by the due date to avoid interest. Null when

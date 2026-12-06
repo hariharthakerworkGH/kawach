@@ -21,7 +21,7 @@ import { showToast } from './toast.js';
 import { comingUp } from './views/summary-looks.js';
 import { displayName } from './views/transactions.js';
 import { computeFreeToSpend } from './free-to-spend.js';
-import { limitUse, daysToPay } from './card-smarts.js';
+import { limitUse, daysToPay, usePct, useBand, payToReport, SAFE_USE } from './card-smarts.js';
 
 const KEY = 'kawach-mix';
 const TAPS = 7;
@@ -325,9 +325,11 @@ const walletTap = (open) => (open ? `<span>${shownCard ? 'Tap the card again to 
 /* cards: [{ account, standing, bill, day }] in the order Haven lists them (day: the statement day, account-metrics statementDay);
  * root: the screen it goes in.
  * 9.7 C3 + D3 (owner's picks, 6 Dec 2026): each edge says how many days a spend made today gets before it is paid (the next
- * statement's due day, card-smarts daysToPay) and the wallet goes most days first; the card with the most days that is not over 70%
- * used says "use today"; the bill's date becomes how many days are left to pay it, on the same line under the name; a hairline
- * shows how much of the limit is used (the edge's own figure against the typed limit), red past 70%. A card with no statement
+ * statement's due day, card-smarts daysToPay) and the wallet goes most days first; the card with the most days that is not over 30%
+ * used says "use today" (9.8 U1; 70% before); the bill's date becomes how many days are left to pay it, on the same line under
+ * the name; a hairline shows how much of the limit is used (the edge's own figure against the typed limit) in the colour of its
+ * band (9.8 U1: green to 10%, plain to 30%, yellow to 50%, red above), and above 30% the edge says "41% used"; from 5 days
+ * before its statement such a card also says what to pay by the day before (9.8 P1, payToReport). A card with no statement
  * read yet, or no limit typed, shows only what is known, and keeps its place after the cards that have days. */
 export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null) {
   if (root !== walletRoot) { walletRoot = root; walletOpen = false; shownCard = null; }
@@ -342,26 +344,35 @@ export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null)
     const owed = c.standing ? c.standing.owed + (c.standing.unpaid || 0) : 0;
     const use = limitUse(c.account.creditLimit, owed);
     const due = c.bill && !c.bill.paid && c.bill.amount > 0 && c.bill.dueDate ? c.bill : null;
+    const pct = use ? usePct(c.account.creditLimit, owed) : null;
     return { ...c, ink: CARD_INKS[i % CARD_INKS.length], owed, due, billIn: due ? daysFrom(today, due.dueDate) : null,
-      pct: use ? Math.round((use.used / use.limit) * 100) : null, free: daysToPay(c.day, c.account.statementPeriodEnd, c.account.statementDueDate, today) };
+      pct, band: useBand(pct), pay: payToReport(c.account.creditLimit, owed, c.day, today),
+      free: daysToPay(c.day, c.account.statementPeriodEnd, c.account.statementDueDate, today) };
   });
   rows.sort((a, b) => (b.free ?? -1) - (a.free ?? -1)); // most days first; cards with none keep Haven's order, last
   const known = rows.filter((r) => r.free != null);
-  const best = known.length > 1 ? known.find((r) => r.pct == null || r.pct <= 70) : null;
+  // 9.8 U1: "use today" only goes to a card at or under 30% used (it was 70%), so the day's spending never pushes one past it
+  const best = known.length > 1 ? known.find((r) => r.pct == null || r.pct <= SAFE_USE) : null;
   const tall = rows.some((r) => r.free != null || r.due || r.pct != null);
   const total = rows.reduce((t, r) => t + r.owed, 0);
   const faces = rows.map((r, i) => {
-    const { account, owed, due, billIn, pct, free } = r;
+    const { account, owed, due, billIn, pct, band, pay, free } = r;
     const name = account.label || 'Card';
     // 9.6 F1: a name that already ends in the card's number ("UPI 1234") does not repeat it as "•• 1234"
     const end = account.last4 && !new RegExp(`${String(account.last4).replace(/\D/g, '')}\\s*$`).test(name) ? account.last4 : '';
-    const pills = (free != null ? `<span class="mx-wp${r === best ? ' use' : ''}">${free} ${free === 1 ? 'day' : 'days'}${r === best ? ' · use today' : ''}</span>` : '')
-      + (due ? `<span class="mx-wp${billIn <= 5 ? ' hot' : ''}">${billWords(billIn)}</span>` : '');
+    // 9.8 U1 + P1: above 30% the edge says the share in its band's colour, and from 5 days before the statement what to pay. One
+    // edge cannot hold them all at 320 (days, bill, share and pay tag), so the pay tag stands in for the share (both say the card
+    // is above 30%, the line keeps its colour, a screen reader hears both), and with a bill due as well the days give way.
+    const pills = (free != null && !(pay && due) ? `<span class="mx-wp${r === best ? ' use' : ''}">${free} ${free === 1 ? 'day' : 'days'}${r === best ? ' · use today' : ''}</span>` : '')
+      + (due ? `<span class="mx-wp${billIn <= 5 ? ' hot' : ''}">${billWords(billIn)}</span>` : '')
+      + (pct > SAFE_USE && !pay ? `<span class="mx-wp b${band}">${pct}% used</span>` : '')
+      + (pay ? `<span class="mx-wp pay">pay ${rupees(pay.amount)} by ${shortDay(pay.by)}</span>` : '');
     const said = `${name}, ${rupees(owed)} owed now${free != null ? `, a spend today is paid in ${free} days${r === best ? ', the one to use today' : ''}` : ''}`
-      + `${due ? `, ${billWords(billIn)} (${shortDay(due.dueDate)})` : ''}${pct != null ? `, ${pct}% of its limit used` : ''}. Tap for its bill and details`;
+      + `${due ? `, ${billWords(billIn)} (${shortDay(due.dueDate)})` : ''}${pct != null ? `, ${pct}% of its limit used${pct > SAFE_USE ? ', lenders like under 30%' : ''}` : ''}`
+      + `${pay ? `. Pay ${rupees(pay.amount)} by ${shortDay(pay.by)} and its statement on ${shortDay(pay.statement)} shows ${pay.after}% used` : ''}. Tap for its bill and details`;
     return `<button type="button" class="mx-wc" data-g="card" style="--c:${r.ink};top:${i * (walletOpen ? WAL_OPEN : tall ? WAL_TALL : WAL_SHUT)}px" data-id="${escapeAttr(account.id)}" aria-label="${escapeAttr(said)}"${walletOpen ? '' : ' inert'}><span class="mx-wnm">${escapeHtml(name)}</span>${num(owed)}`
       + `${end || pills ? `<span class="mx-wtg">${end ? `<span class="mx-we">•• ${escapeHtml(end)}</span>` : ''}${pills}</span>` : ''}`
-      + `${pct != null ? `<span class="mx-wub${pct > 70 ? ' hi' : ''}" aria-hidden="true"><i style="width:${Math.min(100, pct)}%"></i></span>` : ''}</button>`;
+      + `${pct != null ? `<span class="mx-wub b${band}" aria-hidden="true"><i style="width:${Math.min(100, pct)}%"></i></span>` : ''}</button>`;
   });
   // the bill the line names: the soonest one still to pay
   const next = cards.map((c) => c.bill).filter((b) => b && !b.paid && b.amount > 0 && b.dueDate).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))[0];

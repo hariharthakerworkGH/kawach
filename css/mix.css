@@ -225,7 +225,14 @@ html:root[data-skin="mix"] .mx-wp.use { background: #e9b45c; color: #1c1c1e; }
 html:root[data-skin="mix"] .mx-wp.hot { background: #f08a72; color: #1c1c1e; }
 html:root[data-skin="mix"] .mx-wub { position: absolute; left: 14px; right: 14px; top: 49px; height: 3px; border-radius: 2px; background: #ffffff2e; }
 html:root[data-skin="mix"] .mx-wub i { display: block; height: 100%; border-radius: 2px; background: #e9b45c; }
-html:root[data-skin="mix"] .mx-wub.hi i { background: #f08a72; }
+/* 9.8 U1: the used line in its band's colour, and the share's pill above 30% (mockups/9.8-cibil); P1's pay tag is the light one */
+html:root[data-skin="mix"] .mx-wub.b1 i { background: #8fd6a8; }
+html:root[data-skin="mix"] .mx-wub.b2 i { background: #e9e2d0; }
+html:root[data-skin="mix"] .mx-wub.b3 i { background: #f2c14e; }
+html:root[data-skin="mix"] .mx-wub.b4 i { background: #ff7a66; }
+html:root[data-skin="mix"] .mx-wp.b3 { background: #f2c14e; color: #1c1c1e; }
+html:root[data-skin="mix"] .mx-wp.b4 { background: #ff7a66; color: #1c1c1e; }
+html:root[data-skin="mix"] .mx-wp.pay { background: #f3ead8; color: #1c1c1e; }
 /* a narrow phone has no room for the ending beside two tags; the name, the open card and its label still say which card it is */
 @media (max-width: 360px) { html:root[data-skin="mix"] .mx-wtg:has(.mx-wp) .mx-we { display: none; } }
 html:root[data-skin="mix"] .mx-wal:not(.open) .mx-wnm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

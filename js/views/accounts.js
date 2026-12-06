@@ -25,7 +25,7 @@ import { sortAccounts, sortPicker, flipOrder, az, azWords } from '../list-order.
 import { displayName, newestFirst } from './transactions.js';
 import { moveWord } from '../transfers.js';
 import { cushion, cushionRows } from '../goals.js';
-import { limitUse, bestDay, payBy } from '../card-smarts.js';
+import { limitUse, bestDay, payBy, newCredit, manyNewCredit } from '../card-smarts.js';
 import { escapeHtml, escapeAttr, emptyState, moneyTone, shapeLike } from '../ui.js';
 // NEW for the bill-payment panel: reading a pasted bank SMS or email, and
 // saying what happened.
@@ -63,6 +63,8 @@ let profile = { main: 'salary', business: false, businesses: [] };
 let space = 'home';
 // The salary day from Plan: a month's PF is not counted before its pay (js/pf.js). Read afresh on every draw.
 let payDay = null;
+// 9.8 O3: cards and loans new in the last six months when there are two or more (the add form then says so), else 0
+let newCreditN = 0;
 // Accounts opened to show their latest payments, kept while the app is open
 // so a redraw (Edit, Reorder, a sync) doesn't fold them shut.
 const opened = new Set();
@@ -106,6 +108,10 @@ export async function render(container) {
   profile = { ...who, hasPf: accounts.some((a) => a.type === 'pf') };
   space = await activeSpace();
   payDay = await getSetting('salaryDay', null);
+  // 9.8 O3: how many cards and loans are new in six months, for the add form's one quiet line (cashRuleFrom: the day the app
+  // first ran on this phone, so what is added while setting up is not counted)
+  const appFrom = await getSetting('cashRuleFrom', null);
+  newCreditN = manyNewCredit(accounts, isoLocal(new Date()), appFrom) ? newCredit(accounts, isoLocal(new Date()), appFrom) : 0;
   // NEW (5.13): what is owed on cards and on loans, beside the money in the
   // banks. The same figures Summary shows, from the same calculation, so the
   // two screens can never disagree; Home's only, as that calculation is.
@@ -570,6 +576,13 @@ function accountForm(account, transactions, allAccounts = [], importBatches = []
         <input type="number" class="af-limit" inputmode="numeric" min="0" step="1" value="${a.creditLimit ? Math.round(a.creditLimit / 100) : ''}" placeholder="150000">
         <span class="muted-note">Shows how much of it is free.</span>
       </label>
+      ${
+        // 9.8 O3: adding a third new card or loan within six months says so once, quietly; nothing stops the save. Mix only
+        // (owner, 6 Dec 2026: "the new update should be The Mix only", Haven stays where it is)
+        !account && newCreditN >= 2 && mixOn()
+          ? `<p class="muted-note af-newcredit" ${['card', 'loan'].includes(a.type) ? '' : 'hidden'}>This would be your <b>${['third', 'fourth', 'fifth'][newCreditN - 2] || 'next'} new card or loan in 6 months</b>. Each application is a check on your credit report; many close together can lower a score for a while.</p>`
+          : ''
+      }
       <div class="field af-perks-field" ${a.type === 'card' ? '' : 'hidden'}>
         <span>Earns most on <span class="muted">(optional)</span></span>
         <div class="af-perk-rows">${(Array.isArray(a.perks) && a.perks.length ? a.perks : [null]).map(perkRowHtml).join('')}</div>
@@ -684,6 +697,8 @@ function wireForm(form, container, accounts, transactions) {
       cycleField.hidden = type !== 'card';
       limitField.hidden = type !== 'card';
       perksField.hidden = type !== 'card';
+      const credit = form.querySelector('.af-newcredit');
+      if (credit) credit.hidden = !['card', 'loan'].includes(type);
       spendingField.hidden = type !== 'bank';
       if (businessField) businessField.hidden = !['bank', 'card', 'cash'].includes(type);
       loanFields.hidden = type !== 'loan';
@@ -745,6 +760,8 @@ function wireForm(form, container, accounts, transactions) {
     const account = {
       ...(existing || {}),
       id: existing ? existing.id : newId(),
+      // 9.8 O3: when it was added, so a run of new cards and loans can be noticed (kept as it was on an edit)
+      ...(existing ? {} : { addedAt: new Date().toISOString() }),
       label,
       type,
       perks: type === 'card' && typedPerks.perks && typedPerks.perks.length ? typedPerks.perks : undefined,
