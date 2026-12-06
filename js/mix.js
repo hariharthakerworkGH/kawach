@@ -14,11 +14,12 @@
  * worked out again here, only laid out.
  */
 
-import { formatRupees } from './format.js';
+import { formatRupees, shortRupees } from './format.js';
 import { escapeHtml, escapeAttr } from './ui.js';
 import { isoLocal } from './frequency.js';
 import { showToast } from './toast.js';
-import { comingUp } from './views/summary-looks.js';
+import { comingUp, keptItems, tideMood, tideSvg, topFigures } from './views/summary-looks.js';
+import { asShown } from './renewal-moves.js';
 import { displayName } from './views/transactions.js';
 import { computeFreeToSpend } from './free-to-spend.js';
 import { limitUse, daysToPay, usePct, useBand, payToReport, SAFE_USE } from './card-smarts.js';
@@ -183,8 +184,24 @@ export function mixSummary(f, transactions, accounts, { past = false } = {}) {
   const monthName = MONTHS[at(f.cycleKey || today).getMonth()];
   const over = f.free < 0;
   const label = past ? (over ? `${monthName} went over budget by` : `${monthName} ended with this left`) : over ? `Over budget in ${monthName}` : `Left to spend in ${monthName}`;
-  const hero = `<div class="mx-hero${over ? ' is-over' : ''}"><small>${label}</small><b class="mx-hf mx-num" data-v="${Math.round(Math.abs(f.free) / 100)}">${rupees(f.free)}</b>${
-    !past && !over && f.daysToClose > 0 ? `<span class="mx-hd">${num(f.perDay)} a day for the last ${f.daysToClose} ${f.daysToClose === 1 ? 'day' : 'days'}</span>` : `<span class="mx-hd">${num(Math.max(0, f.spentThisCycle || 0))} spent of ${num(f.limit || 0)}</span>`}</div>`;
+  const x = topFigures(f);
+  const spentOf = `${num(x.spent)} spent of ${num(f.limit || 0)}`;
+  // 9.10 (owner's picks on mockups/9.10-mix-compact, 6 Dec 2026): B, what is spent of the budget on a line of its own under the
+  // day's amount (Haven's Spent and Budget); E, a finished month says under or over budget on the same line as its spending.
+  const hd = !past && !over && f.daysToClose > 0
+    ? `<span class="mx-hd">${num(f.perDay)} a day for the last ${f.daysToClose} ${f.daysToClose === 1 ? 'day' : 'days'}</span><span class="mx-hd mx-hd2">${spentOf}</span>`
+    : `<span class="mx-hd">${spentOf}${past ? `<span class="mx-nw"> · ${over ? 'over' : 'under'} budget</span>` : ''}</span>`;
+  // 9.10 C: Haven's shield, small, in the hero's top corner: the water at what is left of the budget, its colour the month's mood.
+  // It only shows; it is not dragged, and the "today you kept" line is not drawn with it (owner: "don't add today you kept").
+  let shield = '';
+  if (!past) {
+    const [mood, word] = tideMood(x, over);
+    const lvl = x.limit > 0 ? Math.max(0, Math.min(1, x.left / x.limit)) : 0;
+    shield = `<div class="mx-shd"><div class="tide" data-mood="${mood}" style="--lvl:${lvl.toFixed(3)}" role="img" aria-label="${escapeAttr(word)}">${tideSvg(lvl, 0)}</div></div>`;
+  }
+  // a figure in lakhs is drawn a size smaller, so it never runs under the shield at 320
+  const long = !past && rupees(f.free).length > 8 ? ' mx-long' : '';
+  const hero = `<div class="mx-hero${over ? ' is-over' : ''}${long}"><small>${label}</small><b class="mx-hf mx-num" data-v="${Math.round(Math.abs(f.free) / 100)}">${rupees(f.free)}</b>${hd}${shield}</div>`;
   const k = kolamParts(past ? { ...f, daysToClose: 1 } : f);
   // Earlier / Later step through the months as Haven's arrows do: they press those arrows (hidden with Haven's hero), so the
   // months offered, the slide and the redraw are Haven's own.
@@ -204,13 +221,21 @@ export function mixSummary(f, transactions, accounts, { past = false } = {}) {
   const due = comingUp(f);
   // 9.6 U2: what is still to pay is one line with its total that opens to the list (was a card of two-line rows).
   const bills = due.length ? dropLine('mx-due', `Due this month · ${due.length}`, num(due.reduce((t, c) => t + c.amount, 0)), `<ul class="mx-fz">${dueRows(f, today)}</ul>`) : '<p class="mx-none">Nothing left to pay this month.</p>';
+  // 9.10 B: what is kept back, one line under the bills that opens to each set-aside with something left (Haven's Kept back list
+  // and total, keptItems and asShown, so the two looks never say two things)
+  const keptLeft = keptItems(f).left;
+  const keptTotal = keptLeft.reduce((s, t) => s + t.left, 0);
+  const kept = keptTotal > 0 ? dropLine('mx-kept', `Kept back · ${keptLeft.length}`, num(keptTotal), `<ul class="mx-fz">${keptLeft.map((line) => {
+    const t = asShown(line, f.slices);
+    return `<li><span class="mx-lnm">${escapeHtml(t.label)}<small>of ${rupees(t.amount)}</small></span><span class="mx-num">${rupees(t.left)} ${t.left < 0 ? 'over' : 'left'}</span></li>`;
+  }).join('')}</ul>`) : '';
   const kolam = week;
   const rows = todayRows(transactions, accounts, today);
   const shown = rows.slice(0, 5);
   const slip = `<h4 class="mx-sh">Today</h4><div class="mx-slot"></div><div class="mx-rw"><div class="mx-rc"><p class="mx-rt">${dayName(today)}</p>${
     shown.length ? `<ul>${shown.map((r) => `<li><span>${escapeHtml(r.name)}${r.where ? `<small>${escapeHtml(r.where)}</small>` : ''}</span>${num(r.amount)}</li>`).join('')}</ul>${rows.length > shown.length ? `<p class="mx-more">and ${rows.length - shown.length} more</p>` : ''}` : '<p class="mx-empty">Nothing paid out yet today.</p>'}
     <p class="mx-rtot"><span>Paid today</span>${num(rows.reduce((t, r) => t + r.amount, 0))}</p></div></div>`;
-  return `<section class="mx-sum" aria-label="This month" data-share="${Math.round(k.share)}">${hero}${kolam}${bills}${slip}</section>`;
+  return `<section class="mx-sum" aria-label="This month" data-share="${Math.round(k.share)}">${hero}${kolam}${bills}${kept}${slip}</section>`;
 }
 
 /* Taps and the arrival. The arrival plays once a session for a month and budget (as Haven's figure rolls once), so a redraw after
@@ -218,6 +243,11 @@ export function mixSummary(f, transactions, accounts, { past = false } = {}) {
 export function wireMixSummary(root, f, { past = false } = {}) {
   const sum = root.querySelector('.mx-sum');
   if (!sum) return;
+  // 9.9 A: Haven's month chart (slide along it to read a day) opens inside the month's line, under its top row. It is Haven's own
+  // chart moved, not drawn again, so its figures and its slide (js/haven-ui.js, wired on the whole screen) stay Haven's.
+  const chart = !past && root.querySelector('.hv-rise .lg-chartbox');
+  const mtop = sum.querySelector('.mx-mon .mx-mtop');
+  if (chart && mtop) mtop.after(chart);
   const k = kolamParts(past ? { ...f, daysToClose: 1 } : f);
   sum.querySelectorAll('.mx-step').forEach((b) => {
     const arrow = root.querySelector(b.dataset.step === '-1' ? '#sum-month-prev' : '#sum-month-next');
@@ -430,6 +460,11 @@ function buildTiles(acc, root) {
 export function wireMixAccounts(root) {
   const acc = root.querySelector('.mx-acc');
   if (!acc) return;
+  // 9.10 G: what you hold and what you owe in one line at the top (Haven's own two figures, its #hv-hold, in lakhs as Haven says them)
+  const holdBox = root.querySelector('#hv-hold');
+  if (holdBox && !acc.querySelector('.mx-hold')) {
+    acc.insertAdjacentHTML('afterbegin', `<div class="mx-hold"><span>You hold <b class="mx-num">${shortRupees(Number(holdBox.dataset.hold) || 0)}</b></span><span>You owe <b class="mx-num owe">${shortRupees(Number(holdBox.dataset.owe) || 0)}</b></span></div>`);
+  }
   // 9.6 F4: Add account, Import and the order in one quiet row under the accounts (Haven draws two big buttons and a row of its own);
   // the order, its arrow and Reorder move as one piece, so the arrow never wraps away from its order
   const btns = root.querySelector('.lg-accbtns');
@@ -665,6 +700,21 @@ export function wireMixPlan(root) {
   plan.addEventListener('keydown', (e) => {
     const t = e.target.closest('.mx-fp');
     if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(t.closest('[data-view]'), t.dataset.i); }
+  });
+  // 9.10 F: the month's three figures (Paid, To pay, Kept aside) as one strip that filters the list below. Haven's "This month" box
+  // is hidden under Mix; a tap presses its own key, so the figures and the filter are Haven's, and the strip shows which is on.
+  const keys = [...root.querySelectorAll('[data-hv-box] .hv-sum__keys button[data-f]')];
+  if (!keys.length || plan.querySelector('.mx-pkeys')) return;
+  const DOT = { paid: 'var(--lg-ok)', topay: 'var(--lg-amber)', aside: 'var(--lg-ink)' };
+  const strip = `<div class="mx-pkeys" role="group" aria-label="This month: tap a figure to list only those costs">${keys.map((k) => `<button type="button" data-pf="${escapeAttr(k.dataset.f)}" aria-pressed="false"><span><i style="background:${DOT[k.dataset.f] || 'var(--lg-ink)'}"></i>${escapeHtml(k.querySelector('span')?.textContent.trim() || '')}</span><span class="mx-num">${escapeHtml(k.querySelector('b')?.textContent.trim() || '')}</span></button>`).join('')}</div>`;
+  // the bar shows it over "To spend", as 9.10 drew it; the flower, which says what is left in its centre, under the drawing
+  plan.querySelector('[data-view="bar"] .mx-ptot')?.insertAdjacentHTML('beforebegin', strip);
+  plan.querySelector('[data-view="flower"]')?.insertAdjacentHTML('beforeend', strip);
+  plan.addEventListener('click', (e) => {
+    const b = e.target.closest('.mx-pkeys button');
+    if (!b) return;
+    keys.find((k) => k.dataset.f === b.dataset.pf)?.click();
+    plan.querySelectorAll('.mx-pkeys button').forEach((x) => x.setAttribute('aria-pressed', String(Boolean(keys.find((k) => k.dataset.f === x.dataset.pf)?.classList.contains('on')))));
   });
 }
 

@@ -54,6 +54,16 @@ html:root[data-skin="mix"] .mx-hero .mx-hf { display: block; font-size: min(54px
 html:root[data-skin="mix"][data-colour="haven-day"] .mx-hero.is-over .mx-hf { color: #f6b8a8; }
 html:root[data-skin="mix"][data-colour="haven-night"] .mx-hero.is-over .mx-hf { color: #9c3426; }
 html:root[data-skin="mix"] .mx-hero .mx-hd { font-size: 15px; }
+/* 9.10 (owner's picks on mockups/9.10-mix-compact): B the spent line, E "· under budget" kept whole, C Haven's shield in the corner */
+html:root[data-skin="mix"] .mx-hero .mx-hd2 { display: block; margin-top: 2px; }
+html:root[data-skin="mix"] .mx-nw { white-space: nowrap; }
+html:root[data-skin="mix"] .mx-shd { position: absolute; right: 16px; top: 16px; width: 52px; height: 60px; overflow: hidden; }
+html:root[data-skin="mix"] .mx-shd .tide { position: static; width: 52px; height: 60px; margin: 0; }
+/* no glow (the box would cut it into a square), and the outline in the hero's own text colour: white on the day look's dark hero as
+   9.10 drew it, dark on the night look's light hero, where Haven's white line did not show */
+html:root[data-skin="mix"] .mx-shd .tide svg { width: 100%; height: 100%; filter: none; }
+html:root[data-skin="mix"] .mx-shd .tide .sh-line { fill: color-mix(in srgb, var(--lg-bg) 6%, transparent); stroke: color-mix(in srgb, var(--lg-bg) 55%, transparent); }
+html:root[data-skin="mix"] .mx-hero.mx-long .mx-hf { font-size: min(44px, 12.5cqi); }
 
 /* the kolam */
 html:root[data-skin="mix"] .mx-kw { position: relative; }
@@ -105,6 +115,8 @@ html:root[data-skin="mix"] .mx-mtop { display: flex; justify-content: space-betw
 html:root[data-skin="mix"] .mx-mtop small { font-size: 13px; color: var(--lg-ink2); }
 html:root[data-skin="mix"] .mx-mtop .mx-mnav { display: inline-flex; gap: 6px; }
 html:root[data-skin="mix"] .mx-mon .mx-kw { margin-top: 6px; }
+/* 9.9 A: Haven's month chart inside the month's line */
+html:root[data-skin="mix"] .mx-mon .lg-chartbox { margin: 6px 0 14px; }
 
 /* the bills still due and the money coming back, one line each: the name over its date, the amount, a round button */
 html:root[data-skin="mix"] :is(.mx-fz, .mx-lane) { list-style: none; margin: 0; padding: 0; }
@@ -300,6 +312,13 @@ html:root[data-skin="mix"] .mx-gsel li small { color: var(--lg-ink2); font-size:
 html:root[data-skin="mix"] .mx-ptot { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: var(--lg-ink); color: var(--lg-bg); }
 html:root[data-skin="mix"] .mx-ptot small { display: block; font-size: 13px; opacity: .85; }
 html:root[data-skin="mix"] .mx-ptot > .mx-num { font-size: 28px; font-weight: 750; letter-spacing: -.03em; }
+/* 9.10 F: Paid, To pay and Kept aside as one strip of three that filters the list */
+html:root[data-skin="mix"] .mx-pkeys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; border: 1.5px solid var(--mx-rule); border-radius: 12px; overflow: hidden; }
+html:root[data-skin="mix"] .mx-pkeys button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; margin: 0; padding: 5px 10px; border: 0; border-radius: 0; background: none; color: inherit; font: 12.5px Geist, sans-serif; text-align: left; white-space: nowrap; box-shadow: none; }
+html:root[data-skin="mix"] .mx-pkeys button + button { border-left: 1px solid var(--mx-rule); }
+html:root[data-skin="mix"] .mx-pkeys button[aria-pressed="true"] { background: var(--lg-s2); box-shadow: inset 0 -2.5px 0 var(--lg-ink); }
+html:root[data-skin="mix"] .mx-pkeys i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; }
+html:root[data-skin="mix"] .mx-pkeys .mx-num { font-size: 14px; font-weight: 700; }
 /* P3: six named petals */
 html:root[data-skin="mix"] .mx-flw2 { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto; }
 html:root[data-skin="mix"] .mx-fp { cursor: pointer; }
@@ -375,6 +394,13 @@ html:root[data-skin="mix"] .mx-same.show { opacity: 0.9; }
 html:root[data-skin="mix"] .mx-bankr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: var(--lg-s2); }
 html:root[data-skin="mix"] .mx-bankr b { display: block; font-size: 15px; }
 html:root[data-skin="mix"] .mx-bankr > .mx-num { font-size: 20px; font-weight: 700; }
+/* 9.10 D: over budget, what would stay in the bank after bills and the next pay, one small line under the whole row */
+html:root[data-skin="mix"] .mx-bankr.has-spare { flex-wrap: wrap; row-gap: 0; }
+html:root[data-skin="mix"] .mx-spare { flex: 0 0 100%; display: block; font-size: 13px; color: var(--lg-ink2); }
+/* 9.10 G: what you hold and what you owe, one line at the top of Accounts */
+html:root[data-skin="mix"] .mx-hold { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--lg-ink2); padding: 0 0 10px; margin-bottom: 10px; border-bottom: 1px solid var(--mx-rule); }
+html:root[data-skin="mix"] .mx-hold b { font-size: 15px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mx-hold b.owe { color: var(--lg-coral); }
 
 /* 9.6 F2: once the top has scrolled away, Left to spend is the header's bottom edge, the width of the screen and slimmer, instead of a
    pill floating with a gap and a shadow over the rows under it (css/haven-motion.css .hv-mini; js/haven-motion.js sets its top) */

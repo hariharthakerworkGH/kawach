@@ -485,8 +485,9 @@ function setupSparkle(scope, vault) {
 
 /* Called each time a screen has been drawn (wireHaven). */
 export function afterDraw(scope) {
-  const tide = scope.querySelector?.('.tide');
   const vault = scope.querySelector?.('.hv-vault');
+  // the vault's own shield: the Mix look draws a small one above it (js/mix.js), which only shows and never takes the drops
+  const tide = vault?.querySelector('.tide') || scope.querySelector?.('.tide');
   tilts = $$('.tide .tilt');
   // Yesterday's strip waits above the whole screen (not above the vault), so it sits in the gap a pull opens.
   const strip = scope.querySelector?.('.hv-peek');

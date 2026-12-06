@@ -12,7 +12,7 @@
  * Every figure comes from free-to-spend (or flexReport for a finished month); nothing here works money out again. A screen that
  * shows a figure after a change reads free-to-spend again and counts to it. */
 import { getAll, put, newId } from './db.js';
-import { computeFreeToSpend, bankNowLines } from './free-to-spend.js';
+import { computeFreeToSpend, bankNowLines, spareInBank } from './free-to-spend.js';
 import { cardBillDue } from './account-metrics.js';
 import { cardStandings } from './card-standing.js';
 import { spendsFrom } from './transfers.js';
@@ -93,12 +93,17 @@ export function mixMoneySummary(root, f, transactions, accounts) {
   const into = intoBank(accounts);
   const back = into ? comingBack(f) : [];
   hero.insertAdjacentHTML('beforeend', '<span class="mx-same" aria-hidden="true">stays the same</span>');
-  if (bank != null) hero.insertAdjacentHTML('afterend', `<div class="mx-bankr"><span><b>In the bank</b></span>${num(bank, 'mx-bk')}</div>`);
+  // 9.10 D: over budget, one small line under the bank says what would stay in it after the bills and the next pay (Haven's
+  // forecast, spareInBank, as Haven's hero says it behind "Details"); it is not budget, so it is never added to Left.
+  const spare = f.free < 0 ? spareInBank(f) : 0;
+  const payDay = f.salary && f.salary.dates && f.salary.dates[0];
+  const spareLine = spare > 0 ? `<small class="mx-spare">${num(spare)} left after bills${payDay ? ` and ${shortDay(payDay)} pay` : ''}</small>` : '';
+  if (bank != null) hero.insertAdjacentHTML('afterend', `<div class="mx-bankr${spareLine ? ' has-spare' : ''}"><span><b>In the bank</b></span>${num(bank, 'mx-bk')}${spareLine}</div>`);
   // 9.6 U2: what is coming back is one line with its total, under "Due this month", that opens to the list with Got it.
   const lane = back.length ? dropLine('mx-back', `Coming back to you · ${back.length}`, num(back.reduce((t, b) => t + b.amount, 0)), `<ul class="mx-lane">${back
     .map((b, i) => `<li data-i="${i}"><span class="mx-lnm">${escapeHtml(b.name)}<small>${escapeHtml(b.why)}</small></span>${num(b.amount)}<button type="button" class="mx-got" aria-label="${escapeAttr(`Got it from ${b.name}`)}">Got</button></li>`)
     .join('')}</ul>`) : '';
-  const after = sum.querySelector('.mx-due, .mx-none') || sum.querySelector('.mx-bankr') || hero;
+  const after = sum.querySelector('.mx-kept') || sum.querySelector('.mx-due, .mx-none') || sum.querySelector('.mx-bankr') || hero;
   after.insertAdjacentHTML('afterend', `${lane}<p class="mx-said" aria-live="polite"></p>`);
   // "Got it" redraws the screen 2 s later; the line it said stays for a while across that redraw.
   if (lastSaid && Date.now() - lastSaid.at < 8000) sum.querySelector('.mx-said').innerHTML = lastSaid.html;
