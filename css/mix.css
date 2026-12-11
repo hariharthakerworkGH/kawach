@@ -41,7 +41,7 @@ html:root[data-style="haven"][data-skin="mix"][data-colour="haven-night"] {
 
 /* ---------------------------------------------------------------- Summary (mockup A) */
 /* Haven's hero gives way to Mix's own top; everything under it stays. */
-html:root[data-skin="mix"] .hv-screen > .mx-sum ~ .hv-rise:first-of-type { display: none; }
+html:root[data-skin="mix"] .hv-screen > .mx-sum ~ .hv-rise:has(> .lg-hero) { display: none; }
 html:root[data-skin="mix"] .mx-num { font-family: "Bricolage Grotesque", Geist, sans-serif; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; letter-spacing: -0.01em; }
 html:root[data-skin="mix"] .mx-sum { container-type: inline-size; color: var(--lg-ink); }
 html:root[data-skin="mix"] .mx-sum svg circle, html:root[data-skin="mix"] .mx-sum svg path { transform-box: fill-box; transform-origin: center; }
@@ -141,6 +141,20 @@ html:root[data-skin="mix"] .mx-rc li { display: flex; justify-content: space-bet
 html:root[data-skin="mix"] .mx-rc li small { display: block; font-size: 12.5px; color: var(--lg-ink2); }
 html:root[data-skin="mix"] .mx-more, html:root[data-skin="mix"] .mx-empty { margin: 6px 0 0; font-size: 14px; color: var(--lg-ink2); text-align: center; }
 html:root[data-skin="mix"] .mx-rtot { margin: 8px 0 0; display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; }
+/* 9.12 M1 and T2: "and n more" is a button that opens the rest in place; the rows it hides stay hidden though rows are flex */
+html:root[data-skin="mix"] button.mx-more { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--lg-ink); font: 650 15px Geist, sans-serif; }
+html:root[data-skin="mix"] button.mx-more::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+html:root[data-skin="mix"] button.mx-more[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+html:root[data-skin="mix"] .mx-rc li[hidden],
+html:root[data-skin="mix"] .lg-act.mx-todo :is(.todo-row, .need-row)[hidden],
+html:root[data-skin="mix"] .lg-act.mx-todo[hidden],
+html:root[data-skin="mix"] .lg-act.mx-todo .lg-seg { display: none !important; }
+/* 9.12 T2 as drawn: on the page's own ground under the slip (no card), "To do" level with "Today", its count on the right */
+html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-act.mx-todo { background: none; border-radius: 0; padding: 0; }
+html:root[data-skin="mix"] .lg-act.mx-todo > .lg-pad { padding-left: 0; padding-right: 0; padding-top: 0; }
+html:root[data-skin="mix"] .lg-act.mx-todo .mx-todo-h { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 4px; padding: 0; }
+html:root[data-skin="mix"] .lg-act.mx-todo .mx-todo-h small { font-size: 15px; font-weight: 500; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-yday { margin-top: 4px; }
 
 /* Earlier / Later: the months, in screen A's pill buttons (they press Haven's own month arrows, js/mix.js) */
 html:root[data-skin="mix"] .mx-sh .mx-mnav { display: inline-flex; gap: 6px; margin-left: auto; }

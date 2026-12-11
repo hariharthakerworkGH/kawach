@@ -231,11 +231,18 @@ export function mixSummary(f, transactions, accounts, { past = false } = {}) {
   }).join('')}</ul>`) : '';
   const kolam = week;
   const rows = todayRows(transactions, accounts, today);
-  const shown = rows.slice(0, 5);
+  const line = (r) => `<span>${escapeHtml(r.name)}${r.where ? `<small>${escapeHtml(r.where)}</small>` : ''}</span>${num(r.amount)}`;
+  // 9.12 M1 (owner's pick, 11 Dec 2026): "and n more" opens the rest in place under the first five and "Show fewer" closes them;
+  // the Paid today total stays at the bottom (wireMixSummary)
   const slip = `<h4 class="mx-sh">Today</h4><div class="mx-slot"></div><div class="mx-rw"><div class="mx-rc"><p class="mx-rt">${dayName(today)}</p>${
-    shown.length ? `<ul>${shown.map((r) => `<li><span>${escapeHtml(r.name)}${r.where ? `<small>${escapeHtml(r.where)}</small>` : ''}</span>${num(r.amount)}</li>`).join('')}</ul>${rows.length > shown.length ? `<p class="mx-more">and ${rows.length - shown.length} more</p>` : ''}` : '<p class="mx-empty">Nothing paid out yet today.</p>'}
+    rows.length ? `<ul>${rows.map((r, i) => `<li${i >= 5 ? ' class="mx-x" hidden' : ''}>${line(r)}</li>`).join('')}</ul>${rows.length > 5 ? `<button type="button" class="mx-more" aria-expanded="false" data-n="${rows.length - 5}">and ${rows.length - 5} more</button>` : ''}` : '<p class="mx-empty">Nothing paid out yet today.</p>'}
     <p class="mx-rtot"><span>Paid today</span>${num(rows.reduce((t, r) => t + r.amount, 0))}</p></div></div>`;
-  return `<section class="mx-sum" aria-label="This month" data-share="${Math.round(k.share)}">${hero}${kolam}${bills}${kept}${slip}</section>`;
+  // 9.12 Y2: a morning with nothing paid yet shows yesterday, closed, with its total and its payments on a tap; it goes at the first
+  // payment of the day
+  const now = at(today);
+  const yRows = rows.length ? [] : todayRows(transactions, accounts, isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
+  const yday = yRows.length ? dropLine('mx-yday', `Yesterday · ${yRows.length}`, num(yRows.reduce((t, r) => t + r.amount, 0)), `<ul class="mx-fz mx-yl">${yRows.map((r) => `<li><span class="mx-lnm">${escapeHtml(r.name)}${r.where ? `<small>${escapeHtml(r.where)}</small>` : ''}</span>${num(r.amount)}</li>`).join('')}</ul>`) : '';
+  return `<section class="mx-sum" aria-label="This month" data-share="${Math.round(k.share)}">${hero}${kolam}${bills}${kept}${slip}${yday}</section>`;
 }
 
 /* Taps and the arrival. The arrival plays once a session for a month and budget (as Haven's figure rolls once), so a redraw after
@@ -274,6 +281,18 @@ export function wireMixSummary(root, f, { past = false } = {}) {
   }
   // "Paid": the line greys at once; the commitment-mark-paid handler on Summary saves it and draws the screen again.
   sum.querySelectorAll('.mx-paid').forEach((b) => b.addEventListener('click', () => b.closest('li').classList.add('done')));
+  // 9.12 M1: today's slip opens and closes in place
+  const more = sum.querySelector('.mx-rc .mx-more');
+  if (more) more.addEventListener('click', () => {
+    const open = more.getAttribute('aria-expanded') !== 'true';
+    sum.querySelectorAll('.mx-rc li.mx-x').forEach((li) => { li.hidden = !open; });
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? 'Show fewer' : `and ${more.dataset.n} more`;
+  });
+  // 9.12 T2: To do sits right under Today (js/views/summary-looks.js syncTodo draws it as a short list in Mix)
+  // (its whole block moves, so no empty block is left behind; Haven's hero is hidden by its own class in css/mix.css, not by place)
+  const act = !past && root.querySelector('.lg-act');
+  if (act) sum.after(act.closest('.hv-rise') || act);
   const playKey = `${f.cycleKey || ''}|${f.limit}`;
   let played = '';
   try { played = sessionStorage.getItem('kawach-mix-played') || ''; } catch { /* ignore */ }

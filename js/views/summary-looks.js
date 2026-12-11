@@ -545,7 +545,36 @@ export function syncTodo(root) {
     card.querySelectorAll('[data-lg-tab]').forEach((t) => { const on = t.dataset.lgTab === 'todo'; t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on)); });
     card.querySelectorAll('[data-lg-panel]').forEach((p) => { p.hidden = p.dataset.lgPanel !== 'todo'; });
   }
+  if (document.documentElement.getAttribute('data-skin') === 'mix' && card.closest('.hv-screen')?.querySelector(':scope > .mx-sum')) mixTodo(card, panel);
   if (card.dataset.tab === 'todo') markRead(card);
+}
+
+/* Mix (owner's 9.12 T2, 11 Dec 2026): no Latest tab, since Today shows the same payments. To do is a short list under Today, always
+ * open: three things, the rest behind "and n more", and no list at all when nothing needs doing. Being on screen is being read, as
+ * opening the To do tab was. An action redraws the screen and the list is still To do (it used to jump back to Latest). */
+function mixTodo(card, panel) {
+  card.classList.add('mx-todo');
+  card.dataset.tab = 'todo';
+  card.querySelectorAll('[data-lg-panel]').forEach((p) => { p.hidden = p.dataset.lgPanel !== 'todo'; });
+  const rows = [...panel.querySelectorAll('.todo-row:not(.todo-tip), .need-row')];
+  card.hidden = rows.length === 0;
+  if (!card.querySelector('.mx-todo-h')) card.insertAdjacentHTML('afterbegin', '<h4 class="mx-sh mx-todo-h"><span>To do</span><small class="mx-num"></small></h4>');
+  card.querySelector('.mx-todo-h small').textContent = String(rows.length);
+  const open = card.dataset.more === 'open';
+  rows.forEach((r, i) => { r.hidden = i >= 3 && !open; });
+  // a feature tip is not a thing to do: it only takes a place the three things leave free, or shows with the rest when opened
+  panel.querySelectorAll('.todo-tip').forEach((t) => { t.hidden = !open && rows.length >= 3; });
+  let btn = card.querySelector('.mx-tmore');
+  if (rows.length <= 3) { btn?.remove(); return; }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mx-more mx-tmore';
+    btn.addEventListener('click', () => { card.dataset.more = card.dataset.more === 'open' ? '' : 'open'; mixTodo(card, panel); });
+    panel.after(btn);
+  }
+  btn.textContent = open ? 'Show fewer' : `and ${rows.length - 3} more`;
+  btn.setAttribute('aria-expanded', String(open));
 }
 
 export function havenTop(f, status, month, extra = {}) {
