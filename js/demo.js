@@ -163,7 +163,16 @@ export async function leaveDemoFlow() {
 
 /* --- Settings, in the demo ---------------------------------------------------------- */
 export async function renderDemoSettings(container) {
-  container.innerHTML = `
+  // Mix (9.14 S1): the demo's own short page drawn as the rows the real Settings has
+  const row = (id, name) => `<li role="button" tabindex="0" id="${id}"><span class="mx-lnm">${name}</span><span class="mxq-r"><i class="mxq-chev" aria-hidden="true"></i></span></li>`;
+  if (document.documentElement.getAttribute('data-skin') === 'mix')
+    container.innerHTML = `<div class="mxq settings-mx">
+      <div class="mx-hero" role="status"><small>You are in the demo</small><span class="mx-hf mxq-mid">Made up</span><p>None of it is kept. Backups, sync, reminders, the app lock, files and the clipboard are off.</p><button type="button" class="mxq-onink" id="demo-leave">Leave demo</button></div>
+      <h4 class="mx-sh">Settings</h4>
+      <ul class="mxq-list">${row('go-appearance', 'How it looks')}${row('go-categories', 'Categories')}${row('demo-guide', 'Show the guide again')}${row('watch-tour', 'Watch the one-minute tour')}</ul>
+      <div class="mxq-foot"><button type="button" id="demo-over">Start over</button></div>
+    </div>`;
+  else container.innerHTML = `
     <div class="totals-card demo-card">
       <div class="totals-row"><span><strong>${icon('play')} You are in the demo</strong></span></div>
       <p class="muted-note">Everything here is made up, and none of it is kept. Switched off here: backups, sync, reminders, the app lock, choosing files and reading the clipboard.</p>
@@ -204,4 +213,11 @@ export async function renderDemoSettings(container) {
   container.querySelector('#go-categories').addEventListener('click', () => go('categories'));
   container.querySelector('#demo-guide').addEventListener('click', () => restartGuide({ leave: leaveDemoFlow }));
   container.querySelector('#watch-tour').addEventListener('click', async () => (await import('./tour.js')).playTour());
+  container.querySelectorAll('.settings-mx li[role="button"]').forEach((li) =>
+    li.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      li.click();
+    })
+  );
 }

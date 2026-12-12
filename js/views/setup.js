@@ -11,6 +11,8 @@ import { az, azWords } from '../list-order.js';
 import { playTour } from '../tour.js';
 import { incomeType, isVariableIncome, businesses, addBusiness } from '../business.js';
 import { escapeHtml } from '../ui.js';
+import { mixOn } from '../mix.js';
+import { pickOne } from '../mix-sheet.js';
 
 // First-run setup: a few short steps so a new user isn't left facing empty
 // screens. Everything it saves is the same data the Plan and Cards screens
@@ -18,7 +20,12 @@ import { escapeHtml } from '../ui.js';
 //
 // Opens by itself only for someone with nothing set up yet - see needsSetup.
 
-const STEPS = ['welcome', 'income', 'bank', 'cards', 'commitments', 'done'];
+const HAVEN_STEPS = ['welcome', 'income', 'bank', 'cards', 'commitments', 'done'];
+// 9.0 Mix (the owner's 9.16 D2): three steps, bank accounts and cards on one with a switch between them
+const MIX_STEPS = ['welcome', 'income', 'accounts', 'commitments', 'done'];
+const steps = () => (mixOn() ? MIX_STEPS : HAVEN_STEPS);
+// which kind the accounts step is adding, kept across its redraws
+let addKind = 'bank';
 // Bank names as the statement readers write them, so an import recognises
 // the account without asking.
 const BANKS = azWords([...INDIAN_BANKS.map(([label]) => label), 'Other']);
@@ -35,7 +42,7 @@ export function keep() {
 
 // The phone's back button goes back a step, the same as the Back button.
 export function onBack() {
-  if (!shownIn || !shownIn.isConnected || step === 0 || STEPS[step] === 'done') return false;
+  if (!shownIn || !shownIn.isConnected || step === 0 || steps()[step] === 'done') return false;
   step -= 1;
   render(shownIn).then(() => window.scrollTo(0, 0));
   return true;
@@ -66,11 +73,28 @@ export async function render(container, params = {}) {
   const banks = accounts.filter((a) => a.type === 'bank');
   const cards = accounts.filter((a) => a.type === 'card');
   const commitments = recurring.filter(isFixed);
-  const name = STEPS[step];
+  if (step >= steps().length) step = steps().length - 1;
+  const name = steps()[step];
+  if (mixOn()) {
+    // no tab bar until the app is set up: the steps are the whole screen (js/app.js takes the mark off when another screen shows)
+    document.documentElement.classList.toggle('setup-nodock', name !== 'done');
+    container.innerHTML = `<div class="setup mxq setup-mx">${
+      {
+        welcome: mixWelcome,
+        income: () => mixIncome(kind, bizList, income, salaryDay, keep),
+        accounts: () => mixAccounts([...banks, ...cards], kind, bizList.length > 0),
+        commitments: () => mixCosts(commitments, [...banks, ...cards]),
+        done: mixDone,
+      }[name]()
+    }</div>`;
+    wire(container, name, { accounts, commitments });
+    wireMix(container);
+    return;
+  }
 
   container.innerHTML = `
     <div class="setup">
-      ${name === 'welcome' || name === 'done' ? '' : `<p class="setup-progress">Step ${step} of ${STEPS.length - 2}</p>`}
+      ${name === 'welcome' || name === 'done' ? '' : `<p class="setup-progress">Step ${step} of ${HAVEN_STEPS.length - 2}</p>`}
       ${
         {
           welcome: welcomeStep,
@@ -107,7 +131,7 @@ function welcomeStep() {
 const KINDS = [
   { id: 'salary', icon: 'wallet', title: 'Salary', sub: 'A fixed amount on a set day', amount: 'Monthly salary (in hand)', day: true },
   { id: 'business', icon: 'store', title: 'Business or self-employed', sub: 'What you take home varies', amount: 'Roughly what the house needs a month', day: false },
-  { id: 'contract', icon: 'wallet', title: 'Paid on invoices', sub: 'Contract work: amount and day change', amount: 'Roughly what the house needs a month', day: false },
+  { id: 'contract', icon: 'bill', title: 'Paid on invoices', sub: 'Contract work: amount and day change', amount: 'Roughly what the house needs a month', day: false },
   { id: 'pension', icon: 'clock', title: 'Pension', sub: 'A fixed amount each month', amount: 'Monthly pension', day: true },
   { id: 'household', icon: 'home', title: 'Household money', sub: 'Given to you for the house', amount: 'Household money each month', day: true },
 ];
@@ -270,8 +294,8 @@ function wire(container, name, { accounts }) {
         return;
       }
       if (btn.dataset.go === 'next' && name === 'income') await saveIncome(container);
-      step = Math.max(0, Math.min(STEPS.length - 1, step + (btn.dataset.go === 'back' ? -1 : 1)));
-      if (STEPS[step] === 'done') await setSetting('setupDone', true);
+      step = Math.max(0, Math.min(steps().length - 1, step + (btn.dataset.go === 'back' ? -1 : 1)));
+      if (steps()[step] === 'done') await setSetting('setupDone', true);
       // A new step starts at its top, unlike a redraw of the same step.
       await render(container);
       window.scrollTo(0, 0);
@@ -307,8 +331,11 @@ function wire(container, name, { accounts }) {
   if (accountForm) {
     accountForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const type = name === 'cards' ? 'card' : 'bank';
-      const bank = container.querySelector('#setup-account-bank').value;
+      const type = name === 'cards' || (name === 'accounts' && addKind === 'card') ? 'card' : 'bank';
+      // Mix starts with no bank chosen (the first A to Z was being saved by mistake): Add asks for it first
+      let bank = container.querySelector('#setup-account-bank').value;
+      if (!bank) bank = await chooseBank(container);
+      if (!bank) return;
       const last4 = container.querySelector('#setup-account-last4').value.trim();
       const forBusiness = container.querySelector('#setup-account-business')?.checked ? (await businesses())[0]?.id : null;
       await put('accounts', {
@@ -363,6 +390,164 @@ function wire(container, name, { accounts }) {
       again();
     });
   }
+}
+
+/* ---- 9.0 Mix: the first start as drawn on page 9.16 (D2). The fields keep Haven's ids, so wire() and saveIncome() save them the same way;
+ * a choice made in a sheet writes into a hidden field beside its row. ---- */
+const CHEV = '<i class="mxq-chev" aria-hidden="true"></i>';
+const mixStep = (n, title) =>
+  `<p class="mxs-step"><span>Step ${n} of 3</span><span class="mxq-dots" aria-hidden="true">${[1, 2, 3].map((x) => `<i${x === n ? ' class="on"' : ''}></i>`).join('')}</span></p><h2 class="mxs-h">${title}</h2>`;
+const mixNav = (next) => `<div class="mxs-nav"><button type="button" class="mx-step" data-go="back">Back</button><button type="button" class="mx-step mxq-fill" data-go="next">${next}</button></div>`;
+const mixSw = (id, name, small, on) =>
+  `<li><span class="mx-lnm">${name}${small ? `<small>${small}</small>` : ''}</span><button type="button" class="mxq-tog" role="switch" aria-checked="${on}" aria-label="${name}" data-for="${id}"></button><input type="checkbox" id="${id}" hidden ${on ? 'checked' : ''}></li>`;
+const mixGo = (id, name, value, hidden) =>
+  `<li role="button" tabindex="0" id="${id}"><span class="mx-lnm">${name}</span><span class="mxq-r"><span class="mxs-val">${escapeHtml(value)}</span>${CHEV}</span>${hidden}</li>`;
+const dayWords = (d) => (d === 31 ? 'Last day of the month' : `The ${d}${[11, 12, 13].includes(d % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] || 'th'}`);
+
+function mixWelcome() {
+  return `<div class="mx-hero"><small>Kawach</small><span class="mx-hf mxq-mid mxs-wrap">Know what you can spend</span><p>Your income, minus fixed payments and savings, checked against every spend.</p></div>
+    <ul class="mxs-pts"><li>${icon('lock')}<span>Everything stays on this phone.</span></li><li>${icon('key')}<span>Sync is optional, locked with a passphrase only you know.</span></li><li>${icon('ban')}<span>No ads, no tracking, no bank logins.</span></li></ul>
+    <div class="mxs-btns"><button type="button" class="mx-step mxq-fill mxs-big" data-go="next">Get started</button><button type="button" class="mx-step mxs-big" id="setup-tour">Watch the tour</button></div>
+    <p class="mxs-link"><button type="button" class="mxq-lnk setup-skip" data-go="finish">Skip, I'll set it up myself</button></p>
+    <p class="mxq-sm mxs-centre">A tracking tool, not financial advice.</p>`;
+}
+
+function mixIncome(kind, bizList, income, salaryDay, keep) {
+  const chosen = KINDS.find((k) => k.id === kind) || KINDS[0];
+  const day = salaryDay || 31;
+  return `${mixStep(1, 'How does money come in?')}
+    <ul class="mxq-list mxs-kind" role="radiogroup" aria-label="How money comes in">${KINDS.map(
+      (k) => `<li><label class="mxs-kl"><input type="radio" class="mxs-radio" name="income-kind" value="${k.id}" ${k.id === chosen.id ? 'checked' : ''}>${icon(k.icon)}<span class="mx-lnm">${k.title}<small>${k.sub}</small></span><span class="mxq-dot" aria-hidden="true"></span></label></li>`
+    ).join('')}</ul>
+    <ul class="mxq-list" id="setup-side-row" ${chosen.id === 'business' ? 'hidden' : ''}>${mixSw('setup-side', 'I also run a business', 'Its money is kept apart from the house', bizList.length > 0)}</ul>
+    <div class="mxs-fld" id="setup-biz-field" ${chosen.id === 'business' || bizList.length ? '' : 'hidden'}><label class="mxq-lab" for="setup-biz-name">Business name</label><input class="mxq-in" type="text" id="setup-biz-name" value="${escapeHtml(bizList[0]?.name || '')}" placeholder="Shop, tiffin, tuition"></div>
+    <div class="mxs-fld"><label class="mxq-lab" id="setup-income-label" for="setup-income">${chosen.amount}</label><div class="mxs-rs"><i>₹</i><input class="mxq-in" type="number" id="setup-income" inputmode="decimal" min="0" step="1" value="${income != null ? Math.round(income / 100) : ''}" placeholder="60000"></div></div>
+    <ul class="mxq-list" id="setup-day-field" ${chosen.day ? '' : 'hidden'}>${mixGo('setup-day-row', 'Day it arrives', dayWords(day), `<select id="setup-salary-day" hidden>${Array.from({ length: 31 }, (_, i) => i + 1).map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${d}</option>`).join('')}</select>`)}</ul>
+    <p class="mxq-sm" id="setup-business-note" ${isVariableIncome(chosen.id) ? '' : 'hidden'}>After 3 months, Kawach plans on your lowest month.</p>
+    <div class="mxs-fld"><label class="mxq-lab" for="setup-keep">Keep in the bank each month</label><div class="mxs-rs"><i>₹</i><input class="mxq-in" type="number" id="setup-keep" inputmode="decimal" min="0" step="1" value="${Math.round((keep ?? DEFAULT_KEEP_IN_BANK) / 100)}"></div></div>
+    ${mixNav('Next')}`;
+}
+
+function mixAccounts(list, kind, side) {
+  const isCard = addKind === 'card';
+  const business = kind === 'business' || side;
+  return `${mixStep(2, 'Your accounts')}
+    ${
+      list.length
+        ? `<ul class="mxq-list">${list
+            .map(
+              (a) => `<li><span class="mx-lnm">${escapeHtml(a.label)}<small>${a.type === 'card' ? 'Card' : 'Bank'}${a.issuer ? ` · ${escapeHtml(a.issuer)}` : ''}${a.last4 ? ` ••${escapeHtml(a.last4)}` : ''}${a.business ? ' · business' : ''}</small></span><button type="button" class="mxs-x setup-remove-account" data-id="${a.id}" aria-label="Remove ${escapeHtml(a.label)}">${icon('close')}</button></li>`
+            )
+            .join('')}</ul>`
+        : ''
+    }
+    <form class="mxs-card" id="setup-account-form" data-type="${isCard ? 'card' : 'bank'}">
+      <div class="mx-vsw" role="group" aria-label="What to add"><button type="button" data-add-kind="bank" aria-pressed="${!isCard}">Bank account</button><button type="button" data-add-kind="card" aria-pressed="${isCard}">Credit card</button></div>
+      <div class="mxs-fld"><label class="mxq-lab" for="setup-account-name">Name</label><input class="mxq-in" type="text" id="setup-account-name" placeholder="${isCard ? 'Rewards card' : business ? 'Shop current account' : 'Salary account'}" required></div>
+      <ul class="mxq-list">${mixGo('setup-bank-row', isCard ? 'Card from' : 'Bank', 'Choose', '<input type="hidden" id="setup-account-bank" value="">')}${
+        business ? mixSw('setup-account-business', 'For the business', '', kind === 'business' && !isCard && !list.some((a) => a.business)) : ''
+      }</ul>
+      <div class="mxs-fld"><label class="mxq-lab" for="setup-account-last4">Last 4 digits</label><input class="mxq-in" type="text" id="setup-account-last4" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="1234"></div>
+      <button type="submit" class="mx-step mxq-wide">Add ${isCard ? 'card' : 'account'}</button>
+    </form>
+    <p class="mxq-sm">A card's bill day comes from its first statement.</p>
+    ${mixNav(list.length ? 'Next' : 'Skip')}`;
+}
+
+// The costs most Indian homes pay, one tap to fill the name (never an amount: that is theirs to type)
+const COMMON_COSTS = ['Rent', 'Home loan EMI', 'Electricity', 'Mobile recharge', 'Domestic help', 'School fees', 'Milk', 'Broadband'];
+function mixCosts(commitments, payers) {
+  return `${mixStep(3, 'Fixed costs each month')}
+    <p class="mxq-sm">Tap one you pay, then add its amount. The big ones are enough for now.</p>
+    ${commitments.length ? `<ul class="mxq-list">${commitments.map((c) => `<li><span class="mx-lnm">${escapeHtml(c.label)}</span><span class="mx-num">${formatCurrency(c.amount)}</span></li>`).join('')}</ul>` : ''}
+    <div class="mxs-chips no-swipe" role="group" aria-label="Common costs">${COMMON_COSTS.map((c) => `<button type="button" data-cost="${c}" aria-pressed="false">${c}</button>`).join('')}</div>
+    <form class="mxs-card" id="setup-commitment-form">
+      <div class="mxs-fld"><label class="mxq-lab" for="setup-commitment-name">Name</label><input class="mxq-in" type="text" id="setup-commitment-name" placeholder="e.g. Home loan EMI" required></div>
+      <div class="mxs-fld"><label class="mxq-lab" for="setup-commitment-amount">Amount each month</label><div class="mxs-rs"><i>₹</i><input class="mxq-in" type="number" id="setup-commitment-amount" inputmode="decimal" min="1" step="1" placeholder="15000" required></div></div>
+      <ul class="mxq-list">${mixGo('setup-payer-row', 'Paid from', 'Bank account', `<select id="setup-commitment-payer" hidden><option value="">Bank account</option>${az(payers.filter((a) => a.type === 'card')).map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join('')}<option value="cash">Cash</option></select>`)}${mixSw('setup-commitment-spread', 'Set aside, not a bill', 'Groceries, fuel: kept back, never late', false)}</ul>
+      <button type="submit" class="mx-step mxq-wide">Add</button>
+    </form>
+    ${mixNav(commitments.length ? 'Next' : 'Skip')}`;
+}
+
+function mixDone() {
+  const row = (view, name, small) => `<li role="button" tabindex="0" data-open="${view}"><span class="mx-lnm">${name}<small>${small}</small></span><span class="mxq-r">${CHEV}</span></li>`;
+  return `<div class="mx-hero"><small>Kawach is ready</small><span class="mx-hf mxq-mid mxs-wrap">All set</span><p>Now bring in what you've spent.</p></div>
+    <ul class="mxq-list">${row('import', 'Import a statement', 'a PDF from your bank or card, read on this phone')}${row('inbox', 'Paste a bank SMS', 'copy it in Messages, then one tap here')}${row('settings', 'Back up to Google Drive', 'so a lost phone loses nothing')}</ul>
+    <button type="button" class="mx-step mxq-fill mxs-big" data-open="summary">Go to Summary</button>`;
+}
+
+async function chooseBank(container) {
+  const isCard = addKind === 'card';
+  const v = await pickOne({ title: isCard ? 'Card from' : 'Bank', rows: azWords(BANKS.filter((b) => isCard || !CARD_ONLY.has(b))).map((b) => ({ value: b, label: b })) });
+  if (!v) return null;
+  const field = container.querySelector('#setup-account-bank');
+  if (field) field.value = v;
+  const shown = container.querySelector('#setup-bank-row .mxs-val');
+  if (shown) shown.textContent = v;
+  return v;
+}
+
+function wireMix(container) {
+  // a switch writes into the checkbox beside it, which is what wire() and saveIncome() read
+  container.querySelectorAll('.mxq-tog[data-for]').forEach((tog) =>
+    tog.addEventListener('click', () => {
+      const box = container.querySelector(`#${tog.dataset.for}`);
+      if (!box) return;
+      box.checked = !box.checked;
+      tog.setAttribute('aria-checked', String(box.checked));
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    })
+  );
+  const tap = (el, fn) => {
+    if (!el) return;
+    el.addEventListener('click', fn);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fn();
+      }
+    });
+  };
+  // wire() already opens [data-open] on a click; the rows also open from the keyboard
+  container.querySelectorAll('li[data-open]').forEach((li) =>
+    li.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        li.click();
+      }
+    })
+  );
+  tap(container.querySelector('#setup-day-row'), async () => {
+    const sel = container.querySelector('#setup-salary-day');
+    const v = await pickOne({ title: 'Day it arrives', rows: Array.from({ length: 31 }, (_, i) => i + 1).map((d) => ({ value: String(d), label: dayWords(d), on: String(d) === sel.value })) });
+    if (!v) return;
+    sel.value = v;
+    container.querySelector('#setup-day-row .mxs-val').textContent = dayWords(Number(v));
+  });
+  tap(container.querySelector('#setup-bank-row'), () => chooseBank(container));
+  tap(container.querySelector('#setup-payer-row'), async () => {
+    const sel = container.querySelector('#setup-commitment-payer');
+    const v = await pickOne({ title: 'Paid from', rows: [...sel.options].map((o) => ({ value: o.value || 'bank', label: o.textContent, on: o.value === sel.value })) });
+    if (!v) return;
+    sel.value = v === 'bank' ? '' : v;
+    container.querySelector('#setup-payer-row .mxs-val').textContent = sel.selectedOptions[0]?.textContent || 'Bank account';
+  });
+  container.querySelectorAll('[data-add-kind]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (addKind === b.dataset.addKind) return;
+      addKind = b.dataset.addKind;
+      redraw(container, () => render(container));
+    })
+  );
+  container.querySelectorAll('[data-cost]').forEach((b) =>
+    b.addEventListener('click', () => {
+      container.querySelectorAll('[data-cost]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const name = container.querySelector('#setup-commitment-name');
+      name.value = b.dataset.cost;
+      container.querySelector('#setup-commitment-amount')?.focus();
+    })
+  );
 }
 
 async function saveIncome(container) {

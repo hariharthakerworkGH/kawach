@@ -49,7 +49,9 @@ import { upiShape, upiPeopleRows, groupGuess, oneTap } from '../upi-people.js';
 // A search across years shows this many and then offers more.
 const PAGE_SIZE = 150;
 
-const filters = { search: '', accountId: '', categoryId: '', month: '', shown: PAGE_SIZE };
+// commitmentId and amount are exact filters another screen asks for ("See its payments" on Plan, "See both" for a cost listed twice):
+// a typed search on a name matched every payee with that word in it (12 Dec 2026: "Entertainment" opened a salary credit).
+const filters = { search: '', accountId: '', categoryId: '', commitmentId: '', amount: 0, month: '', shown: PAGE_SIZE };
 let cache = { transactions: [], categories: [], accounts: [], commitments: [], quick: [], people: [] };
 let selected = new Set();
 let selecting = false;
@@ -70,7 +72,7 @@ let openedFor = null;
 
 // What this screen is showing, so that coming back to it from another puts it the way it was left (app.js).
 export function keep() {
-  return { search: filters.search, accountId: filters.accountId, categoryId: filters.categoryId, filter: null, month: filters.month };
+  return { search: filters.search, accountId: filters.accountId, categoryId: filters.categoryId, commitmentId: filters.commitmentId, amount: filters.amount, filter: null, month: filters.month };
 }
 
 export function onBack() {
@@ -116,6 +118,8 @@ export async function render(container, params = {}) {
   filters.search = params.search || '';
   filters.accountId = params.accountId || '';
   filters.categoryId = params.filter === 'uncategorized' ? 'uncategorized' : params.categoryId || '';
+  filters.commitmentId = params.commitmentId || '';
+  filters.amount = Number.isInteger(params.amount) && params.amount > 0 ? params.amount : 0;
   // A month asked for by another screen (Summary's "See September's payments")
   // opens on that month, if it is a real one and not in the future.
   filters.month = /^\d{4}-\d{2}$/.test(params.month || '') && params.month <= latestMonth(transactions) ? params.month : thisMonth();
@@ -158,6 +162,7 @@ export async function render(container, params = {}) {
     </div>
     <div class="hist-chips">
       <button type="button" id="txn-needs" class="hist-chip hist-needs lg-tag warn" hidden></button>
+      <button type="button" id="txn-scope" class="hist-chip hist-scope lg-tag" hidden></button>
       <span class="lg-pick"><select id="txn-account" class="hist-chip" aria-label="Account">
         <option value="">All accounts</option>
         ${az(accounts).map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join('')}
@@ -221,6 +226,12 @@ export async function render(container, params = {}) {
   });
   container.querySelector('#txn-needs').addEventListener('click', () => {
     filters.categoryId = filters.categoryId === 'uncategorized' ? '' : 'uncategorized';
+    syncControls(container);
+    resetPage(container);
+  });
+  container.querySelector('#txn-scope').addEventListener('click', () => {
+    filters.commitmentId = '';
+    filters.amount = 0;
     syncControls(container);
     resetPage(container);
   });
@@ -360,6 +371,14 @@ function syncControls(container) {
   container.querySelector('#txn-search').value = filters.search;
   container.querySelector('#txn-account').value = filters.accountId;
   container.querySelector('#txn-category').value = filters.categoryId;
+  // An exact filter from another screen says what it is in one chip; a tap takes it off.
+  const scope = container.querySelector('#txn-scope');
+  if (!scope) return;
+  const c = filters.commitmentId && towardsList().find((x) => x.id === filters.commitmentId);
+  const what = filters.commitmentId ? `${c ? c.label || 'This commitment' : 'This commitment'}: its payments` : filters.amount ? `Payments of ${formatRupees(filters.amount)}` : '';
+  scope.hidden = !what;
+  scope.innerHTML = what ? `${escapeHtml(what)} ${icon('close')}` : '';
+  scope.setAttribute('aria-label', what ? `${what}. Tap to show all payments` : '');
 }
 
 function resetPage(container) {
@@ -390,7 +409,7 @@ function quickCategories(transactions) {
 
 // Search and "need a category" look at every month; otherwise one month.
 function acrossMonths() {
-  return Boolean(filters.search.trim()) || filters.categoryId === 'uncategorized';
+  return Boolean(filters.search.trim()) || filters.categoryId === 'uncategorized' || Boolean(filters.commitmentId) || filters.amount > 0;
 }
 
 // What a search matches. Words on the line, and - when a number is typed -
@@ -425,6 +444,9 @@ function matching() {
         if (!categorySlices(t).some((s) => s.categoryId === filters.categoryId)) return false;
       }
       if (needle && !searchHit(t, needle)) return false;
+      // the same rule as the commitment line under each payment and Plan's "Last payments" (commitmentFor), so all three agree
+      if (filters.commitmentId && commitmentFor(t, towardsList(), cache.accounts)?.id !== filters.commitmentId) return false;
+      if (filters.amount && t.amount !== filters.amount) return false;
       return true;
     })
     .sort(newestFirst);

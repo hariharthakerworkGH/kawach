@@ -96,8 +96,8 @@
     r.setAttribute('data-theme', c === 'haven-day' ? 'light' : 'dark');
     if (a.text === 'large' || a.text === 'largest') r.setAttribute('data-text', a.text);
     r.setAttribute('data-motion', a.motion === 'calm' || a.motion === 'still' ? a.motion : 'alive');
-    // The Mix look (js/mix.js), only on a phone that unlocked it: on <html> before the first paint, like the colouring.
-    try { var mx = JSON.parse(localStorage.getItem('kawach-mix')) || {}; if (mx.unlocked && mx.on) r.setAttribute('data-skin', 'mix'); } catch (e) {}
+    // The Mix look (js/mix.js), everyone's look since 9.0: on <html> before the first paint, like the colouring.
+    r.setAttribute('data-skin', 'mix');
     // The app lock (js/lock.js): hide the screens from the first paint, so nothing flashes before the PIN is asked.
     if (!DEMO && localStorage.getItem('kawach-lock')) r.classList.add('is-locked');
   } catch (e) {}

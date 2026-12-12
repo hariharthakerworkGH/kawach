@@ -65,7 +65,7 @@ export function startGuide(hooks = {}, from = null) {
     if (store === 'transactions') state.saved = true;
   });
   const onClick = (e) => {
-    if (e.target.closest && e.target.closest('.coach-q')) state.asked = true;
+    if (e.target.closest && e.target.closest('.coach-q, details[data-q] > summary')) state.asked = true;
   };
   document.addEventListener('click', onClick, true);
 

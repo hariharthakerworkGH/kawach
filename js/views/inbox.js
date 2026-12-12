@@ -17,6 +17,8 @@ import { redraw } from '../redraw.js';
 import { escapeHtml, escapeAttr, sectionHead, invalidField, slidingPill } from '../ui.js';
 import { MAX_PAISE } from '../records.js';
 import { isInstalled, isIPhone } from '../install.js';
+import { mixOn } from '../mix.js';
+import { icon } from '../icons.js';
 
 // Why Kawach may be missing from the phone's Share list, said for this phone (4 Nov 2026: "sharing from Messages doesn't work").
 // Android lists a web app in Share only once it is installed to the home screen, and iPhones have no Share to a web app at all.
@@ -95,7 +97,8 @@ export async function render(container, params = {}) {
   // on that root, not on the shared view container - otherwise every re-render
   // would stack another handler (saving an alert twice) and the handlers would
   // keep firing on whatever screen is shown next.
-  container.innerHTML = `<div class="inbox-root">
+  if (mixOn()) container.innerHTML = mixInbox(params, ready, advice);
+  else container.innerHTML = `<div class="inbox-root">
     ${params.fromShare === 0 ? '<p class="share-advice" id="share-empty">Nothing new came through Share. It may already be in the list, or the message had no text. Copy the message and tap <strong>Paste from clipboard</strong> below.</p>' : ''}
     ${
       drafts.length
@@ -133,6 +136,67 @@ export async function render(container, params = {}) {
 
   container.querySelectorAll('.al-direction').forEach(slidingPill);
   wire(container.querySelector('.inbox-root'), container);
+}
+
+// 9.0 (the owner's 9.15 F1): an alert that is a plain spend or money in opens in Add, filled in from the message, and is saved from
+// there. One waiting alert worked out the way the list works them out (alertDraft), and whether it is that kind (opensInAdd): read,
+// its account known, not saved already, and not money moved between two accounts or a card bill - those keep this screen's checking
+// card, which asks where the other end is.
+export async function alertDraft(item) {
+  await loadLearned();
+  const [accounts, transactions] = await Promise.all([getAll('accounts'), getAll('transactions')]);
+  const parsed = parseAlert(item.rawText);
+  if (!parsed.ok) return { item, parsed };
+  const account = resolveAccount(parsed, accounts, transactions);
+  const existing = findExisting(parsed, account ? account.id : null, transactions);
+  return { item, parsed, account, existing, categoryId: await matchCategoryForDescription(parsed.description, parsed.direction) };
+}
+export function opensInAdd(d) {
+  return Boolean(d && d.parsed.ok && d.parsed.direction && d.parsed.amount > 0 && d.account && !d.existing && !d.parsed.suggestTransfer && !billPaymentLike(d.parsed));
+}
+// Read as the bank's exact wording (or one taught before); anything else says "partly read, check it".
+export const partlyRead = (d) => d.parsed.ok && d.parsed.confidence !== 'exact' && d.parsed.confidence !== 'learned';
+const titleCase = (s) => String(s || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+export const alertName = (d) => (d.parsed.ok ? titleCase(d.parsed.party || d.parsed.description) || 'Bank alert' : 'Could not read this one');
+
+// Save-all for an alert drawn as a row (Mix): what its card would have read, untouched.
+function editsFromDraft(d) {
+  const category = (context.categories || []).find((c) => c.id === d.categoryId);
+  return { otherId: null, paysCurrent: false, paysBill: false, accountId: d.account.id, direction: d.parsed.direction, amount: d.parsed.amount, date: d.parsed.date, description: d.parsed.description, categoryId: category && fitsDirection(category, d.parsed.direction) ? category.id : null, isReimbursable: false, isSettlement: false, isTransfer: false, paysCardId: null, commitmentId: null, transferDecided: false };
+}
+
+// 9.14 B1 + 9.15 P1: one big paste button first, the alerts to check as rows (a plain one opens in Add, the rest unfold their card),
+// typing by hand and sharing from Messages behind a line each.
+function mixInbox(params, ready, advice) {
+  const day = (iso) => (iso === isoLocal(new Date()) ? 'today' : iso === isoLocal(new Date(Date.now() - 864e5)) ? 'yesterday' : formatDateNice(iso));
+  const rowSmall = (d) => [d.account ? escapeHtml(d.account.label) : '', d.parsed.ok && d.parsed.date ? day(d.parsed.date) : '', !d.parsed.ok || partlyRead(d) ? '<span class="mxq-warn">partly read</span>' : '', d.existing ? '<span class="mxq-warn">may be saved already</span>' : ''].filter(Boolean).join(' · ');
+  const amount = (d) => (d.parsed.ok && d.parsed.amount ? `<span class="mx-num">${d.parsed.direction === 'credit' ? '+' : ''}${formatCurrency(d.parsed.amount)}</span>` : '');
+  const chev = '<i class="mxq-chev" aria-hidden="true"></i>';
+  const row = (d) =>
+    opensInAdd(d)
+      ? `<li role="button" tabindex="0" data-open-alert="${escapeAttr(d.item.id)}"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span><span class="mxq-r">${amount(d)}${chev}</span></li>`
+      : `<li class="mxq-fli"><details class="inbox-fold"><summary class="mxq-frow"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span><span class="mxq-r">${amount(d)}${chev}</span></summary><div class="mxq-fbody">${draftTemplate(d)}</div></details></li>`;
+  return `<div class="inbox-root mxq inbox-mx">
+    ${params.fromShare === 0 ? '<p class="mxq-sm" id="share-empty">Nothing new came through Share. It may already be in the list, or the message had no text. Copy the message and tap Paste a copied message.</p>' : ''}
+    <button type="button" class="mxr-paste" id="inbox-paste">${icon('inbox')}${isDemo() ? 'Try an example message' : 'Paste a copied message'}</button>
+    <p class="mxq-sm mxr-under">Reads it at once. Nothing is saved until you check it.</p>
+    ${
+      drafts.length
+        ? `<h4 class="mx-sh">To check<small>${drafts.length} alert${drafts.length === 1 ? '' : 's'}</small></h4>
+           <ul class="mxq-list">${drafts.map(row).join('')}</ul>
+           ${ready.length > 1 ? `<button type="button" class="mx-step mxq-wide" id="inbox-save-all">Save ${ready.length} ready</button>` : ''}`
+        : '<p class="mxq-sm">No alerts waiting. Nothing counts until you save it.</p>'
+    }
+    <div>
+      <details class="mx-drop" id="inbox-hand"><summary><span>Type or paste by hand</span><span class="mx-dfig"><i class="mx-ar" aria-hidden="true"></i></span></summary>
+        <div class="mx-dbody"><textarea id="inbox-text" class="mxq-in" rows="4" spellcheck="false" autocomplete="off" aria-label="The bank message" placeholder="Spent Rs.329 On HDFC Bank Card 4321 At SWIGGY…"></textarea>
+        <button type="button" class="mx-step mxq-fill mxq-wide" id="inbox-read" style="margin-top:8px">Read it</button></div></details>
+      <details class="mx-drop"${advice.ok ? '' : ' open'}><summary><span>Share straight from Messages</span><span class="mx-dfig"><small>how</small><i class="mx-ar" aria-hidden="true"></i></span></summary>
+        <div class="mx-dbody">${advice.ok ? '' : `<p class="mxq-sm">${advice.text}</p>`}
+        <ol class="setup-steps"><li>In Messages, long-press the bank SMS.</li><li>Tap <strong>Share</strong> - if you don't see it, it's in the <strong>⋮</strong> menu.</li><li>Pick <strong>Kawach</strong>. The app opens with the alert ready to check.</li></ol>
+        <p class="mxq-sm">Emails: select the text in Gmail, Share, Kawach. Not in the list? Reinstall the app from Chrome's menu.</p></div></details>
+    </div>
+  </div>`;
 }
 
 // Safe to save in one tap: fully read, account known, not already in the app.
@@ -399,8 +463,22 @@ function wire(root, container) {
     if (e.target.matches('.al-commitment') && !c.dataset.catByHand) followCommitment(c);
   });
   root.querySelectorAll('.alert-card').forEach(syncOther);
+  // Mix: a plain alert's row opens it in Add, filled in (9.15 F1)
+  const openInAdd = (id) => {
+    const d = drafts.find((x) => x.item.id === id);
+    if (d) container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'add', alert: d.item } }));
+  };
+  root.addEventListener('keydown', (e) => {
+    const li = e.target.closest('[data-open-alert]');
+    if (li && e.target === li && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      openInAdd(li.dataset.openAlert);
+    }
+  });
   root.addEventListener('click', async (e) => {
     if (busy) return;
+    const opener = e.target.closest('[data-open-alert]');
+    if (opener) return openInAdd(opener.dataset.openAlert);
     const card = e.target.closest('.alert-card');
 
     const dirBtn = e.target.closest('.al-direction .dir-btn');
@@ -464,7 +542,8 @@ function wire(root, container) {
           const key = alertFingerprint(d.parsed);
           if (keysThisPass.has(key)) continue;
           const cardEl = root.querySelector(`.alert-card[data-id="${d.item.id}"]`);
-          const edits = cardEl ? readEdits(cardEl, d) : null;
+          // a row in Mix has no card: what the card would have read, as the alert gave it
+          const edits = cardEl ? readEdits(cardEl, d) : opensInAdd(d) ? editsFromDraft(d) : null;
           if (!edits || edits.error) continue;
           // saveAlert re-checks the database itself, so even an alert saved on
           // another device a moment ago is caught.
@@ -511,9 +590,16 @@ async function ingest(text, refresh) {
     return;
   }
   const before = new Set([...document.querySelectorAll('.alert-card[data-id]')].map((c) => c.dataset.id));
+  const known = new Set(drafts.map((d) => d.item.id));
   const n = await addToInbox(text, 'paste');
-  showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
   await refresh();
+  // 9.15 P1: in Mix one plain message read from the clipboard opens in Add at once, filled in, to check and save
+  const fresh = drafts.filter((d) => !known.has(d.item.id));
+  if (mixOn() && fresh.length === 1 && opensInAdd(fresh[0])) {
+    document.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'add', alert: fresh[0].item } }));
+    return;
+  }
+  showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
   // The message just read fills its card in front of you: each field lights
   // in turn, so you see what was taken from where. Only the new card, once.
   if (!n || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;

@@ -182,7 +182,9 @@ export function mixAdd(container) {
   const word = () => {
     const go = submit.querySelector('.go');
     const v = parseFloat(input.value);
-    if (go) go.textContent = v > 0 ? `Add ₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : 'Add';
+    // a bank alert being checked is saved, not added (9.15 F1)
+    const verb = container.classList.contains('is-alert') ? 'Save' : 'Add';
+    if (go) go.textContent = v > 0 ? `${verb} ₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : verb;
   };
   input.addEventListener('input', () => {
     if (/^0+$/.test(input.value)) input.value = '';

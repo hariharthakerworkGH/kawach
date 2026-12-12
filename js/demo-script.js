@@ -8,7 +8,8 @@
  *   done      (state) => true once they have, state: { saved, asked }
  *   doneSay / doneView / doneTarget   what is said and shown once they have */
 
-const FIGURE = '[data-roll-kind="left"], .hero-amount';
+// 9.0: Mix draws every screen for everyone, so each target names Mix's part first; the guide lights the first one shown.
+const FIGURE = '.mx-sum > .mx-hero, [data-roll-kind="left"], .hero-amount';
 
 export const STEPS = [
   {
@@ -21,7 +22,7 @@ export const STEPS = [
     view: 'add',
     target: '.amount-field',
     ask: true,
-    say: 'Put in a coffee for 120 rupees, then press Save.',
+    say: 'Put in a coffee for 120 rupees, then press Add.',
     sub: 'Then you will see what it did.',
     done: (s) => s.saved,
     doneView: 'summary',
@@ -41,13 +42,13 @@ export const STEPS = [
   },
   {
     view: 'plan',
-    target: '#view-container .totals-card',
+    target: '.mx-ptl, #view-container .totals-card',
     say: 'Rent and bills go here, and money kept aside for food or fuel.',
     sub: 'Nothing is counted twice.',
   },
   {
     view: 'accounts',
-    target: '.account-block, .account-group, #view-container .totals-card',
+    target: '.mx-wal, .account-block, .account-group, #view-container .totals-card',
     say: 'Your bank and your cards, in one place.',
     sub: 'Each card shows what is due.',
   },
@@ -57,13 +58,16 @@ export const STEPS = [
     ask: true,
     say: 'Banks send messages. Press "Try an example message".',
     sub: 'Watch Kawach read it and fill in the payment.',
-    done: () => Boolean(document.querySelector('.alert-card')),
+    // Mix's inbox opens the example straight in Add, with the message on top.
+    done: () => Boolean(document.querySelector('.mx-add.is-alert, .alert-card')),
+    doneView: 'add',
+    doneTarget: '.mx-add .mxr-src',
     doneSay: 'It read the amount, the shop and the day.',
     doneSub: 'You only check it and press Save.',
   },
   {
     view: 'coach',
-    target: '.coach-q',
+    target: 'details[data-q] > summary, .coach-q',
     ask: true,
     say: 'Ask a question. Try "Can I afford this?"',
     sub: 'Kawach answers from the money you have left.',
@@ -73,7 +77,7 @@ export const STEPS = [
   },
   {
     view: 'settings',
-    target: '.demo-card',
+    target: '.settings-mx > .mx-hero, .demo-card',
     say: 'Your money stays on this phone.',
     sub: 'No account, and nothing is sent anywhere.',
   },

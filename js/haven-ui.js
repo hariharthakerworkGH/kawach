@@ -395,7 +395,7 @@ function dressAccounts(container, justOpened) {
   const hold = Number(holdBox?.dataset.hold) || 0;
   const owe = Number(holdBox?.dataset.owe) || 0;
   const top = el('div', 'lg-card lg-hold');
-  top.innerHTML = `<div class="lg-hold__row"><div><small>You hold</small><b class="hv-amt" data-count="${hold}">${lakh(hold)}</b></div><div class="r"><small>You owe</small><b class="hv-amt" data-count="${owe}">${lakh(owe)}</b></div></div>${hold + owe > 0 ? `<div class="lg-mbar" aria-hidden="true">${hold > 0 ? `<i style="flex:${hold}"></i>` : ''}${owe > 0 ? `<i class="owe" style="flex:${owe}"></i>` : ''}</div>` : ''}`;
+  top.innerHTML = `<div class="lg-hold__row"><div><small>You hold</small><b class="hv-amt" data-count="${hold}">${lakh(hold)}</b></div><div class="r${owe > 0 ? ' owes' : ''}"><small>You owe</small><b class="hv-amt" data-count="${owe}">${lakh(owe)}</b></div></div>${hold + owe > 0 ? `<div class="lg-mbar" aria-hidden="true">${hold > 0 ? `<i style="flex:${hold}"></i>` : ''}${owe > 0 ? `<i class="owe" style="flex:${owe}"></i>` : ''}</div>` : ''}`;
 
   const bar = el('div', 'hv-filter lg-seg');
   bar.setAttribute('role', 'group');

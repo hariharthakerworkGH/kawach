@@ -3057,6 +3057,20 @@ details:has(> .muted-note:last-child) + .bank-card,
   background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
+/* 9.0: an exact filter another screen asked for ("Entertainment: its payments"), as wide as its words like the chip beside it;
+   a tap takes it off, which the cross says */
+.hist-scope {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hist-scope svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
 .hist-month-head {
   margin-top: var(--space-md);
 }

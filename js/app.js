@@ -195,6 +195,8 @@ async function showView(name, params = {}, fromHistory = false, scrollY = 0, fol
     moveTabMark();
     document.getElementById('view-title').textContent = view.title;
     havenHeader(name, canBack(name));
+    // setup hides the tab bar while its steps show (js/views/setup.js); any other screen brings it back
+    if (name !== 'setup') document.documentElement.classList.remove('setup-nodock');
     showSpaceChip();
     window.scrollTo(0, scrollY);
   };
@@ -785,15 +787,49 @@ function syncNavHeight() {
 // or a business. Tapping it moves to the next one. Summary has its own
 // switch; Settings, Setup and Coach are for everything, or for Home.
 const FOLLOWS_SPACE = new Set(['accounts', 'transactions', 'plan', 'add', 'categories']);
+// 9.0 Mix (the owner's 9.16 A1 and P1): no chip squeezed beside the title (it ran under it at 320); the screens that follow the space
+// open with the same Home | business switch Summary has. Kept on through a screen's own redraws (js/redraw.js "screen-redrawn").
+let spaceList = [];
+let spaceNow = 'home';
+const mixSkin = () => document.documentElement.getAttribute('data-skin') === 'mix';
+function putSpaceSwitch(container) {
+  if (!container || !mixSkin() || !spaceList.length || !FOLLOWS_SPACE.has(currentView) || currentView === 'add') return;
+  container.querySelector(':scope > .mx-spaces')?.remove();
+  const spaces = [{ id: 'home', name: 'Home' }, ...spaceList];
+  const box = document.createElement('div');
+  box.className = 'space-toggle mx-spaces';
+  box.setAttribute('role', 'tablist');
+  box.setAttribute('aria-label', 'Home or business');
+  box.innerHTML = spaces
+    .map((sp) => `<button type="button" role="tab" class="space-btn ${sp.id === spaceNow ? 'on' : ''}" aria-selected="${sp.id === spaceNow}" data-space="${sp.id.replace(/"/g, '&quot;')}">${icon(sp.id === 'home' ? 'home' : 'store')}<span>${sp.name.replace(/</g, '&lt;')}</span></button>`)
+    .join('');
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.space-btn');
+    if (!b || b.dataset.space === spaceNow) return;
+    setCurrentSpace(b.dataset.space);
+    showView(currentView, currentParams, true, 0);
+  });
+  container.prepend(box);
+}
+document.addEventListener('screen-redrawn', (e) => {
+  if (e.detail && e.detail.id === 'view-container') putSpaceSwitch(e.detail);
+});
 async function showSpaceChip() {
   const chip = document.getElementById('space-chip');
   const list = await businesses();
+  spaceList = list;
   if (!list.length || !FOLLOWS_SPACE.has(currentView)) {
     chip.hidden = true;
     return;
   }
   const spaces = [{ id: 'home', name: 'Home' }, ...list];
   const now = await activeSpace();
+  spaceNow = now;
+  if (mixSkin() && currentView !== 'add') {
+    chip.hidden = true;
+    putSpaceSwitch(document.getElementById('view-container'));
+    return;
+  }
   const at = spaces.findIndex((sp) => sp.id === now);
   chip.innerHTML = `${icon(now === 'home' ? 'home' : 'store')}<span>${spaces[at].name.replace(/</g, '&lt;')}</span>`;
   chip.setAttribute('aria-label', `Showing ${spaces[at].name}. Switch`);

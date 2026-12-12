@@ -151,7 +151,8 @@ html:root[data-style="haven"] #tabs .nav-btn[data-view="add"].active .nav-icon {
 :root[data-style=haven] .lg-hold__row .r { text-align: left; border-left: 1px solid var(--lg-line); padding-left: 16px; }
 :root[data-style=haven] .lg-hold__row small { font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em;  color: var(--lg-ink3); }
 :root[data-style=haven] .lg-hold__row b { margin-top: 6px; font-size: 23px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
-:root[data-style=haven] .lg-hold__row .r b { color: var(--lg-coral); }
+/* red only when something is owed: "You owe ₹0" is not a warning (9.0, the owner's 9.16 note) */
+:root[data-style=haven] .lg-hold__row .r.owes b { color: var(--lg-coral); }
 :root[data-style=haven] .lg-mbar { display: none; }
 :root[data-style=haven] .hv-filter.lg-seg { display: flex; gap: 2px; margin: 12px 0 0; padding: 0 0 0 0; height: auto; border-radius: 0; background: none; border-bottom: 1px solid var(--lg-line); }
 :root[data-style=haven] .hv-filter.lg-seg > [data-f] { flex: none; height: 38px; padding: 0 10px; border-radius: 0; font-size: 13.5px; font-weight: 500; color: var(--lg-ink3); border-bottom: 2px solid transparent; margin-bottom: -1px; }

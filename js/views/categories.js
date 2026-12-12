@@ -16,7 +16,9 @@ import { isBusinessCategory, isBusinessAccount, moneyProfile } from '../business
 import { categorySlices } from '../splits.js';
 import { isPutAway } from '../account-metrics.js';
 import { isCardBill } from '../transfers.js';
-import { escapeHtml, escapeAttr } from '../ui.js';
+import { escapeHtml, escapeAttr, invalidField } from '../ui.js';
+import { mixOn } from '../mix.js';
+import { openSheet, pickOne } from '../mix-sheet.js';
 
 // Your categories: rename them, pick their icon, and say which sits under
 // which. Everything happens on this screen rather than in browser prompt
@@ -58,6 +60,92 @@ export async function render(container) {
   const topLevel = sortCategories(shown.filter((c) => !c.parentId), 'name');
   const childrenOf = (id) => sortCategories(shown.filter((c) => c.parentId === id), 'name');
   const editingCat = editing && editing !== 'new' ? categories.find((c) => c.id === editing) : null;
+
+  // A category saved from the form or the Mix sheet: everything it had, with what was set in it.
+  const saveCategory = async (existing, v) => {
+    const saved = {
+      ...(existing || {}),
+      id: existing ? existing.id : newId(),
+      name: v.name,
+      icon: v.icon || null,
+      image: v.image || null,
+      color: v.color || null,
+      parentId: v.parentId || null,
+      ...(existing ? {} : scope === 'business' ? { scope: 'business' } : {}),
+    };
+    await put('categories', saved);
+    setCustomStyles([...categories.filter((c) => c.id !== saved.id), saved]);
+    editing = null;
+    // A new category: look for the payments it is for, to check before anything is put in it.
+    if (!existing) await startReview(saved, '');
+    redraw(container, () => render(container));
+  };
+  const deleteCategory = async (id) => {
+    const [transactions, rules] = await Promise.all([getAll('transactions'), getAll('merchantRules')]);
+    const affected = transactions.filter((t) => t.categoryId === id);
+    const children = categories.filter((c) => c.parentId === id);
+    const message = [
+      affected.length ? `${affected.length} transaction${affected.length === 1 ? '' : 's'} go back to uncategorized.` : '',
+      children.length ? `${children.length} sub-categor${children.length === 1 ? 'y' : 'ies'} move up to the top level.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (!(await askConfirm({ title: 'Delete this category?', message, confirmLabel: 'Delete', danger: true }))) return;
+
+    // Clear the dangling reference everywhere, otherwise those transactions
+    // read as "Uncategorized" in summaries but never show up in the
+    // needs-review list, so they become invisible and unfixable.
+    for (const t of affected) {
+      t.categoryId = null;
+      await put('transactions', t);
+    }
+    for (const c of children) {
+      c.parentId = null;
+      await put('categories', c);
+    }
+    for (const rule of rules.filter((r) => r.categoryId === id)) {
+      await remove('merchantRules', rule.id);
+    }
+    await remove('categories', id);
+    editing = null;
+    redraw(container, () => render(container));
+  };
+
+  if (mixOn()) {
+    editing = null;
+    container.innerHTML = `
+      ${review ? reviewPanel(review, accounts) : ''}
+      ${undo && !review ? `<div class="totals-card cat-undo"><span>${undo.ids.length} payment${undo.ids.length === 1 ? '' : 's'} now in ${escapeHtml(undo.name)}</span><button type="button" class="link-btn cr-undo">Undo</button></div>` : ''}
+      ${hasBusiness ? `<div class="segmented"><button type="button" class="seg-btn cat-scope ${scope === 'home' ? 'active' : ''}" data-scope="home">Home</button><button type="button" class="seg-btn cat-scope ${scope === 'business' ? 'active' : ''}" data-scope="business" id="cat-scope-business">Business</button></div>` : ''}
+      ${mixList(topLevel, childrenOf)}`;
+    container.querySelectorAll('.cat-scope').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        scope = btn.dataset.scope;
+        redraw(container, () => render(container));
+      })
+    );
+    const openEdit = async (cat) => {
+      const v = await mixEdit(cat, topLevel);
+      if (!v) return;
+      if (v.remove) await deleteCategory(cat.id);
+      else await saveCategory(cat, v);
+    };
+    const list = container.querySelector('.cat-mx');
+    list.addEventListener('click', (e) => {
+      const li = e.target.closest('[data-cat]');
+      if (li) openEdit(categories.find((c) => c.id === li.dataset.cat));
+    });
+    list.addEventListener('keydown', (e) => {
+      const li = e.target.closest('[data-cat]');
+      if (li && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        openEdit(categories.find((c) => c.id === li.dataset.cat));
+      }
+    });
+    container.querySelector('#add-cat-btn').addEventListener('click', () => openEdit(null));
+    wireReview(container);
+    return;
+  }
 
   container.innerHTML = `
     ${review ? reviewPanel(review, accounts) : ''}
@@ -110,23 +198,13 @@ export async function render(container) {
       if (!name) return;
       const id = form.dataset.id;
       const existing = id ? categories.find((c) => c.id === id) : null;
-      const saved = {
-        ...(existing || {}),
-        id: existing ? existing.id : newId(),
+      await saveCategory(existing, {
         name,
-        icon: form.querySelector('.cf-icon').value || null,
-        image: form.querySelector('.cf-image').value || null,
-        color: form.querySelector('.cf-color').value || null,
-        parentId: form.querySelector('.cf-parent').value || null,
-        ...(existing ? {} : scope === 'business' ? { scope: 'business' } : {}),
-      };
-      await put('categories', saved);
-      setCustomStyles([...categories.filter((c) => c.id !== saved.id), saved]);
-      editing = null;
-      // A new category: look for the payments it is for, to check before
-      // anything is put in it.
-      if (!existing) await startReview(saved, '');
-      redraw(container, () => render(container));
+        icon: form.querySelector('.cf-icon').value,
+        image: form.querySelector('.cf-image').value,
+        color: form.querySelector('.cf-color').value,
+        parentId: form.querySelector('.cf-parent').value,
+      });
     });
     const cancel = form.querySelector('.cf-cancel');
     if (cancel) {
@@ -138,38 +216,163 @@ export async function render(container) {
   });
   wireReview(container);
 
-  container.querySelectorAll('.cat-delete').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.dataset.id;
-      const [transactions, rules] = await Promise.all([getAll('transactions'), getAll('merchantRules')]);
-      const affected = transactions.filter((t) => t.categoryId === id);
-      const children = categories.filter((c) => c.parentId === id);
-      const message = [
-        affected.length ? `${affected.length} transaction${affected.length === 1 ? '' : 's'} go back to uncategorized.` : '',
-        children.length ? `${children.length} sub-categor${children.length === 1 ? 'y' : 'ies'} move up to the top level.` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      if (!(await askConfirm({ title: 'Delete this category?', message, confirmLabel: 'Delete', danger: true }))) return;
+  container.querySelectorAll('.cat-delete').forEach((btn) => btn.addEventListener('click', () => deleteCategory(btn.dataset.id)));
+}
 
-      // Clear the dangling reference everywhere, otherwise those transactions
-      // read as "Uncategorized" in summaries but never show up in the
-      // needs-review list, so they become invisible and unfixable.
-      for (const t of affected) {
-        t.categoryId = null;
-        await put('transactions', t);
-      }
-      for (const c of children) {
-        c.parentId = null;
-        await put('categories', c);
-      }
-      for (const rule of rules.filter((r) => r.categoryId === id)) {
-        await remove('merchantRules', rule.id);
-      }
-      await remove('categories', id);
-      editing = null;
-      redraw(container, () => render(container));
-    });
+// 9.0 Mix (the owner's 9.13 tighter list, 9.14 G1, 9.15 G1): one row per category with what it took this month; a tap opens a short
+// sheet - name, the icon as one row that opens the chooser, colour, where it sits, your own picture - with Save, and Delete at its
+// foot, away from Save.
+function mixList(topLevel, childrenOf) {
+  const row = (c, sub) => {
+    const { icon: mark, color } = categoryStyle(c.name);
+    const spent = monthSpend.get(c.id) || 0;
+    return `<li role="button" tabindex="0" class="cat-mx-row${sub ? ' is-sub' : ''}" data-cat="${c.id}"><span class="cat-mx-n"><span class="cat-chip" style="--chip-color:${color}">${mark}</span><span class="mx-lnm">${escapeHtml(c.name)}</span></span><span class="mxq-r">${spent > 0 ? `<span class="mx-num">${formatRupees(spent)}</span>` : ''}<i class="mxq-chev" aria-hidden="true"></i></span></li>`;
+  };
+  return `<h4 class="mx-sh">${scope === 'business' ? 'Business categories' : 'Your categories'}<small>spent this month</small></h4>
+    <ul class="mxq-list cat-mx">${topLevel.map((c) => row(c) + childrenOf(c.id).map((ch) => row(ch, true)).join('')).join('')}</ul>
+    <button type="button" id="add-cat-btn" class="mx-step mxq-wide">Add ${scope === 'business' ? 'business ' : ''}category</button>`;
+}
+
+// Every icon in plain groups, each with a name a person would look for (9.15 G1). A test keeps it whole: every pickable icon is in
+// exactly one group.
+export const ICON_GROUPS = [
+  ['Food', [['food', 'Meals'], ['coffee', 'Tea, coffee'], ['groceries', 'Groceries'], ['leaf', 'Vegetables'], ['milk', 'Milk'], ['tiffin', 'Tiffin'], ['drink', 'Drinks']]],
+  ['Getting about', [['car', 'Car'], ['taxi', 'Taxi'], ['auto', 'Auto-rickshaw'], ['bike', 'Bike'], ['fuel', 'Petrol'], ['parking', 'Parking, toll'], ['train', 'Train'], ['metro', 'Metro'], ['plane', 'Flight'], ['globe', 'Abroad']]],
+  ['Home and bills', [['home', 'Home'], ['rent', 'Rent'], ['bolt', 'Electricity'], ['water', 'Water'], ['gas', 'Gas cylinder'], ['phone', 'Mobile'], ['wifi', 'Internet'], ['paper', 'Newspaper'], ['bill', 'Bills'], ['wrench', 'Repairs'], ['broom', 'House help'], ['laundry', 'Laundry']]],
+  ['Shopping', [['bag', 'Shopping'], ['shirt', 'Clothes'], ['scissors', 'Salon'], ['gift', 'Gifts']]],
+  ['Fun', [['film', 'Films'], ['tv', 'TV'], ['music', 'Music'], ['game', 'Games'], ['ticket', 'Tickets'], ['cloud', 'Apps']]],
+  ['Health, family, giving', [['pill', 'Medicine'], ['cross', 'Doctor'], ['dumbbell', 'Gym'], ['heart', 'Care'], ['family', 'Family'], ['baby', 'Baby'], ['paw', 'Pets'], ['book', 'Books'], ['cap', 'Education'], ['shield', 'Insurance'], ['diya', 'Pooja'], ['giving', 'Giving']]],
+  ['Money', [['income', 'Income'], ['coins', 'Coins'], ['gold', 'Gold'], ['atm', 'ATM'], ['cash', 'Cash'], ['wallet', 'Wallet'], ['card', 'Card'], ['bank', 'Bank'], ['transfer', 'Transfer'], ['piggy', 'Savings'], ['chart', 'Investing'], ['fee', 'Fees'], ['rupee', 'Rupee'], ['loan', 'Loan']]],
+  ['Other', [['tag', 'Tag'], ['star', 'Star'], ['dots', 'Other']]],
+];
+const ICON_NAME = Object.fromEntries(ICON_GROUPS.flatMap(([, list]) => list));
+
+// The chooser: a find box, then each group. Resolves with the icon picked, or null.
+function chooseIcon(current) {
+  const body = `<input class="mxq-in mxr-find" type="search" aria-label="Find an icon" placeholder="Find: milk, taxi, rent" autocomplete="off">
+    <div class="mxr-groups">${ICON_GROUPS.map(([g, list]) => `<section><h5>${g}</h5><div class="mxr-grid">${list.map(([k, n]) => `<button type="button" data-icon="${k}" data-words="${escapeAttr(`${n} ${k}`.toLowerCase())}" aria-pressed="${k === current}">${categoryIcon(k)}<span>${escapeHtml(n)}</span></button>`).join('')}</div></section>`).join('')}
+    <p class="mxq-sm mxr-none" hidden>No icon by that name. Try another word, or pick from the groups.</p></div>`;
+  return openSheet({
+    title: 'Choose an icon',
+    body,
+    onOpen: (box, close) => {
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-icon]');
+        if (b) close(b.dataset.icon);
+      });
+      const find = box.querySelector('.mxr-find');
+      find.addEventListener('input', () => {
+        const q = find.value.trim().toLowerCase();
+        let any = false;
+        box.querySelectorAll('.mxr-groups section').forEach((sec) => {
+          let shown = 0;
+          sec.querySelectorAll('[data-icon]').forEach((b) => {
+            const hit = !q || b.dataset.words.includes(q);
+            b.hidden = !hit;
+            if (hit) shown += 1;
+          });
+          sec.hidden = shown === 0;
+          any = any || shown > 0;
+        });
+        box.querySelector('.mxr-none').hidden = any;
+      });
+    },
+  });
+}
+
+// The Edit sheet. Resolves with what to save ({ name, icon, image, color, parentId }), { remove: true } for Delete, or null.
+function mixEdit(cat, topLevel) {
+  const style = categoryStyle(cat ? cat.name : '');
+  let key = cat ? (cat.icon && cat.icon.startsWith('i:') ? cat.icon.slice(2) : cat.image ? null : categoryIconKey(cat.name)) : 'tag';
+  let iconValue = cat && cat.icon ? cat.icon : '';
+  let image = cat && cat.image ? cat.image : '';
+  let colorValue = cat && cat.color ? cat.color : '';
+  let parentId = cat ? cat.parentId || '' : '';
+  const color = colorValue || (cat ? style.color : COLOR_CHOICES[0]);
+  const parents = az(topLevel, 'name').filter((c) => !cat || c.id !== cat.id);
+  const parentName = () => (parents.find((c) => c.id === parentId) || {}).name || 'Nothing, a main category';
+  const preview = () => (image ? `<img class="cat-img" src="${image}" alt="">` : cat && !iconValue ? style.icon : categoryIcon(key || 'tag'));
+  const iconShow = () => (image ? 'Your picture' : `${categoryIcon(key || 'tag')}${escapeHtml(ICON_NAME[key] || 'Tag')}`);
+  const chev = '<i class="mxq-chev" aria-hidden="true"></i>';
+  const body = `<div class="mxq-namerow"><span class="cat-chip cat-chip-lg cf-preview" style="--chip-color:${color}">${preview()}</span><input type="text" class="mxq-in cf-name" aria-label="Name" value="${escapeAttr(cat ? cat.name : '')}" placeholder="e.g. Tiffin" autocomplete="off"></div>
+    <ul class="mxq-list mxr-icorow">
+      <li role="button" tabindex="0" class="cf-icon-row"><span class="mx-lnm">Icon</span><span class="mxq-r"><span class="cf-icon-show">${iconShow()}</span>${chev}</span></li>
+    </ul>
+    <div><span class="mxq-lab">Colour</span><div class="mxq-cols" role="group" aria-label="Colour">${[...new Set([...COLOR_CHOICES.slice(0, 14), ...(COLOR_CHOICES.includes(color) ? [color] : [])])].map((c) => `<button type="button" data-color="${c}" aria-label="Colour" aria-pressed="${c === color}" style="--c:${c}"></button>`).join('')}</div></div>
+    <ul class="mxq-list">
+      <li role="button" tabindex="0" class="cf-parent-row"><span class="mx-lnm">Sits under</span><span class="mxq-r"><span class="cf-parent-name">${escapeHtml(parentName())}</span>${chev}</span></li>
+      <li class="cf-pic-row"><label class="cf-pic"><span class="mx-lnm">${image ? 'Change your picture' : 'Use your own picture'}<small>A photo or logo, kept small and round</small></span>${chev}<input type="file" class="cf-file" accept="image/*" hidden></label></li>
+    </ul>
+    <p class="mxq-sm mxq-warn cf-file-error" hidden></p>
+    <button type="button" class="mx-step mxq-fill mxq-wide cf-save">${cat ? 'Save' : 'Add category'}</button>
+    ${cat ? '<button type="button" class="mxq-lnk mxq-del mxq-wide cf-del">Delete this category</button>' : ''}`;
+  return openSheet({
+    title: cat ? 'Edit category' : 'New category',
+    headLabel: 'Cancel',
+    body,
+    onOpen: (box, close) => {
+      const chip = box.querySelector('.cf-preview');
+      const paint = () => {
+        chip.innerHTML = preview();
+        box.querySelector('.cf-icon-show').innerHTML = iconShow();
+      };
+      box.querySelectorAll('[data-color]').forEach((b) =>
+        b.addEventListener('click', () => {
+          colorValue = b.dataset.color;
+          box.querySelectorAll('[data-color]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          chip.style.setProperty('--chip-color', colorValue);
+        })
+      );
+      const onRow = (sel, fn) => {
+        const li = box.querySelector(sel);
+        li.addEventListener('click', fn);
+        li.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fn();
+          }
+        });
+      };
+      onRow('.cf-icon-row', async () => {
+        const k = await chooseIcon(image ? null : key);
+        if (!k) return;
+        key = k;
+        iconValue = `i:${k}`;
+        image = '';
+        paint();
+      });
+      onRow('.cf-parent-row', async () => {
+        const v = await pickOne({ title: 'Sits under', rows: [{ value: '', label: 'Nothing, a main category', on: !parentId }, ...parents.map((c) => ({ value: c.id, label: c.name, on: c.id === parentId }))] });
+        if (v === null) return;
+        parentId = v;
+        box.querySelector('.cf-parent-name').textContent = parentName();
+      });
+      const error = box.querySelector('.cf-file-error');
+      box.querySelector('.cf-file').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        error.hidden = true;
+        if (!file) return;
+        try {
+          image = await shrinkPicture(file);
+          iconValue = '';
+          paint();
+        } catch {
+          error.textContent = "That picture couldn't be read. Try a JPG or PNG.";
+          error.hidden = false;
+        }
+        e.target.value = '';
+      });
+      box.querySelector('.cf-save').addEventListener('click', () => {
+        const input = box.querySelector('.cf-name');
+        const name = input.value.trim();
+        if (!name) {
+          invalidField(input, 'Give it a name');
+          return;
+        }
+        close({ name, icon: iconValue, image, color: colorValue, parentId });
+      });
+      box.querySelector('.cf-del')?.addEventListener('click', () => close({ remove: true }));
+    },
   });
 }
 

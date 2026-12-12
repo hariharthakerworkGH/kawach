@@ -264,6 +264,20 @@ async function renderBusinessDashboard(container) {
   const month = new Date().toLocaleDateString('en-IN', { month: 'long' });
   const go = (view, extra = '') => `data-go="${view}" ${extra}`;
   const hasAccounts = b.accountIds.length > 0;
+  if (mixOn() && hasAccounts) {
+    dashboardEl.innerHTML = mixBusiness(b, runway, transactions, today, month, taxDates(today, { business: true, gst: (list.find((x) => x.id === space) || {}).gst }));
+    dashboardEl.querySelectorAll('[data-go]').forEach((btn) => {
+      const open = () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: btn.dataset.go, ...(btn.dataset.go === 'transactions' ? { filter: 'uncategorized' } : {}) } }));
+      btn.addEventListener('click', open);
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open();
+        }
+      });
+    });
+    return;
+  }
   dashboardEl.innerHTML = `
     ${
       hasAccounts
@@ -325,6 +339,46 @@ async function renderBusinessDashboard(container) {
   });
 }
 
+// 9.0 Mix (the owner's 9.16 S1): the business's month in the dark top (what it took in, paid out and sent home), what its account
+// holds and how long that lasts, its fixed costs, where the money went and the dates coming up behind one-line drops, then Today
+// as Home's Summary has it. The figures are businessSpace's and businessRunway's, the same the Haven screen shows.
+function mixBusiness(b, runway, transactions, today, month, dates) {
+  const n = (v, sign = '') => `<span class="mx-num">${sign}${formatRupees(v)}</span>`;
+  const drop = (label, fig, body, open = false) => `<details class="mx-drop"${open ? ' open' : ''}><summary><span>${label}</span><span class="mx-dfig">${fig}<i class="mx-ar" aria-hidden="true"></i></span></summary><div class="mx-dbody">${body}</div></details>`;
+  const lasts = runway ? (runway.covered < 1 ? 'under a month' : `${(Math.floor(runway.covered * 10) / 10).toString()} months`) : '';
+  const own = new Set(b.accountIds);
+  const pretty = (s) => displayName(s || '');
+  const dayRows = (iso) => transactions.filter((t) => own.has(t.accountId) && t.date === iso && !t.isTransfer).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
+  const rowLi = (t) => `<li><span>${escapeHtml(pretty(t.rawDescription))}<small>${t.direction === 'credit' ? 'came in' : 'paid out'}</small></span>${n(t.amount, t.direction === 'credit' ? '+' : '')}</li>`;
+  const outOf = (rows) => rows.filter((t) => t.direction === 'debit').reduce((s, t) => s + t.amount, 0);
+  const todays = dayRows(today);
+  const [y, m, d] = today.split('-').map(Number);
+  const yesterday = dayRows(isoLocal(new Date(y, m - 1, d - 1)));
+  const dayName = new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+  const soon = dates.filter((x) => x.date <= addDaysIso(today, 45));
+  const top = b.top.reduce((s, c) => s + c.amount, 0);
+  return `<div class="mxq biz-mx">
+    <div class="mx-hero"><small>Left in the business · ${escapeHtml(month)}</small><span class="mx-hf mx-num">${formatRupees(b.left)}</span>
+      <p><span class="mxs-on">${formatRupees(b.moneyIn)}</span> in, <span class="mxs-on">${formatRupees(b.moneyOut)}</span> out${b.sentHome ? `, <span class="mxs-on">${formatRupees(b.sentHome)}</span> sent home` : ''}</p>
+      <p>${b.fixedDue ? `${formatRupees(b.fixedDue)} of fixed costs still to pay` : b.fixed.length ? 'Fixed costs all paid' : 'No fixed costs yet'}</p></div>
+    ${runway ? `<div class="mx-bank"><span><b>In the business account</b><small>lasts ${lasts} at ${formatRupees(runway.needPerMonth)} a month</small></span>${n(runway.have)}</div>` : ''}
+    <div>
+      ${
+        b.fixed.length
+          ? drop(`Fixed costs · ${b.fixed.length}`, b.fixedDue ? `${n(b.fixedDue)} <small>to pay</small>` : '<small>all paid</small>', `<ul class="mxq-list">${b.fixed.map((f) => `<li><span class="mx-lnm">${escapeHtml(f.label)}<small>${formatRupees(f.paid)} of ${formatRupees(f.amount)}</small></span><span class="mxs-tag${f.due ? ' due' : ''}">${f.due ? 'Due' : 'Paid'}</span></li>`).join('')}</ul>`, true)
+          : `<ul class="mxq-list"><li role="button" tabindex="0" data-go="plan"><span class="mx-lnm">Add fixed costs<small>shop rent, staff wages, each month</small></span><span class="mxq-r"><i class="mxq-chev" aria-hidden="true"></i></span></li></ul>`
+      }
+      ${b.top.length ? drop('Where it went', n(top), `<ul class="mxq-list">${b.top.map((c) => `<li><span class="mx-lnm">${escapeHtml(c.name)}</span>${n(c.amount)}</li>`).join('')}</ul>`) : ''}
+      ${b.needsCategory ? `<ul class="mxq-list"><li role="button" tabindex="0" data-go="transactions"><span class="mx-lnm">${b.needsCategory} need a category</span><span class="mxq-r"><i class="mxq-chev" aria-hidden="true"></i></span></li></ul>` : ''}
+      ${soon.length ? drop(`Coming up · ${escapeHtml(soon[0].label)}`, `<span class="mx-num">${formatDateNice(soon[0].date)}</span>`, `<ul class="mxq-list">${soon.slice(0, 3).map((x) => `<li><span class="mx-lnm">${escapeHtml(x.label)}<small>${escapeHtml(x.note)}</small></span><span class="mx-num">${formatDateNice(x.date)}</span></li>`).join('')}</ul><p class="mxq-sm">Kawach shows the date; it never files or works out tax.</p>`) : ''}
+    </div>
+    <h4 class="mx-sh">Today</h4>
+    <div class="mx-rw"><div class="mx-rc"><p class="mx-rt">${escapeHtml(dayName)}</p>${todays.length ? `<ul>${todays.slice(0, 6).map(rowLi).join('')}</ul><p class="mx-rtot"><span>Paid out today</span>${n(outOf(todays))}</p>` : '<p class="mx-empty">Nothing in or out yet today.</p>'}</div></div>
+    ${!todays.length && yesterday.length ? drop(`Yesterday · ${yesterday.length}`, n(outOf(yesterday)), `<ul class="mxq-list">${yesterday.map((t) => `<li><span class="mx-lnm">${escapeHtml(pretty(t.rawDescription))}<small>${t.direction === 'credit' ? 'came in' : 'paid out'}</small></span>${n(t.amount, t.direction === 'credit' ? '+' : '')}</li>`).join('')}</ul>`) : ''}
+    ${drop("How it's worked out", '', `<ul class="mxq-list"><li><span class="mx-lnm">Came in</span>${n(b.moneyIn)}</li><li><span class="mx-lnm">Paid out</span>${n(b.moneyOut, '−')}</li>${b.sentHome ? `<li><span class="mx-lnm">Sent home</span>${n(b.sentHome, '−')}</li>` : ''}${b.fixedDue ? `<li><span class="mx-lnm">Fixed costs still to pay</span>${n(b.fixedDue, '−')}</li>` : ''}<li><span class="mx-lnm"><b>Left</b></span><span class="mx-num">${formatRupees(b.left)}</span></li></ul>`)}
+  </div>`;
+}
+
 // Dates only: Kawach never files anything and never says what is owed.
 function taxCard(dates) {
   const soon = dates.filter((d) => d.date <= addDaysIso(isoLocal(new Date()), 45)).slice(0, 3);
@@ -356,7 +410,7 @@ function havenLatest(transactions, categories, accounts = []) {
       // A time only for what was typed in on the day it happened; a statement line has a date and no time.
       const time = t.source === 'manual' && t.createdAt && isoLocal(when) === t.date ? when.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase() : '';
       const category = names.get(t.categoryId) || 'Uncategorised';
-      return { title: displayName(t.rawDescription), category, account: accountName.get(t.accountId) || '', meta: `${category} · ${day(t.date)}${time ? `, ${time}` : ''}`, amount: t.amount, credit: t.direction === 'credit' };
+      return { id: t.id, title: displayName(t.rawDescription), category, account: accountName.get(t.accountId) || '', meta: `${category} · ${day(t.date)}${time ? `, ${time}` : ''}`, amount: t.amount, credit: t.direction === 'credit' };
     });
 }
 
@@ -597,8 +651,9 @@ async function renderDashboard(container) {
     showToast('Got it, this will not be offered again');
     redraw(container, () => renderDashboard(container));
   });
-  on('.owed-row[data-search]', (b) => {
-    container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', month: b.dataset.month, search: b.dataset.search } }));
+  // the cost itself, open in its month (a search on its first words also listed every payment with those words)
+  on('.owed-row[data-open]', (b) => {
+    container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', open: b.dataset.open } }));
   });
   on('.commitment-mark-paid', (b) => toggleCycle(b.dataset.id, b.dataset.key, 'paidCycles', true, (l) => `${l} marked paid for this cycle`));
   on('.commitment-unmark', (b) => toggleCycle(b.dataset.id, b.dataset.key, 'paidCycles', false, (l) => `${l}: back to unpaid`));
@@ -1220,7 +1275,7 @@ function owedListHtml(f) {
   const refunds = r.refunds || [];
   const guesses = r.guesses || [];
   const late = f.refundOverdue ? f.refundOverdue.since : null;
-  const row = (i) => `<button type="button" class="owed-row" data-month="${i.date.slice(0, 7)}" data-search="${escapeAttr(shortDescription(i.description).slice(0, 18))}">
+  const row = (i) => `<button type="button" class="owed-row" data-open="${escapeAttr(i.id)}">
       <span class="owed-row__d">${formatDateNice(i.date)}</span>
       <span class="owed-row__t">${escapeHtml(shortDescription(i.description))}<small>${escapeHtml(i.account)}${i.amount < i.cost ? ` · ${formatRupees(i.cost - i.amount)} of ${formatRupees(i.cost)} paid back` : ''}</small></span>
       <span class="owed-row__v">${formatRupees(i.amount)}</span>
@@ -1700,7 +1755,7 @@ async function renderAttention(container, transactions, fts = null) {
           ${rows.slice(0, 3).join('')}
           ${more > 0
             ? `<details class="need-more"><summary>${rows.length > 3 ? `${rows.length - 3} more` : 'Unusual spends'}</summary>${rows.slice(3).join('')}${unusual
-                .map((a) => todo(icon('eye'), `${escapeHtml(a.transaction.rawDescription.slice(0, 36))} · ${formatRupees(a.transaction.amount)}`, a.reason === 'new-merchant' ? 'First time here' : `Usually ${formatRupees(a.averageAmount)}`, `<button type="button" class="btn-tiny anomaly-open" data-desc="${escapeAttr(a.transaction.rawDescription.slice(0, 24))}">Open</button><button type="button" class="icon-btn anomaly-dismiss" data-id="${a.transaction.id}" aria-label="Dismiss">${icon('close')}</button>`, '', { key: `odd:${a.transaction.id}`, val: 1 }))
+                .map((a) => todo(icon('eye'), `${escapeHtml(a.transaction.rawDescription.slice(0, 36))} · ${formatRupees(a.transaction.amount)}`, a.reason === 'new-merchant' ? 'First time here' : `Usually ${formatRupees(a.averageAmount)}`, `<button type="button" class="btn-tiny anomaly-open" data-id="${escapeAttr(a.transaction.id)}">Open</button><button type="button" class="icon-btn anomaly-dismiss" data-id="${a.transaction.id}" aria-label="Dismiss">${icon('close')}</button>`, '', { key: `odd:${a.transaction.id}`, val: 1 }))
                 .join('')}</details>`
             : ''}
         </section>`
@@ -1722,7 +1777,7 @@ async function renderAttention(container, transactions, fts = null) {
             icon('eye'),
             `${escapeHtml(displayName(a.transaction.rawDescription))} · ${formatRupees(a.transaction.amount)}`,
             a.reason === 'new-merchant' ? `First time at this shop, on ${formatDateNice(a.transaction.date)}. Was it you?` : `More than usual: this shop is normally about ${formatRupees(a.averageAmount)}. Was it you?`,
-            `<button type="button" class="btn-tiny anomaly-open" data-desc="${escapeAttr(a.transaction.rawDescription.slice(0, 24))}">See it</button><button type="button" class="icon-btn anomaly-dismiss" data-id="${a.transaction.id}" aria-label="It was me, stop asking about this one" title="It was me">${icon('close')}</button>`,
+            `<button type="button" class="btn-tiny anomaly-open" data-id="${escapeAttr(a.transaction.id)}">See it</button><button type="button" class="icon-btn anomaly-dismiss" data-id="${a.transaction.id}" aria-label="It was me, stop asking about this one" title="It was me">${icon('close')}</button>`,
             '',
             { key: `odd:${a.transaction.id}`, val: 1 }
           )
@@ -1871,7 +1926,7 @@ async function renderAttention(container, transactions, fts = null) {
 
   el.querySelectorAll('.anomaly-open').forEach((btn) => {
     btn.addEventListener('click', () => {
-      container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', search: btn.dataset.desc } }));
+      container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', open: btn.dataset.id } }));
     });
   });
 

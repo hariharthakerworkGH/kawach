@@ -22,6 +22,8 @@ import { isIncomeCategory } from '../merchant-rules.js';
 import { bestCardFor } from '../rewards.js';
 import { mixOn } from '../mix.js';
 import { mixAdd } from '../mix-money.js';
+import { saveAlert, pendingCount, pendingAlerts, addToInbox, dismissAlert } from '../alert-inbox.js';
+import { isDemo } from '../demo-flag.js';
 
 export async function render(container, params = {}) {
   const [categories, allAccounts, recurring, space, transactions, people] = await Promise.all([
@@ -243,6 +245,8 @@ export async function render(container, params = {}) {
 
   let direction = 'debit';
   let categoryId = null;
+  // The bank alert this form was filled from (9.15 F1), until it is saved or skipped.
+  let alertItem = null;
 
   // The two work-cost switches. The checkbox is what the form reads; the
   // button is what you see (the same pattern as "Repeats every month").
@@ -682,11 +686,27 @@ export async function render(container, params = {}) {
     // NEW: only with a commitment to apply it to (the switch is disabled
     // without one, and this is the second lock).
     if (direction === 'debit' && nextEl.checked && transaction.commitmentId) transaction.forNextMonth = true;
-    await put('transactions', transaction);
-    // Kept in this screen's list too, so the next payback typed here sees this one's costs as paid.
-    transactions.push(transaction);
+    let moreAlerts = 0;
+    if (alertItem) {
+      // A bank alert opened here (9.15 F1) is filed as the alert: its reference, the bank's time and the balance it printed are kept,
+      // so the statement later knows it and the same message pasted again is caught (js/alert-inbox.js saveAlert).
+      const item = alertItem;
+      leaveAlert();
+      const saved = await saveAlert(item, { ...transaction, description: transaction.rawDescription, isTransfer: false, transferDecided: false });
+      if (!saved) {
+        showToast('Already saved - nothing added');
+        return;
+      }
+      transactions.push(saved);
+      markFresh(saved.id);
+      moreAlerts = await pendingCount();
+    } else {
+      await put('transactions', transaction);
+      // Kept in this screen's list too, so the next payback typed here sees this one's costs as paid.
+      transactions.push(transaction);
+      markFresh(transaction.id);
+    }
     picked = null;
-    markFresh(transaction.id);
 
     if (repeatsEl.checked) {
       const frequency = frequencyEl.value;
@@ -727,6 +747,8 @@ export async function render(container, params = {}) {
     showNextMonthRow();
     // Not back into the amount: that raised the keyboard over the very line that says it was saved.
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    // More alerts waiting: back to the list for the next one, once the Save has said it worked.
+    if (moreAlerts) setTimeout(() => container.isConnected && container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'inbox' } })), 700);
   };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -790,6 +812,94 @@ export async function render(container, params = {}) {
     pickPerson(null);
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   };
+
+  // 9.0 (the owner's 9.15 F1 and P1, Mix): a bank alert opens here filled in from the message, to check and save like any payment
+  // typed in; Paste SMS reads a copied message at once. Only a plain spend or money in comes here - a move between two accounts or a
+  // card bill stays on Bank alerts, which asks where the other end is (js/views/inbox.js opensInAdd).
+  function leaveAlert() {
+    alertItem = null;
+    container.classList.remove('is-alert');
+    container.querySelectorAll('.mxr-src, .mxr-skip').forEach((el) => el.remove());
+  }
+  const toAlerts = () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'inbox' } }));
+  const takeAlert = async (item) => {
+    const { alertDraft, opensInAdd, partlyRead } = await import('./inbox.js');
+    const d = await alertDraft(item);
+    if (!container.isConnected || !opensInAdd(d) || ![...accountSelect.options].some((o) => o.value === d.account.id)) return false;
+    leaveAlert();
+    alertItem = item;
+    container.classList.add('is-alert');
+    const p = d.parsed;
+    container.querySelector(`.dir-btn[data-dir="${p.direction}"]`)?.click();
+    accountSelect.value = d.account.id;
+    accountSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    if (p.date && p.date <= today) {
+      dateInput.value = p.date;
+      dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    descInput.value = p.description || '';
+    descInput.dispatchEvent(new Event('input', { bubbles: true }));
+    const chip = d.categoryId && container.querySelector(`#add-categories .chip[data-cat="${d.categoryId}"]`);
+    if (chip && !chip.hidden) {
+      chip.click();
+      categoryByHand = false;
+    }
+    amountInput.value = String(p.amount / 100);
+    amountInput.dispatchEvent(new Event('input', { bubbles: true }));
+    const raw = String(item.rawText || '');
+    const strip = document.createElement('details');
+    strip.className = 'mxr-src';
+    strip.innerHTML = `<summary><span>From a bank alert${partlyRead(d) ? ' · <b>partly read, check it</b>' : ''}<span class="mxr-q">${escapeHtml(raw.slice(0, 70))}${raw.length > 70 ? '…' : ''}</span></span><i class="mxq-chev" aria-hidden="true"></i></summary><p>${escapeHtml(raw)}</p>`;
+    (container.querySelector('.hv-addstep') || form).prepend(strip);
+    const waiting = await pendingCount();
+    const skip = document.createElement('div');
+    skip.className = 'mxr-skip';
+    skip.innerHTML = `<button type="button" class="mxq-lnk">Skip this alert${waiting > 1 ? ` · 1 of ${waiting} to check` : ''}</button>`;
+    skip.querySelector('button').addEventListener('click', async () => {
+      const it = alertItem;
+      if (!it) return;
+      await dismissAlert(it.id);
+      showToast('Removed from the list');
+      leaveAlert();
+      form.reset();
+      amountInput.value = '';
+      amountInput.dispatchEvent(new Event('input', { bubbles: true }));
+      dateInput.value = today;
+      if (await pendingCount()) toAlerts();
+    });
+    (container.querySelector('.lg-addbar') || form.querySelector('button[type="submit"]')).after(skip);
+    return true;
+  };
+  if (mixOn()) {
+    const paste = container.querySelector('#add-paste-sms');
+    if (paste) {
+      // Caught before the shortcut's own "go to Bank alerts" (js/haven-ui.js), which keeps its count of messages waiting.
+      paste.addEventListener('click', async (e) => {
+        e.stopImmediatePropagation();
+        let text = '';
+        if (isDemo()) text = (await import('../demo-data.js')).nextExampleMessage();
+        else {
+          try {
+            text = await navigator.clipboard.readText();
+          } catch {
+            text = '';
+          }
+        }
+        if (!text || !text.trim()) {
+          showToast('Nothing copied to read - paste it on Bank alerts');
+          toAlerts();
+          return;
+        }
+        const before = new Set((await pendingAlerts()).map((a) => a.id));
+        const n = await addToInbox(text, 'paste');
+        const fresh = (await pendingAlerts()).filter((a) => !before.has(a.id));
+        if (fresh.length === 1 && (await takeAlert(fresh[0]))) return;
+        showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
+        toAlerts();
+      }, true);
+    }
+    if (params.alert && !(await takeAlert(params.alert))) toAlerts();
+  }
 
   // Opened from a person on Accounts ("Got it back", "Paid it back"): the
   // person, the way and what is owed are filled in, to check and save.
@@ -968,7 +1078,7 @@ function havenArrangeAdd(container) {
   // Other ways in than typing: a bank message, a statement, a cash spend (the same three as before on Summary).
   const ways = document.createElement('div');
   ways.className = 'hv-addrow hv-addways';
-  ways.innerHTML = `<button type="button" class="lg-btn sm s" data-hv-go="inbox">${icon('inbox')} Paste SMS</button><button type="button" class="lg-btn sm s" data-hv-go="import">${icon('download')} Import</button><button type="button" class="lg-btn sm s" id="add-cash-way">${icon('cash')} Cash spend</button>`;
+  ways.innerHTML = `<button type="button" class="lg-btn sm s" data-hv-go="inbox" id="add-paste-sms">${icon('inbox')} Paste SMS</button><button type="button" class="lg-btn sm s" data-hv-go="import">${icon('download')} Import</button><button type="button" class="lg-btn sm s" id="add-cash-way">${icon('cash')} Cash spend</button>`;
   ways.querySelector('#add-cash-way').addEventListener('click', () => {
     const select = container.querySelector('#add-account');
     select.value = CASH_ACCOUNT_ID;

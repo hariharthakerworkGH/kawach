@@ -556,14 +556,16 @@ function mixTodo(card, panel) {
   card.classList.add('mx-todo');
   card.dataset.tab = 'todo';
   card.querySelectorAll('[data-lg-panel]').forEach((p) => { p.hidden = p.dataset.lgPanel !== 'todo'; });
-  const rows = [...panel.querySelectorAll('.todo-row:not(.todo-tip), .need-row')];
+  // 9.0: the month's renewal money ("Move December's ... for renewals", 8.6) is quiet so Haven puts no dot on it, but it is a thing to do,
+  // not a feature tip: as a tip it vanished with the whole list when nothing else needed doing. Mix draws no dot, so it is counted here.
+  const rows = [...panel.querySelectorAll('.todo-row:not(.todo-tip), .need-row, .todo-renewal')];
   card.hidden = rows.length === 0;
   if (!card.querySelector('.mx-todo-h')) card.insertAdjacentHTML('afterbegin', '<h4 class="mx-sh mx-todo-h"><span>To do</span><small class="mx-num"></small></h4>');
   card.querySelector('.mx-todo-h small').textContent = String(rows.length);
   const open = card.dataset.more === 'open';
   rows.forEach((r, i) => { r.hidden = i >= 3 && !open; });
   // a feature tip is not a thing to do: it only takes a place the three things leave free, or shows with the rest when opened
-  panel.querySelectorAll('.todo-tip').forEach((t) => { t.hidden = !open && rows.length >= 3; });
+  panel.querySelectorAll('.todo-tip:not(.todo-renewal)').forEach((t) => { t.hidden = !open && rows.length >= 3; });
   let btn = card.querySelector('.mx-tmore');
   if (rows.length <= 3) { btn?.remove(); return; }
   if (!btn) {
@@ -680,7 +682,7 @@ export function havenTop(f, status, month, extra = {}) {
   // Four, so "More about this month" is whole on the screen below them (with the bigger chart there is less room than there was).
   const latest = (extra.latest || []).slice(0, 4);
   // A row opens in place into its details (js/haven-life.js); "See in History" is the way on.
-  const payRow = (p) => `<div class="hv-lp"><button type="button" class="lg-row" data-morph aria-expanded="false">${lgIco(p.category || p.title)}<span class="n">${escapeHtml(p.title)}<i>${escapeHtml(p.category)}</i></span><span class="amt hv-amt${p.credit ? ' in' : ''}">${p.credit ? '+' : '−'}${money(p.amount)}</span></button><div class="hv-lp__d"><div class="hv-lp__in"><span>${p.credit ? 'Paid into' : 'Paid from'} <b>${escapeHtml(p.account || 'an account')}</b> · ${escapeHtml(p.meta.replace(/^[^·]*· /, ''))}</span><button type="button" class="lg-btn sm s" data-open-hist="${escapeHtml(p.title)}">See in History</button></div></div></div>`;
+  const payRow = (p) => `<div class="hv-lp"><button type="button" class="lg-row" data-morph aria-expanded="false">${lgIco(p.category || p.title)}<span class="n">${escapeHtml(p.title)}<i>${escapeHtml(p.category)}</i></span><span class="amt hv-amt${p.credit ? ' in' : ''}">${p.credit ? '+' : '−'}${money(p.amount)}</span></button><div class="hv-lp__d"><div class="hv-lp__in"><span>${p.credit ? 'Paid into' : 'Paid from'} <b>${escapeHtml(p.account || 'an account')}</b> · ${escapeHtml(p.meta.replace(/^[^·]*· /, ''))}</span><button type="button" class="lg-btn sm s" data-open-hist="${escapeHtml(p.id || '')}">See in History</button></div></div></div>`;
   const tabOn = short ? 'todo' : 'latest';
   const activity = x.finished ? '' : `<div class="lg-card lg-act" data-tab="${tabOn}">
       <div class="lg-pad"><div class="lg-seg" role="tablist" aria-label="Payments or things to do"><button type="button" role="tab" class="${tabOn === 'latest' ? 'on' : ''}" aria-selected="${tabOn === 'latest'}" data-lg-tab="latest">Latest</button><button type="button" role="tab" class="${tabOn === 'todo' ? 'on' : ''}" aria-selected="${tabOn === 'todo'}" data-lg-tab="todo">To do <span class="lg-count" data-lg-count${pre.length ? '' : ' hidden'}>${pre.length}</span></button></div></div>

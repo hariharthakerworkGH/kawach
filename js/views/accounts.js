@@ -216,6 +216,27 @@ export async function render(container) {
 
   havenAccounts(container, justOpened);
   justOpened = null;
+  // 9.0 Mix, a business (the owner's 9.16 A1): what it holds in one line, what it owes only when it owes something, and the All /
+  // Cards / Money / Loans switch only when there is more than one kind of account to switch between.
+  if (mixOn() && !homeFigures) {
+    const box = container.querySelector('.lg-hold');
+    const hold = Number(container.querySelector('#hv-hold')?.dataset.hold) || 0;
+    const owe = Number(container.querySelector('#hv-hold')?.dataset.owe) || 0;
+    if (box) {
+      box.className = 'biz-acc-mx';
+      box.innerHTML = `<div class="mxs-hold"><span>The business holds</span><b class="mx-num">${formatRupees(hold)}</b></div>${owe > 0 ? `<p class="mxq-sm">and owes ${formatRupees(owe)}</p>` : ''}`;
+    }
+    const kinds = [groups.card, [...(groups.bank || []), ...(groups.cash || []), ...(groups.savings || [])], groups.loan].filter((g) => g && g.length).length;
+    const filter = container.querySelector('.hv-filter');
+    if (filter && kinds < 2) filter.hidden = true;
+    // Add account, Import and the order as one quiet row under the list (9.16 A1), the row Home's Mix screen has (js/mix.js, 9.6 F4)
+    const btns = container.querySelector('.lg-accbtns');
+    const quiet = container.querySelector('.lg-accquiet');
+    if (btns && quiet && !btns.classList.contains('mx-accrow')) {
+      btns.classList.add('mx-accrow');
+      btns.append(quiet);
+    }
+  }
   // Mix (js/mix.js, only on a phone that unlocked it): the bank in one line and the cards as a small wallet, over Haven's list.
   // Home only, where the figures are; the cards' figures are the same standings Haven's rows read.
   if (mixOn() && homeFigures && !container.querySelector('.mx-acc')) {

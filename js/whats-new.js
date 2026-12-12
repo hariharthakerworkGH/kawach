@@ -14,6 +14,29 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.0',
+    items: [
+      {
+        icon: 'home',
+        title: "Summary: a new look",
+        text: "Left to spend is the big figure on top. What is still to pay and today's payments sit under it; everything else opens from a one-line row.",
+        guide: [{ view: 'summary', target: '.mx-sum', text: "Left to spend on top; tap a row to open what is behind it." }],
+      },
+      {
+        icon: 'wallet',
+        title: "Accounts: bank on top, cards as a wallet",
+        text: "Your bank is the first line, your cards sit under it and open with a tap. Add account, Import and the order are one row under the list.",
+        guide: [{ view: 'accounts', target: '.mx-acc', text: "Tap a card to open it." }],
+      },
+      {
+        icon: 'bill',
+        title: "Plan: the month as one bar",
+        text: "The month's plan is the bar on top, by kind of cost. Costs, Budget and Goals are still the three parts under it.",
+        guide: [{ view: 'plan', target: '.mx-plan', text: "The month by kind; your costs are under it." }],
+      },
+    ],
+  },
+  {
     version: '8.19',
     items: [
       {

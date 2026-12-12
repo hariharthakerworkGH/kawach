@@ -1,5 +1,6 @@
 import { getAll, put, remove, newId, setSetting, getSetting } from '../db.js';
 import { icon } from '../icons.js';
+import { mixOn } from '../mix.js';
 import { isDemo } from '../demo-flag.js';
 import { categoryStyle } from '../category-style.js';
 import { categoryIcon } from '../category-icons.js';
@@ -69,20 +70,34 @@ export async function render(container) {
   categoriesCache = await getAll('categories');
   const salaried = (await moneyProfile()).main === 'salary';
 
+  // 9.0 Mix (the owner's 9.15 I1): the steps as one line, choosing a statement as the dark top with its button, pasting and the
+  // history as rows. Same ids underneath, so every step after this one works as before.
+  const mix = mixOn();
+  const chev = '<i class="mxq-chev" aria-hidden="true"></i>';
   container.innerHTML = `
-    <ol class="import-steps" aria-label="Steps">
+    <ol class="import-steps${mix ? ' import-mx-steps' : ''}" aria-label="Steps">
       <li data-step="choose" class="current">Choose</li>
       <li data-step="check">Check</li>
       <li data-step="done">Done</li>
     </ol>
 
-    <section class="import-stage" data-stage="choose">
-      <label class="import-drop" id="import-drop">
+    <section class="import-stage${mix ? ' mxq import-mx' : ''}" data-stage="choose">
+      ${
+        mix
+          ? `<label class="import-drop mx-hero" id="import-drop">
+        <input type="file" id="import-file" accept=".pdf,.csv,.txt,application/pdf,text/csv" hidden>
+        <small>${salaried ? 'Bank, card, loan, payslip or PF passbook' : 'Bank, card or loan statement'}</small>
+        <span class="mx-hf mxq-mid">Choose a statement</span>
+        <p>PDF or spreadsheet. Read on this phone, never saved.</p>
+        <span class="mxq-onink import-pick">Choose a file</span>
+      </label>`
+          : `<label class="import-drop" id="import-drop">
         <input type="file" id="import-file" accept=".pdf,.csv,.txt,application/pdf,text/csv" hidden>
         <span class="import-drop-icon">${icon('file')}</span>
         <strong>Choose a statement</strong>
         <span class="muted-note">${salaried ? 'Bank, card, loan, payslip or PF passbook.' : 'Bank, card or loan statement.'} PDF or spreadsheet.</span>
-      </label>
+      </label>`
+      }
       <div id="import-password-box" class="totals-card" hidden>
         <label class="field">
           <span>This file is locked. Its password</span>
@@ -92,7 +107,12 @@ export async function render(container) {
       </div>
       <p id="import-status" class="status" hidden></p>
 
-      <button type="button" id="import-paste-toggle" class="btn-secondary btn-block">Paste card transactions</button>
+      ${
+        mix
+          ? `<ul class="mxq-list"><li role="button" tabindex="0" id="import-paste-toggle"><span class="mx-lnm">Paste card transactions<small>from the bank's website or app</small></span><span class="mxq-r">${chev}</span></li>
+        <li class="mxq-fli"><details id="import-fold"><summary class="mxq-frow"><span class="mx-lnm">Import history</span><span class="mxq-r"><span id="import-count"></span>${chev}</span></summary><div class="mxq-fbody"><div id="import-history"></div></div></details></li></ul>`
+          : '<button type="button" id="import-paste-toggle" class="btn-secondary btn-block">Paste card transactions</button>'
+      }
       <div id="import-paste-box" hidden>
         <label class="field" style="margin-top:var(--space-xs)">
           <span>Copy the unbilled list from NetBanking, with the card name and last 4 digits above each card</span>
@@ -100,7 +120,7 @@ export async function render(container) {
         </label>
         <button type="button" id="import-paste-btn" class="btn-primary btn-block">Read pasted list</button>
       </div>
-      <p class="muted-note import-privacy">${icon('lock')} Read on this phone. The file is never saved.</p>
+      ${mix ? '' : `<p class="muted-note import-privacy">${icon('lock')} Read on this phone. The file is never saved.</p>`}
     </section>
 
     <section class="import-stage" data-stage="check" hidden>
@@ -143,12 +163,21 @@ export async function render(container) {
     if (e.key === 'Enter' && lockedFile) readPdf(lockedFile, e.target.value || undefined);
   });
 
-  container.querySelector('#import-paste-toggle').addEventListener('click', (e) => {
+  const pasteToggle = container.querySelector('#import-paste-toggle');
+  const openPaste = () => {
     const box = container.querySelector('#import-paste-box');
     box.hidden = !box.hidden;
-    e.target.hidden = true;
+    pasteToggle.hidden = true;
     if (!box.hidden) container.querySelector('#import-paste').focus();
+  };
+  pasteToggle.addEventListener('click', openPaste);
+  pasteToggle.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openPaste();
+    }
   });
+  if (mix) (await import('./settings.js')).renderImportHistory(container.querySelector('.import-mx'));
   container.querySelector('#import-paste-btn').addEventListener('click', () => parsePasted(container));
   container.querySelector('.import-back').addEventListener('click', () => backToChoose());
 

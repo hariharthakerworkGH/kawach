@@ -45,6 +45,8 @@ export async function redraw(container, draw) {
   container.hidden = true;
   try {
     await draw();
+  // What the app adds on top of a screen it did not draw itself (Mix's Home | business switch, js/app.js) goes back on at once.
+  document.dispatchEvent(new CustomEvent('screen-redrawn', { detail: container }));
   } finally {
     reopen(container, open);
     container.querySelectorAll('.hv-screen.enter').forEach((s) => { s.classList.remove('enter'); s.classList.add('still'); });

@@ -1,5 +1,6 @@
 import { getAll, put, remove, newId } from '../db.js';
-import { formatRupees } from '../format.js';
+import { formatRupees, formatDateNice } from '../format.js';
+import { mixOn } from '../mix.js';
 import { isoLocal } from '../frequency.js';
 import { isFixed } from '../commitments.js';
 import { activeSpace, commitmentInSpace } from '../business.js';
@@ -52,6 +53,24 @@ function listHtml(open, paid, today) {
     }`;
 }
 
+/* 9.0 Mix (the owner's O1 on page 9.13): what is still to pay in the dark top with the next one, each bill a row with Paid beside it
+ * (the same question as the form's Mark as paid), then Add a bill. A row opens its form, as before. */
+function mixList(open, paid, today) {
+  const add = '<button type="button" class="mx-step mxq-fill mxq-wide" id="bill-add">Add a bill</button><p class="mxq-sm">A fee, a repair, a trip balance: anything due once.</p>';
+  const row = (r, done) => {
+    const s = billState(r, today);
+    return `<li class="bill-row${done ? ' done' : ''}" role="button" tabindex="0" data-id="${r.id}"><span class="mx-lnm">${escapeHtml(r.label)}<small${s.tone === 'bad' || s.tone === 'warn' ? ' class="mxq-warn"' : ''}>${escapeHtml(s.text)}</small></span><span class="mx-num">${formatRupees(r.amount)}</span>${done ? '<span></span>' : `<button type="button" class="mx-paid" data-paid="${r.id}" aria-label="Mark ${escapeAttr(r.label)} as paid">Paid</button>`}</li>`;
+  };
+  if (!open.length && !paid.length) return `<div class="mxq bills-mx"><p class="mxq-sm">A school fee, a repair, a trip balance, a supplier's invoice: add it with its date. It is held out of Left to spend in its month, and you are reminded before.</p>${add}</div>`;
+  const owed = open.reduce((t, r) => t + r.amount, 0);
+  return `<div class="mxq bills-mx">
+    ${open.length ? `<div class="mx-hero"><small>${open.length} ${open.length === 1 ? 'bill' : 'bills'} to pay</small><span class="mx-hf mx-num">${formatRupees(owed)}</span><p>Next: ${escapeHtml(open[0].label)}, ${formatDateNice(open[0].once.dueOn)}</p></div>
+    <h4 class="mx-sh">To pay<small>held out of Left to spend in its month</small></h4><ul class="mx-fz">${open.map((r) => row(r)).join('')}</ul>` : '<p class="mxq-sm">Nothing due once.</p>'}
+    ${add}
+    ${paid.length ? `<details class="mx-drop"><summary><span>Paid · ${paid.length}</span><span class="mx-dfig"><i class="mx-ar" aria-hidden="true"></i></span></summary><div class="mx-dbody"><ul class="mx-fz">${paid.map((r) => row(r, true)).join('')}</ul></div></details>` : ''}
+  </div>`;
+}
+
 function formHtml(item, accounts) {
   const o = item && item.once;
   return `${sectionHead(item ? 'Edit bill' : 'Add a bill')}
@@ -102,17 +121,44 @@ export async function render(container, params) {
     mode = 'list';
     editId = null;
   }
-  container.innerHTML = `<div class="bills">${mode === 'form' ? formHtml(item, accounts) : listHtml(open, paid, today)}</div>`;
+  container.innerHTML = `<div class="bills">${mode === 'form' ? formHtml(item, accounts) : mixOn() ? mixList(open, paid, today) : listHtml(open, paid, today)}</div>`;
 
   container.querySelector('#bill-add')?.addEventListener('click', () => {
     editId = null;
     mode = 'form';
     again(container);
   });
-  container.querySelectorAll('.bill-row').forEach((btn) =>
-    btn.addEventListener('click', () => {
+  container.querySelectorAll('.bill-row').forEach((btn) => {
+    const edit = () => {
       editId = btn.dataset.id;
       mode = 'form';
+      again(container);
+    };
+    btn.addEventListener('click', (e) => {
+      if (e.target.closest('[data-paid]')) return;
+      edit();
+    });
+    if (btn.tagName === 'LI')
+      btn.addEventListener('keydown', (e) => {
+        if (e.target === btn && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          edit();
+        }
+      });
+  });
+  // Mix: Paid on the row asks the same question as the form's "Mark as paid"
+  container.querySelectorAll('[data-paid]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const bill = all.find((r) => r.id === btn.dataset.paid);
+      if (!bill) return;
+      const ok = await askConfirm({
+        title: 'Paid?',
+        message: `${bill.label}: ${formatRupees(bill.amount)}. It stops being held out of Left to spend after this month. If the payment is not in Kawach yet, add it from Add so your balance moves.`,
+        confirmLabel: 'Yes, paid',
+      });
+      if (!ok) return;
+      await put('recurring', markBillPaid(bill, todayIso()));
+      showToast('Marked as paid');
       again(container);
     })
   );

@@ -28,7 +28,7 @@ import { getGoals, saveGoals, goalProgress, GOAL_IDEAS, countsInCushion } from '
 import { committedBar, radialMeter } from '../charts.js';
 import { categoryIcon } from '../category-icons.js';
 import { bankBalance } from '../account-metrics.js';
-import { incomeType, incomeWords, isVariableIncome, businessPlan, isBusinessCategory, businesses, activeSpace, commitmentInSpace, accountInSpace } from '../business.js';
+import { incomeType, incomeWords, isVariableIncome, businessPlan, isBusinessCategory, businesses, activeSpace, commitmentInSpace, accountInSpace, businessSpace } from '../business.js';
 import { subscriptionsOf } from '../subscriptions.js';
 import { forecast, bankAhead } from '../forecast.js';
 import { isPolicy, maturitiesAhead, policyDue, kindLabel } from '../policies.js';
@@ -384,7 +384,7 @@ export async function render(container) {
             })
     }
     <button type="button" id="plan-add-btn" class="lg-btn s block">${icon('add')} ${inBusiness ? 'Add a fixed cost' : 'Add a commitment'}</button>
-    ${moreLines(fixed, recurring.filter((r) => inLane(r) && isOneTime(r) && !r.once.paidOn), todayIso, moves, Boolean(merged?.list.includes('data-premiums-group')))}
+    ${moreLines(fixed, recurring.filter((r) => inLane(r) && isOneTime(r) && !r.once.paidOn), todayIso, moves, Boolean(merged?.list.includes('data-premiums-group')), inBusiness)}
     ${inBusiness ? '' : subscriptionsList(subscriptionsOf(fixed, new Set(accounts.filter((a) => a.type === 'card').map((a) => a.id)), transactions, todayIso))}
     ${
       finished.length
@@ -477,7 +477,7 @@ export async function render(container) {
     // Mix groups the costs by kind: an insurance policy is Insurance, then the category the person gave it; with neither, js/mix.js
     // planGroups goes by the cost's name
     const catName = new Map(categories.map((c) => [c.id, c.name]));
-    havenArrange(container, figures, todayIso, skippedItems, new Map(recurring.map((r) => [r.id, isPolicy(r) ? 'Insurance' : catName.get(r.categoryId) || ''])));
+    havenArrange(container, figures && { ...figures, slices }, todayIso, skippedItems, new Map(recurring.map((r) => [r.id, isPolicy(r) ? 'Insurance' : catName.get(r.categoryId) || ''])));
     // Plan in three parts (7.14), so one scroll no longer holds fifteen blocks. What is being edited or added is always in sight.
     if (editingId) layer = 'costs';
     if (addingBudget) layer = 'budget';
@@ -493,6 +493,53 @@ export async function render(container) {
     if (container._plLayer) container.removeEventListener('plan-layer', container._plLayer);
     container._plLayer = (e) => showLayer(e.detail);
     container.addEventListener('plan-layer', container._plLayer);
+  }
+  // 9.0 Mix, a business (the owner's 9.16 P1): what it is committed to each month as the dark top, with what comes next, and each fixed
+  // cost saying paid or due this month (business.js businessSpace: the same paid amounts the business's Summary shows).
+  if (inBusiness && mixOn() && fixed.length && !container.querySelector('.biz-plan-mx')) {
+    const b = businessSpace(transactions, accounts, recurring, categories, space, todayIso);
+    const total = b.fixed.reduce((s, f) => s + f.amount, 0);
+    const dayOf = new Map(fixed.map((f) => [f.id, f.dayOfMonth || 0]));
+    const next = b.fixed.filter((f) => f.due > 0).sort((x, y) => (dayOf.get(x.id) || 99) - (dayOf.get(y.id) || 99))[0];
+    container.insertAdjacentHTML('afterbegin', `<div class="mxq biz-plan-mx"><div class="mx-hero"><small>Fixed each month</small><span class="mx-hf mx-num">${formatRupees(total)}</span><p>${b.fixed.length} cost${b.fixed.length === 1 ? '' : 's'} · ${next ? `next: ${escapeHtml(next.label)}${dayOf.get(next.id) ? `, the ${ordinal(dayOf.get(next.id))}` : ''}` : 'all paid this month'}</p></div></div>`);
+    // the costs as one-line rows (day · account · paid or due); a tap opens the cost's own form, where Remove is, through its Haven
+    // button, so editing works as it always has. While a cost is being edited its form shows in Haven's card instead.
+    const card = container.querySelector('.biz-plan-mx ~ .totals-card');
+    const chev = '<i class="mxq-chev" aria-hidden="true"></i>';
+    if (card && !editingId && !reordering) {
+      const st = new Map(b.fixed.map((f) => [f.id, f.due > 0]));
+      const rows = fixed
+        .map((f) => {
+          const row = card.querySelector(`.fixed-edit[data-id="${CSS.escape(f.id)}"]`);
+          if (!row) return '';
+          // paid or due beside the day, before the account's name, so a narrow phone wraps the name and not a lone "due"
+          const parts = (row.querySelector('.k-row__meta')?.textContent.trim() || '').split(' · ').map((s) => escapeHtml(s));
+          const due = st.get(f.id);
+          if (due != null) parts.splice(1, 0, due ? '<span class="mxq-warn">due</span>' : 'paid');
+          return `<li role="button" tabindex="0" data-biz-edit="${escapeHtml(f.id)}"><span class="mx-lnm">${escapeHtml(f.label)}<small>${parts.join(' · ')}</small></span><span class="mxq-r">${row.querySelector('.k-row__value')?.innerHTML || ''}${chev}</span></li>`;
+        })
+        .join('');
+      card.hidden = true;
+      card.insertAdjacentHTML('afterend', `<ul class="mxq-list biz-plan-rows">${rows}</ul>`);
+    }
+    // insurance and one-time bills as one line each until there is something in them (9.16 P1)
+    const ins = container.querySelector('.plan-ins');
+    const noPolicies = ins && ins.querySelector('.ps-none');
+    const noBills = ins && !recurring.some((r) => inLane(r) && isOneTime(r) && !r.once.paidOn);
+    if (ins && noPolicies && noBills) {
+      ins.hidden = true;
+      ins.insertAdjacentHTML('afterend', `<ul class="mxq-list biz-plan-more"><li role="button" tabindex="0" data-biz-go="#plan-policies"><span class="mx-lnm">Insurance and renewals<small>shop, stock, vehicle cover</small></span><span class="mxq-r">None${chev}</span></li><li role="button" tabindex="0" data-biz-go="#plan-bills"><span class="mx-lnm">One-time bills<small>a supplier, a repair: due once</small></span><span class="mxq-r">None${chev}</span></li></ul>`);
+    }
+    const press = (li) => (li.dataset.bizEdit ? container.querySelector(`.fixed-edit[data-id="${CSS.escape(li.dataset.bizEdit)}"]`) : container.querySelector(li.dataset.bizGo))?.click();
+    container.querySelectorAll('[data-biz-edit], [data-biz-go]').forEach((li) => {
+      li.addEventListener('click', () => press(li));
+      li.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          press(li);
+        }
+      });
+    });
   }
   container.querySelector('#plan-coach')?.addEventListener('click', () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'coach' } })));
   // The ✕ on a notice: remember it as dismissed at its current size, then take it off the screen (no redraw: scroll and open sections stay).
@@ -713,7 +760,9 @@ export async function render(container) {
     on('.month-unskip', cycle('skippedCycles', false, (l) => `${l} is back for this month`));
     on('.month-see', () => {
       close();
-      container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', search: t.label.split(/\s+/).slice(0, 2).join(' ') } }));
+      // exactly the payments counted towards it (the rule "Last payments" above uses), never a search on its name: "Entertainment"
+      // found every payee with that word in it, a salary credit included (12 Dec 2026)
+      container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', commitmentId: t.id } }));
     });
     on('.month-edit', () => {
       close();
@@ -1035,7 +1084,8 @@ export async function render(container) {
     btn.addEventListener('click', () => {
       const pair = doubled[Number(btn.dataset.pair)];
       if (!pair) return;
-      const detail = { view: 'transactions', search: String(Math.round(pair.amount / 100)) };
+      // payments of exactly that size (a typed number also matched any line with those digits in it)
+      const detail = { view: 'transactions', amount: pair.amount };
       container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail }));
     });
   });
@@ -1196,7 +1246,7 @@ function renewalKeep({ keep, months, places, keepName }) {
  * for when they renew. A policy opens its own page, where "saved so far" and "short by" now are; any other yearly cost keeps its plan
  * lines here and opens its form. Under it, the one-time bills (5.85).
  * `moveInRow`: the premiums row above already offers this month's move, so the line offering it a second time is left out (4 Dec). */
-function moreLines(items, unpaidBills, today, moves, moveInRow) {
+function moreLines(items, unpaidBills, today, moves, moveInRow, inBusiness = false) {
   const saving = items.filter(renews);
   const slices = shownSlices(saving);
   const listed = [...saving, ...items.filter((f) => isPolicy(f) && !renews(f))];
@@ -1238,7 +1288,9 @@ function moreLines(items, unpaidBills, today, moves, moveInRow) {
     }</span><span class="m">${
       unpaidBills.length
         ? `next ${escapeHtml(next.label)} ${formatDateNice(next.once.dueOn)}`
-        : 'A school fee, a repair, a supplier: due once, held out of Left to spend in its month'
+        : inBusiness
+          ? 'A supplier, a repair, a licence: due once, held out of the month it falls in'
+          : 'A school fee, a repair, a wedding gift: due once, held out of Left to spend in its month'
     }</span></span><span class="amt">${icon('forward')}</span></button></div></div>`;
 }
 

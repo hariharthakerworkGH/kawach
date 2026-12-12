@@ -1,10 +1,7 @@
-/* Mix: a second look beside Haven (owner's picks on mockups/9.3-one-look, 5 Dec 2026), only on a phone where it was unlocked.
+/* Mix: the look (owner's picks on mockups/9.3-one-look, 5 Dec 2026). Until 9.0 it was a second look a phone unlocked with 7 taps on
+ * the version in Settings; since 9.0 (the owner's A1 on page 9.16) it is everyone's, with no way back to Haven and no switch.
  *
- * Unlocking: Settings, tap the version 7 times. A row "This phone: Haven | Mix" then appears under the version, and 7 more taps
- * hide it again and go back to Haven. The choice lives in this phone's localStorage ('kawach-mix'): it is never synced and never
- * in a backup, so no other phone gets it. Haven stays the default for everyone.
- *
- * How it is worn: <html data-skin="mix">, set before the first paint by index.html and again here when the choice changes.
+ * How it is worn: <html data-skin="mix">, set before the first paint by index.html.
  * css/mix.css holds everything the look changes, every rule under that attribute, so Haven is not touched by a single pixel.
  * Its palette re-points the --lg-* tokens (css/v8.css), which every older token family follows (css/ledger.css).
  *
@@ -17,72 +14,13 @@
 import { formatRupees, shortRupees } from './format.js';
 import { escapeHtml, escapeAttr } from './ui.js';
 import { isoLocal } from './frequency.js';
-import { showToast } from './toast.js';
 import { comingUp, keptItems, tideMood, tideSvg, topFigures } from './views/summary-looks.js';
 import { asShown } from './renewal-moves.js';
 import { displayName } from './views/transactions.js';
 import { computeFreeToSpend } from './free-to-spend.js';
 import { limitUse, daysToPay, usePct, useBand, payToReport, SAFE_USE } from './card-smarts.js';
 
-const KEY = 'kawach-mix';
-const TAPS = 7;
-
-export function mixState() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
-}
-function saveState(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private window: the look just does not stick */ }
-}
 export const mixOn = () => document.documentElement.getAttribute('data-skin') === 'mix';
-export function applyMix() {
-  const s = mixState();
-  if (s.unlocked && s.on) document.documentElement.setAttribute('data-skin', 'mix');
-  else document.documentElement.removeAttribute('data-skin');
-}
-
-/* Settings: the version line counts taps, and once unlocked the row to pick the look on this phone sits under it. */
-export function wireMixUnlock(container) {
-  const ver = container.querySelector('#version-text');
-  const line = container.querySelector('#version-line');
-  if (!ver || !line) return;
-  let n = 0;
-  let cnt = null;
-  const row = () => container.querySelector('#mx-lkrow');
-  const paintRow = () => {
-    const s = mixState();
-    row()?.remove();
-    if (!s.unlocked) return;
-    line.insertAdjacentHTML('afterend', `<div class="mx-lkrow" id="mx-lkrow"><span>This phone</span><span class="mx-lk2" role="group" aria-label="Look on this phone">${[['haven', 'Haven'], ['mix', 'Mix']].map(([k, w]) => `<button type="button" data-k="${k}" aria-pressed="${(k === 'mix') === Boolean(s.on)}">${w}</button>`).join('')}</span></div>`);
-    row().querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
-      const on = b.dataset.k === 'mix';
-      saveState({ ...mixState(), on });
-      applyMix();
-      paintRow();
-      showToast(on ? 'Mix look on this phone' : 'Back to Haven');
-    }));
-  };
-  paintRow();
-  ver.addEventListener('click', () => {
-    n += 1;
-    const left = TAPS - n;
-    // While counting, the count stands where "Up to date" was, so the line does not grow and nothing beside it wraps.
-    const note = container.querySelector('#version-note');
-    if (left > 0) {
-      if (!cnt) { ver.insertAdjacentHTML('afterend', '<span class="mx-cnt" aria-live="polite"></span>'); cnt = ver.nextElementSibling; if (note) note.hidden = true; }
-      cnt.textContent = `${left} more`;
-      return;
-    }
-    n = 0;
-    cnt?.remove();
-    cnt = null;
-    if (note) note.hidden = false;
-    const unlocked = !mixState().unlocked;
-    saveState({ unlocked, on: unlocked });
-    applyMix();
-    paintRow();
-    showToast(unlocked ? 'Mix look is on, only on this phone' : 'Hidden again. Back to Haven');
-  });
-}
 
 /* ------------------------------------------------------------------ Summary */
 
@@ -643,16 +581,18 @@ const KIND_WORDS = [
 const kindFromName = (label) => (KIND_WORDS.find(([, rx]) => rx.test(label || '')) || ['Other'])[0];
 export function planGroups(f, kindOf = new Map()) {
   const by = new Map();
-  const add = (k, label, amount, aside) => {
+  // `shown` is the line's figure as every other screen names it: a renewal's month is its whole-rupee slice (renewal-moves.js
+  // shownSlices, owner's pick 4 Dec 2026), so five premiums read Rs 250, not Rs 251, and add up to the total above them. The sums stay real.
+  const add = (k, label, amount, aside, shown = amount) => {
     if (!by.has(k)) by.set(k, { k, costs: [], sum: 0 });
     const g = by.get(k);
-    g.costs.push({ label, amount, aside });
+    g.costs.push({ label, amount: shown, aside });
     g.sum += amount;
   };
   // a cost skipped this month is listed by free-to-spend so it can be brought back, but it is not in the budget, so not here
   for (const r of f.tracker || []) {
     if (!(r.amount > 0) || r.skipped || r.status === 'skipped') continue;
-    add(r.setAside ? 'Set aside' : r.kind === 'loan' ? 'Loans' : kindOf.get(r.id) || kindFromName(r.label), r.label, r.amount, r.setAside);
+    add(r.setAside ? 'Set aside' : r.kind === 'loan' ? 'Loans' : kindOf.get(r.id) || kindFromName(r.label), r.label, r.amount, r.setAside, asShown(r, f.slices).amount);
   }
   if (f.keep > 0) add('Saving', 'Saved each month', f.keep, false);
   const named = [...by.values()].filter((g) => g.k !== 'Other').sort((a, b) => b.sum - a.sum);

@@ -149,6 +149,11 @@ export async function saveAlert(item, edits) {
   // that fits the way the money went.
   if (edits.direction === 'debit' && edits.isReimbursable) transaction.isReimbursable = true;
   if (edits.direction === 'credit' && edits.isSettlement) transaction.isSettlement = true;
+  // 9.12 P1: the work costs this payback was ticked for in Add (an alert opened there, 9.15 F1); js/reimbursable.js pays them first.
+  if (transaction.isSettlement && Array.isArray(edits.settles) && edits.settles.length) transaction.settles = edits.settles;
+  // Money in from someone you shared a bill with, and a commitment payment made early for next month: as Add saves them.
+  if (edits.direction === 'credit' && !edits.isSettlement && edits.isShareBack) transaction.isShareBack = true;
+  if (edits.direction === 'debit' && edits.forNextMonth && edits.commitmentId) transaction.forNextMonth = true;
   if (edits.paysCardId) transaction.paysCardId = edits.paysCardId;
   if (edits.paysCurrent) transaction.paysCurrent = true;
   if (edits.paysBill) transaction.paysBill = true;

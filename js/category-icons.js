@@ -72,6 +72,20 @@ export const CATEGORY_ICONS = {
   fee: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 13.5l5-5"/><path d="M9.8 8.8h.01"/><path d="M14.2 13.2h.01"/>',
   rupee: '<path d="M6 4h12"/><path d="M6 9h12"/><path d="M9 4c6 0 6 10 0 10H6l8 7"/>',
 
+  // Indian homes (9.0, the owner's 9.15 G1): what a house here pays for that the drawings above did not show
+  milk: '<path d="M8.5 3h7v3l2.5 3.5V21H6V9.5L8.5 6z"/><path d="M8.5 6h7"/><path d="M6 13h12"/>',
+  gas: '<path d="M10 3h4v3h-4z"/><path d="M7 20V10.5A4.5 4.5 0 0 1 11.5 6h1a4.5 4.5 0 0 1 4.5 4.5V20"/><path d="M7 13h10"/><path d="M5.5 20.5h13"/>',
+  diya: '<path d="M12 3c1.6 2 2.2 3.4 1.6 4.8a1.8 1.8 0 0 1-3.2 0C9.8 6.4 10.4 5 12 3z"/><path d="M3 12h18c-.8 4-4.4 6-9 6s-8.2-2-9-6z"/><path d="M12 18v3"/><path d="M8 21h8"/>',
+  auto: '<path d="M4 17V9a4 4 0 0 1 4-4h6l4 5h1a2 2 0 0 1 2 2v5"/><path d="M4 11h10V5"/><circle cx="7" cy="17.5" r="2"/><circle cx="18" cy="17.5" r="2"/><path d="M9 17.5h7"/>',
+  metro: '<rect x="6" y="3" width="12" height="14" rx="4"/><path d="M6 9.5h12"/><path d="M10 6h4"/><path d="M9 13h.01"/><path d="M15 13h.01"/><path d="M9.5 17L7 21"/><path d="M14.5 17L17 21"/><path d="M8 19.5h8"/>',
+  paper: '<path d="M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v10a2 2 0 0 1-2 2"/><path d="M7 9h7"/><path d="M7 13h7"/><path d="M7 17h4"/>',
+  laundry: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4"/><path d="M7 5h.01"/><path d="M10 5h.01"/>',
+  parking: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/>',
+  baby: '<path d="M10 3h4"/><path d="M10.5 3v2.5L9 8h6l-1.5-2.5V3"/><rect x="8" y="8" width="8" height="13" rx="2"/><path d="M8 12h3"/><path d="M8 16h3"/>',
+  gold: '<path d="M3 20l2-5h6l2 5z"/><path d="M11 20l2-5h6l2 5z"/><path d="M7 15l2-5h6l2 5"/>',
+  tiffin: '<path d="M9 6a3 3 0 0 1 6 0"/><rect x="5" y="6" width="14" height="4.5" rx="1.5"/><rect x="5" y="10.5" width="14" height="4.5" rx="1.5"/><rect x="5" y="15" width="14" height="5" rx="1.5"/>',
+  giving: '<path d="M12 10.5s-3.5-2-3.5-4.6A2 2 0 0 1 12 4.6a2 2 0 0 1 3.5 1.3c0 2.6-3.5 4.6-3.5 4.6z"/><path d="M3 14h3l4 2h4a1.5 1.5 0 0 1 0 3h-3"/><path d="M14 17.5l5-2.5a1.6 1.6 0 0 1 1.5 2.8L14 21H6"/><path d="M3 14v7"/>',
+
   // Anything else
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><path d="M7.5 7.5h.01"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',

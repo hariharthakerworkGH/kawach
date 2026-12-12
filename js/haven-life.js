@@ -318,7 +318,8 @@ function morph(scope) {
       lp.querySelector('.hv-gem, .lg-ico')?.animate([{ transform: 'scale(1)' }, { transform: `scale(${open ? 1.12 : 1})` }], { duration: 520, fill: 'forwards', easing: 'cubic-bezier(.34,1.3,.64,1)' });
     });
     lp.querySelector('[data-open-hist]')?.addEventListener('click', (e) => {
-      lp.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', search: e.currentTarget.dataset.openHist } }));
+      // the payment itself, open in its month (a search on its name also listed every other payment from that shop)
+      lp.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', open: e.currentTarget.dataset.openHist } }));
     });
   });
 }

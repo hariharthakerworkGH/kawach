@@ -6,6 +6,7 @@ import { categoryStyle } from '../category-style.js';
 import { financialSnapshot, affordability, savingsPlan, whereToCut, observations } from '../planner.js';
 import { redraw } from '../redraw.js';
 import { escapeHtml, sectionHead, emptyState, shapeLike } from '../ui.js';
+import { mixOn } from '../mix.js';
 
 // The planning screen: you pick a question, it answers with your own numbers.
 //
@@ -24,6 +25,22 @@ export async function render(container) {
   const notes = observations(snapshot).filter((n) => !/^(Heading for|On track)/.test(n.title));
   // "Can I afford this?" spreads what's left over the days until the statement.
   const cash = { ...snapshot, daysLeft: snapshot.cycle.free != null ? snapshot.cycle.daysToClose : snapshot.daysLeft };
+
+  if (mixOn()) {
+    container.innerHTML = mixCoach(snapshot, notes);
+    container.querySelectorAll('[data-go]').forEach((btn) => btn.addEventListener('click', () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: btn.dataset.go } }))));
+    // one question open at a time, as before; which one is remembered for the next visit
+    container.querySelectorAll('details[data-q]').forEach((d) =>
+      d.addEventListener('toggle', () => {
+        if (d.open) {
+          openQuestion = d.dataset.q;
+          container.querySelectorAll('details[data-q]').forEach((o) => { if (o !== d) o.open = false; });
+        } else if (openQuestion === d.dataset.q) openQuestion = null;
+      })
+    );
+    wirePanel(container, snapshot, cash);
+    return;
+  }
 
   container.classList.add('k', 'k-coach');
   container.innerHTML = `
@@ -405,6 +422,39 @@ function noteTemplate(n) {
   `;
 }
 
+
+/* 9.0 Mix (the owner's C1 on page 9.13): the pace in the dark top, the three questions as one-line drops that open to their own boxes,
+ * and what Coach noticed as rows. The figures and answers are the ones the Haven screen shows (heroTemplate, panelTemplate). */
+function mixCoach(snapshot, notes) {
+  const c = snapshot.cycle;
+  let top;
+  if (c.free == null || !c.salary.setUp) {
+    top = `<div class="mx-hero"><small>Coach</small><span class="mx-hf mxq-mid">Nothing to work from yet</span><p>With your income and what goes out each month, Kawach can tell you whether this month fits.</p><button type="button" class="mxq-onink" data-go="plan">Set it up on Plan</button></div>`;
+  } else {
+    const early = !c.paceKnown;
+    const pace = early ? 0 : c.pace;
+    const projected = pace * c.daysToClose;
+    const leftAtEnd = c.free - projected;
+    const over = !early && leftAtEnd < 0;
+    const share = early ? 0 : c.free > 0 ? Math.min(1, projected / c.free) : 1;
+    top = `<div class="mx-hero${over ? ' is-over' : ''}"><small>Left at this pace by ${formatDateNice(c.cycleKey || c.windowEnd)}</small><span class="mx-hf mx-num">${pace === 0 ? '-' : formatRupees(leftAtEnd)}</span>
+      <p>${early ? 'Too early for a pace' : `${formatRupees(pace)}/day your pace`} · ${formatRupees(Math.max(0, c.perDay))}/day safe</p><p>${c.daysToClose} days left</p>
+      <div class="mxq-bar ct-mx-bar" aria-hidden="true"><i style="width:${Math.round(share * 100)}%"></i></div>
+      <p class="ct-mx-uses">${early ? 'Needs a few days of spending' : `At this pace ${formatRupees(projected)} of ${formatRupees(Math.max(0, c.free))}`}</p></div>`;
+  }
+  const kept = openQuestion;
+  const ask = (id, label) => {
+    openQuestion = id;
+    const body = panelTemplate(snapshot);
+    openQuestion = kept;
+    return `<details class="mx-drop" data-q="${id}"${kept === id ? ' open' : ''}><summary><span>${label}</span><span class="mx-dfig"><i class="mx-ar" aria-hidden="true"></i></span></summary><div class="mx-dbody">${body}</div></details>`;
+  };
+  return `<div class="mxq coach-mx">${top}
+    <h4 class="mx-sh">Ask about your money<small>worked out on your phone</small></h4>
+    <div>${ask('afford', 'Can I afford this?')}${ask('goal', 'Help me save for something')}${ask('cut', "Where's it going wrong?")}</div>
+    ${notes.length ? `<h4 class="mx-sh">Noticed</h4><ul class="mxq-list">${notes.map((n) => `<li><span class="mx-lnm">${escapeHtml(n.title)}<small${n.tone === 'warn' ? ' class="mxq-warn"' : ''}>${escapeHtml(n.body)}</small></span></li>`).join('')}</ul>` : ''}
+  </div>`;
+}
 
 /* Coach's top: left at this pace and by when, your pace and the safe amount a day, the days left, and how much of what is left this
  * pace would use. */

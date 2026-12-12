@@ -13,6 +13,7 @@ import { escapeHtml, escapeAttr, sectionHead } from '../ui.js';
 import { KINDS, PREMIUM_EVERY, isPolicy, kindOf, kindLabel, policyDue, policyState, stateLine, stateParts, stateNote, markPaid, fyOf, paidInYear, yearlyPremium, maturitiesAhead, buildPolicy, familySummary, graceDays } from '../policies.js';
 import { shownSlices } from '../renewal-moves.js';
 import { renews } from '../calendar.js';
+import { mixOn } from '../mix.js';
 
 // Policies (5.84): health, life, term and vehicle insurance, typed in once. Each is a fixed cost on Plan (so the
 // budget, the months ahead and the reminders already know it) with the details you need at a hospital or after a
@@ -96,6 +97,33 @@ function listHtml(policies, today) {
             .join('')}</div>`
         : ''
     }`;
+}
+
+/* 9.0 Mix (the owner's P1 on page 9.13): the year's premiums in the dark top with the next one due, each policy one row (kind and what is
+ * next, the premium on the right), then Add and Share. A row opens the policy's page as before. */
+function mixList(policies, today) {
+  if (!policies.length) {
+    return `<div class="mxq pol-mx"><p class="mxq-sm">Add your health, life or vehicle insurance once. Kawach keeps the details in one place and tells you before a premium is due.</p>
+      <button type="button" class="mx-step mxq-fill mxq-wide" id="pol-add">Add a policy</button></div>`;
+  }
+  const yearly = policies.reduce((t, r) => t + yearlyPremium(r), 0);
+  const coming = maturitiesAhead(policies, today, 60);
+  const next = policies.find((r) => policyDue(r));
+  const chev = '<i class="mxq-chev" aria-hidden="true"></i>';
+  const rows = policies
+    .map((r) => {
+      const state = policyState(r, today);
+      const { main } = stateParts(state, r);
+      const warn = stateLine(state, r).tone === 'warn' || stateLine(state, r).tone === 'bad';
+      return `<li role="button" tabindex="0" class="pol-row" data-id="${r.id}"><span class="mx-lnm">${escapeHtml(r.label)}<small${warn ? ' class="mxq-warn"' : ''}>${escapeHtml([kindLabel(r), main].filter(Boolean).join(' · '))}</small></span><span class="mxq-r"><span class="mx-num">${formatRupees(r.amount)}</span><small class="pol-mx-per">${escapeHtml(frequencyShort(r.frequency).replace(/^\//, ''))}</small>${chev}</span></li>`;
+    })
+    .join('');
+  return `<div class="mxq pol-mx">
+    <div class="mx-hero"><small>${policies.length} ${policies.length === 1 ? 'policy' : 'policies'}</small><span class="mx-hf mx-num">${formatRupees(yearly)}<span class="pol-mx-yr"> a year</span></span>${next ? `<p>Next: ${escapeHtml(next.label)}, ${formatDateNice(policyDue(next))}</p>` : ''}</div>
+    <ul class="mxq-list">${rows}</ul>
+    <div class="pol-mx-btns"><button type="button" class="mx-step mxq-fill" id="pol-add">Add a policy</button><button type="button" class="mx-step" id="pol-share">Share a summary for your family</button></div>
+    ${coming.length ? `<h4 class="mx-sh">Money coming<small>counted only when it arrives</small></h4><ul class="mxq-list">${coming.map((m) => `<li><span class="mx-lnm">${escapeHtml(m.item.label)} pays back<small>${formatDateNice(m.on)}</small></span><span class="mx-num">${m.amount ? formatRupees(m.amount) : ''}</span></li>`).join('')}</ul>` : ''}
+  </div>`;
 }
 
 function detailHtml(r, today, slice) {
@@ -210,15 +238,23 @@ export async function render(container, params) {
 
   // The month's lines as Plan shows them, worked out over the same renewals, so one policy never reads two figures.
   const slices = shownSlices(recurring.filter((r) => isLiveCommitment(r) && inLane(r) && renews(r)));
-  container.innerHTML = `<div class="pol">${mode === 'detail' ? detailHtml(item, today, slices.get(item.id)) :mode === 'form' ? formHtml(item, accounts, space === 'home') : listHtml(policies, today)}</div>`;
+  container.innerHTML = `<div class="pol">${mode === 'detail' ? detailHtml(item, today, slices.get(item.id)) :mode === 'form' ? formHtml(item, accounts, space === 'home') : mixOn() ? mixList(policies, today) : listHtml(policies, today)}</div>`;
 
-  container.querySelectorAll('.pol-row').forEach((btn) =>
-    btn.addEventListener('click', () => {
+  container.querySelectorAll('.pol-row').forEach((btn) => {
+    const open = () => {
       openId = btn.dataset.id;
       mode = 'detail';
       again(container);
-    })
-  );
+    };
+    btn.addEventListener('click', open);
+    if (btn.tagName === 'LI')
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open();
+        }
+      });
+  });
   container.querySelector('#pol-add')?.addEventListener('click', () => {
     openId = null;
     mode = 'form';
