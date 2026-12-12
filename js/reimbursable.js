@@ -34,21 +34,37 @@ export function reimbursableTally(transactions) {
 // are treated as always eligible. Each entry is { transaction, amount }: the
 // cost, and how much of it is still owed. This is what lets the app say a refund
 // is LATE - which needs a cost, not just a total.
+//
+// A payback can also say which costs it is for (`settles`: the ids ticked in Add, or the claim "Got it" was tapped on).
+// Those are paid first, by every payback that names them, before any guessing; only what is left of a payback then goes
+// on the oldest costs as above. Otherwise "Got it" on the hotel would clear an older taxi and leave the hotel owed.
 export function unsettledCosts(transactions) {
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id) < String(b.id) ? -1 : 1);
   const waiting = transactions
     .filter((t) => !t.isTransfer && t.direction === 'debit' && t.isReimbursable)
     .sort(byDate)
     .map((transaction) => ({ transaction, amount: transaction.amount }));
-  const refunds = transactions.filter((t) => !t.isTransfer && t.direction === 'credit' && t.isSettlement).sort(byDate);
-  for (const r of refunds) {
-    let back = r.amount;
+  const refunds = transactions
+    .filter((t) => !t.isTransfer && t.direction === 'credit' && t.isSettlement)
+    .sort(byDate)
+    .map((r) => ({ r, back: r.amount }));
+  const take = (x, w) => {
+    const n = Math.min(x.back, w.amount);
+    w.amount -= n;
+    x.back -= n;
+  };
+  const byId = new Map(waiting.map((w) => [w.transaction.id, w]));
+  for (const x of refunds) {
+    for (const id of Array.isArray(x.r.settles) ? x.r.settles : []) {
+      const w = byId.get(id);
+      if (w && x.back > 0 && w.amount > 0) take(x, w);
+    }
+  }
+  for (const x of refunds) {
     for (const w of waiting) {
-      if (back <= 0) break;
-      if (w.amount <= 0 || (r.date && w.transaction.date && w.transaction.date > r.date)) continue;
-      const take = Math.min(back, w.amount);
-      w.amount -= take;
-      back -= take;
+      if (x.back <= 0) break;
+      if (w.amount <= 0 || (x.r.date && w.transaction.date && w.transaction.date > x.r.date)) continue;
+      take(x, w);
     }
   }
   return waiting.filter((w) => w.amount > 0);
@@ -83,6 +99,7 @@ export function tidyFlags(t) {
     delete t.forNextMonth;
   } else {
     delete t.isSettlement;
+    delete t.settles;
     delete t.isShareBack;
   }
   return t;

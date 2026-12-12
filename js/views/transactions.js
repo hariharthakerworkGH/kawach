@@ -1589,9 +1589,11 @@ async function handleChange(e, container) {
     else delete t[field];
     // No longer a work cost: it has nothing to be handed in for (js/work-report.js).
     if (field === 'isReimbursable' && !e.target.checked) delete t.claimSubmitted;
+    // No longer a payback: the costs it was for are owed again (js/reimbursable.js, settles).
+    if (field === 'isSettlement' && !e.target.checked) delete t.settles;
     // Money in is an employer paying back or someone else, never both.
     if (e.target.checked && field === 'isSettlement') delete t.isShareBack;
-    if (e.target.checked && field === 'isShareBack') delete t.isSettlement;
+    if (e.target.checked && field === 'isShareBack') { delete t.isSettlement; delete t.settles; }
     await save(t);
     // Refreshed in place, so the Edit panel stays open under the finger.
     refreshRowLines(rowEl, t);
@@ -1608,6 +1610,7 @@ async function handleChange(e, container) {
       delete t.isReimbursable;
       delete t.claimSubmitted;
       delete t.isSettlement;
+      delete t.settles;
       if (!cache.people.some((p) => p.id === person.id)) cache.people.push(person);
     } else delete t.personId;
     await save(t);

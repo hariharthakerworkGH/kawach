@@ -234,6 +234,8 @@ export async function buildDiagnosticReport(now = new Date(), describe = null, f
       // seen in a report before. "paysStatement" is a card id and a date.
       isReimbursable: t.isReimbursable === true ? true : undefined,
       isSettlement: t.isSettlement === true ? true : undefined,
+      // Which work costs a payback was for (9.0): the costs' own report ids, so the owed list replays the same.
+      settles: Array.isArray(t.settles) && t.settles.length ? t.settles.map((id) => idFor('t', id)) : undefined,
       claimSubmitted: t.claimSubmitted === true ? true : undefined,
       forNextMonth: t.forNextMonth === true ? true : undefined,
       // The month a payment counts in when it is not its own (salary at a

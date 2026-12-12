@@ -459,9 +459,57 @@ html:root[data-skin="mix"] .mx-aft > span { overflow: hidden; }
 html:root[data-skin="mix"] .mx-aft.show { grid-template-rows: 1fr; }
 html:root[data-skin="mix"] .mx-aft .mx-undo { margin-top: 8px; }
 
+/* ---------------------------------------------------------------- Work costs (9.14 W1, js/views/workreport.js) */
+/* What is waiting on top, the dates behind one Showing row, then every cost newest first under a line per month. */
+html:root[data-skin="mix"] .wr-mx { container-type: inline-size; color: var(--lg-ink); padding: 2px 0 24px; }
+html:root[data-skin="mix"] .wr-mx .wr-body { display: block; }
+html:root[data-skin="mix"] .wr-mx .wr-body > * + * { margin-top: 14px; }
+html:root[data-skin="mix"] .wr-mx .mx-hero { padding: 14px 16px 16px; border-radius: 18px; }
+html:root[data-skin="mix"] .wr-mx .mx-hero > small { font-size: 13px; }
+html:root[data-skin="mix"] .wr-mx .mx-hero .mx-hf { font-size: min(36px, 10cqi); line-height: 1.05; }
+html:root[data-skin="mix"] .wr-mx .wr-show { border-top: 1px solid var(--mx-rule); border-bottom: 1px solid var(--mx-rule); }
+html:root[data-skin="mix"] .wr-mx .wr-show > summary { list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; min-height: 48px; padding: 3px 0; cursor: pointer; font-size: 15px; font-weight: 600; }
+html:root[data-skin="mix"] .wr-mx .wr-show > summary::-webkit-details-marker { display: none; }
+html:root[data-skin="mix"] .wr-mx .wr-showv { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 14px; font-weight: 400; color: var(--lg-ink2); text-align: right; }
+html:root[data-skin="mix"] .wr-mx .wr-chev { width: 7px; height: 7px; margin: 0 4px 0 2px; border-right: 2px solid var(--lg-ink2); border-top: 2px solid var(--lg-ink2); transform: rotate(45deg); flex: none; transition: transform .2s ease; }
+html:root[data-skin="mix"] .wr-mx .wr-show[open] .wr-chev { transform: rotate(135deg); }
+html:root[data-skin="mix"] .wr-mx .wr-filters { display: grid; gap: 10px; padding: 4px 0 14px; }
+html:root[data-skin="mix"] .wr-mx .wr-chips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+html:root[data-skin="mix"] .wr-mx .wr-chip { width: 100%; justify-content: center; }
+html:root[data-skin="mix"] .wr-mx :is(.wr-chip.is-on, .wr-fill) { background: var(--lg-ink); color: var(--lg-bg); border-color: var(--lg-ink); }
+html:root[data-skin="mix"] .wr-mx .wr-dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+html:root[data-skin="mix"] .wr-mx .wr-dates .field { margin: 0; min-width: 0; }
+html:root[data-skin="mix"] .wr-mx .wr-dates input { width: 100%; min-width: 0; box-sizing: border-box; }
+html:root[data-skin="mix"] .wr-mx .wr-body > h4.mx-sh { margin: 20px 0 0; font-size: 16px; }
+html:root[data-skin="mix"] .wr-mx .wr-body > .wr-show + h4.mx-sh { margin-top: 14px; }
+html:root[data-skin="mix"] .wr-mx .wr-body > h4.mx-sh + .wr-list { margin-top: 6px; }
+html:root[data-skin="mix"] .wr-mx .wr-list { list-style: none; padding: 0; margin-bottom: 0; }
+html:root[data-skin="mix"] .wr-mx .wr-list > li { border-top: 1px solid var(--mx-rule); }
+html:root[data-skin="mix"] .wr-mx .wr-list > li:last-child { border-bottom: 1px solid var(--mx-rule); }
+html:root[data-skin="mix"] .wr-mx .wr-mrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; min-height: 48px; padding: 3px 0; cursor: pointer; }
+html:root[data-skin="mix"] .wr-mx .wr-mrow .mx-lnm { line-height: 1.25; }
+html:root[data-skin="mix"] .wr-mx .wr-mrow > .mx-num { font-size: 15px; font-weight: 700; white-space: nowrap; }
+/* the tick is a ring; handed in, it fills with a check in the page colour */
+html:root[data-skin="mix"] .wr-mx .wr-tick { appearance: none; -webkit-appearance: none; position: relative; box-sizing: border-box; width: 24px; height: 24px; margin: 0; border-radius: 50%; border: 1.5px solid var(--lg-ink); background: none; cursor: pointer; }
+html:root[data-skin="mix"] .wr-mx .wr-tick:checked { background: var(--lg-ink); }
+html:root[data-skin="mix"] .wr-mx .wr-tick:checked::after { content: ""; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px; border-right: 2px solid var(--lg-bg); border-bottom: 2px solid var(--lg-bg); transform: rotate(45deg); }
+html:root[data-skin="mix"] .wr-mx .wr-tick:focus-visible { outline: 2px solid var(--mx-acc); outline-offset: 2px; }
+html:root[data-skin="mix"] .wr-mx .wr-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+html:root[data-skin="mix"] .wr-mx .wr-actions > .mx-step { width: 100%; justify-content: center; }
+html:root[data-skin="mix"] .wr-mx .wr-actions > .mx-step:only-child { grid-column: 1 / -1; }
+/* on a narrow phone "Mark all handed in" fills its half to the rim (seen at 320), so the two stack */
+@container (max-width: 310px) { html:root[data-skin="mix"] .wr-mx .wr-actions { grid-template-columns: minmax(0, 1fr); } }
+html:root[data-skin="mix"] .wr-mx .muted-note { margin-top: 14px; }/* the two ways in (9.12 W3): the last line of "Coming back to you" on Summary, and a line on Accounts under hold and owe */
+html:root[data-skin="mix"] .mx-wchev { display: inline-block; width: 7px; height: 7px; margin: 0 4px 0 6px; border-right: 2px solid var(--lg-ink2); border-top: 2px solid var(--lg-ink2); transform: rotate(45deg); flex: none; }
+html:root[data-skin="mix"] .mx-lane li.mx-allw { display: block; padding: 0; }
+html:root[data-skin="mix"] .mx-allwb { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 4px 0; border: 0; background: none; color: var(--lg-ink); font: inherit; text-align: left; cursor: pointer; }
+html:root[data-skin="mix"] .mx-wowed { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; margin: -4px 0 6px; padding: 0 0 6px; border: 0; border-bottom: 1px solid var(--mx-rule); background: none; color: var(--lg-ink2); font: 400 14px Geist, sans-serif; text-align: left; cursor: pointer; }
+html:root[data-skin="mix"] .mx-wowed > span:last-child { display: inline-flex; align-items: center; white-space: nowrap; }
+html:root[data-skin="mix"] .mx-wowed b { font-size: 15px; color: var(--lg-ink); }
+
 /* the spreading and unfolding stand still for people who asked for less motion */
-@media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile) { transition: none; } }
-html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile) { transition: none; }
+@media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev) { transition: none; } }
+html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev) { transition: none; }
 
 /* ---------------------------------------------------------------- Settings: the row that picks the look (way X) */
 /* Shown only after the 7 taps, in either look, so these two are not under data-skin. */

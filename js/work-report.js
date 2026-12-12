@@ -69,6 +69,23 @@ export function workReport(transactions, categories, accounts, { from, to }) {
   return { from, to, total, count, handedIn, handedInCount, waiting: total - handedIn, waitingCount: count - handedInCount, groups: list };
 }
 
+// The same report as one list, newest first, a block per month with its total (9.12 R1: by kind was confusing).
+// Each row carries its kind, which the screen shows in the small text under the name.
+export function byMonth(report) {
+  const rows = report.groups
+    .flatMap((g) => g.rows.map((r) => ({ ...r, kind: g.name })))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : -1));
+  const months = [];
+  for (const r of rows) {
+    const key = r.date.slice(0, 7);
+    if (!months.length || months[months.length - 1].key !== key) months.push({ key, total: 0, rows: [] });
+    const m = months[months.length - 1];
+    m.rows.push(r);
+    m.total += r.amount;
+  }
+  return months;
+}
+
 // The first day of the oldest work cost not yet handed in, or null: where the page starts, so it opens on what still needs checking.
 export function oldestWaiting(transactions) {
   let oldest = null;

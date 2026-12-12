@@ -742,10 +742,12 @@ html:root[data-style="haven"] #tabs .nav-ind.is-ready { transition: transform 28
 
 /* Work costs by kind (js/views/workreport.js): two dates, a few ranges, a total card, then a card per kind with a tick on each payment.
    A whole row is the tick's label, so the finger has the full 52px. */
-:root[data-style=haven] .wr { display: grid; gap: 10px; }
+:root[data-style=haven] .wr, :root[data-style=haven] .wr-body { display: grid; gap: 10px; }
 :root[data-style=haven] .wr .section-head { margin: 0; }
 :root[data-style=haven] .wr-dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 :root[data-style=haven] .wr-dates .field { margin: 0; min-width: 0; }
+/* A date box keeps its own width unless told otherwise: "To" ran 5 px past its half (seen 7 Dec 2026, 390 wide). */
+:root[data-style=haven] .wr-dates input { width: 100%; min-width: 0; box-sizing: border-box; }
 :root[data-style=haven] .wr-chips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 :root[data-style=haven] .wr-chips .wr-chip { min-width: 0; justify-content: center; text-align: center; }
 /* The file box took its own width and ran past the card's right edge (seen 16 Nov 2026, Settings > Restore). */
@@ -761,6 +763,17 @@ html:root[data-style="haven"] #tabs .nav-ind.is-ready { transition: transform 28
 :root[data-style=haven] .wr-row { grid-template-columns: 28px minmax(0, 1fr) auto; min-height: 52px; padding: 6px 12px; }
 :root[data-style=haven] .wr-tick { width: 22px; height: 22px; margin: 0; accent-color: var(--lg-tide); }
 :root[data-style=haven] .wr-actions { display: grid; gap: 8px; }
+
+/* Add, money in that pays back work costs: which costs (js/views/add.js, 9.12 P1). A tick per cost still owed, the
+   whole row is its label (48 px), and one line under them says how much of the amount is matched. */
+:root[data-style=haven] .add-pick { margin: 6px 0 10px; padding: 4px 14px 10px; border-radius: 14px; background: var(--lg-s1); color: var(--lg-ink); }
+:root[data-style=haven] .add-pick__q { margin: 8px 0 2px; font-weight: 700; font-size: 15px; }
+:root[data-style=haven] .add-pick__row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 2px 0; border-bottom: 1px solid var(--mx-rule, var(--lg-line)); cursor: pointer; }
+:root[data-style=haven] .add-pick__row input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--lg-ink); }
+:root[data-style=haven] .add-pick__n { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+:root[data-style=haven] .add-pick__n small { display: block; font-size: 13px; color: var(--lg-ink2); }
+:root[data-style=haven] .add-pick__row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root[data-style=haven] .add-pick__sum { margin: 10px 0 0; font-size: 14px; color: var(--lg-ink2); }
 
 /* 320 wide at the largest text: names wrap instead of being cut with an ellipsis */
 @media (max-width: 360px) {

@@ -80,7 +80,7 @@ export function comingBack(f) {
       const share = s.entries.find((e) => e.direction === 'debit');
       return { kind: 'friend', key: `p:${s.person.id}`, personId: s.person.id, name: s.person.name, why: share && share.isFriendShare ? `their share of ${displayName(share.rawDescription)}, counted as spent` : 'lent to them, counted as spent', amount: s.owed };
     });
-  const work = ((f.reimbursable && f.reimbursable.items) || []).map((u) => ({ kind: 'work', key: `w:${u.id}`, name: displayName(u.description), why: 'a work claim, never counted as spent', amount: u.amount }));
+  const work = ((f.reimbursable && f.reimbursable.items) || []).map((u) => ({ kind: 'work', key: `w:${u.id}`, costId: u.id, name: displayName(u.description), why: 'a work claim, never counted as spent', amount: u.amount }));
   return [...friends, ...work];
 }
 
@@ -100,14 +100,17 @@ export function mixMoneySummary(root, f, transactions, accounts) {
   const spareLine = spare > 0 ? `<small class="mx-spare">${num(spare)} left after bills${payDay ? ` and ${shortDay(payDay)} pay` : ''}</small>` : '';
   if (bank != null) hero.insertAdjacentHTML('afterend', `<div class="mx-bankr${spareLine ? ' has-spare' : ''}"><span><b>In the bank</b></span>${num(bank, 'mx-bk')}${spareLine}</div>`);
   // 9.6 U2: what is coming back is one line with its total, under "Due this month", that opens to the list with Got it.
+  // 9.12 W1: when work claims are in it, its last line opens Work costs (what you paid, what came back, what is owed).
+  const allWork = back.some((b) => b.kind === 'work') ? '<li class="mx-allw"><button type="button" class="mx-allwb"><span class="mx-lnm">All work costs<small>what you paid, what came back, what is owed</small></span><i class="mx-wchev" aria-hidden="true"></i></button></li>' : '';
   const lane = back.length ? dropLine('mx-back', `Coming back to you · ${back.length}`, num(back.reduce((t, b) => t + b.amount, 0)), `<ul class="mx-lane">${back
     .map((b, i) => `<li data-i="${i}"><span class="mx-lnm">${escapeHtml(b.name)}<small>${escapeHtml(b.why)}</small></span>${num(b.amount)}<button type="button" class="mx-got" aria-label="${escapeAttr(`Got it from ${b.name}`)}">Got</button></li>`)
-    .join('')}</ul>`) : '';
+    .join('')}${allWork}</ul>`) : '';
   const after = sum.querySelector('.mx-kept') || sum.querySelector('.mx-due, .mx-none') || sum.querySelector('.mx-bankr') || hero;
   after.insertAdjacentHTML('afterend', `${lane}<p class="mx-said" aria-live="polite"></p>`);
   // "Got it" redraws the screen 2 s later; the line it said stays for a while across that redraw.
   if (lastSaid && Date.now() - lastSaid.at < 8000) sum.querySelector('.mx-said').innerHTML = lastSaid.html;
   sum.querySelectorAll('.mx-got').forEach((b) => b.addEventListener('click', () => gotIt(sum, b.closest('li'), back[Number(b.closest('li').dataset.i)], into, f, today)));
+  sum.querySelector('.mx-allwb')?.addEventListener('click', (e) => e.currentTarget.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'workreport' } })));
 }
 
 // The payback as Add writes it: money from a person carries the person (js/people.js: it comes off what they owe, and back onto
@@ -127,7 +130,8 @@ export function paybackRow(item, intoId, today, time = clockOf()) {
     isTransfer: false,
     notes: null,
     createdAt: Date.now(),
-    ...(item.kind === 'friend' ? { personId: item.personId } : { isSettlement: true }),
+    // A work claim names the cost it pays back, so the tapped claim is the one cleared (js/reimbursable.js, settles).
+    ...(item.kind === 'friend' ? { personId: item.personId } : { isSettlement: true, ...(item.costId ? { settles: [item.costId] } : {}) }),
   };
 }
 

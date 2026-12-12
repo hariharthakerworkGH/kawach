@@ -222,7 +222,7 @@ export async function render(container) {
     const st = standingsOf(accounts, transactions, importBatches);
     const cards = (groups.card || []).map((a) => ({ account: a, standing: st.get(a.id), bill: cardBillDue(a, transactions), day: statementDay(a, importBatches) }));
     container.insertAdjacentHTML('afterbegin', mixAccounts(homeFigures, cards, isoLocal(new Date()), container));
-    wireMixAccounts(container);
+    wireMixAccounts(container, homeFigures);
   }
   // Absent while the empty state is showing, which is the one time it would
   // be saying the same thing twice.

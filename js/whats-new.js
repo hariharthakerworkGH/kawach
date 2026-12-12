@@ -14,6 +14,22 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '8.19',
+    items: [
+      {
+        icon: 'bill',
+        title: "Work costs, newest first",
+        text: "Work costs lists every cost newest first, under a line per month with its total, the kind under each name. Ticking a bill as handed in no longer redraws the whole screen.",
+        guide: [{ view: 'workreport', target: '.wr-body', text: "Newest first, a line per month. Tick a bill once you have handed it in." }],
+      },
+      {
+        icon: 'wallet',
+        title: "Say which work costs a payback is for",
+        text: "When money in pays back work costs, Add lists the costs still owed and ticks the one that matches the amount; tick others if it is for them. \"Got it\" on a claim now clears that claim, not the oldest one.",
+      },
+    ],
+  },
+  {
     version: '8.14',
     items: [
       {

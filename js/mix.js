@@ -476,13 +476,20 @@ function buildTiles(acc, root) {
   }
 }
 
-export function wireMixAccounts(root) {
+export function wireMixAccounts(root, f = null) {
   const acc = root.querySelector('.mx-acc');
   if (!acc) return;
   // 9.10 G: what you hold and what you owe in one line at the top (Haven's own two figures, its #hv-hold, in lakhs as Haven says them)
   const holdBox = root.querySelector('#hv-hold');
   if (holdBox && !acc.querySelector('.mx-hold')) {
     acc.insertAdjacentHTML('afterbegin', `<div class="mx-hold"><span>You hold <b class="mx-num">${shortRupees(Number(holdBox.dataset.hold) || 0)}</b></span><span>You owe <b class="mx-num owe">${shortRupees(Number(holdBox.dataset.owe) || 0)}</b></span></div>`);
+  }
+  // 9.12 W2: work costs still owed to you, one line under what you hold and owe, only while something is owed; it opens Work costs.
+  const owed = (f && f.reimbursable && f.reimbursable.items) || [];
+  const hold = acc.querySelector('.mx-hold');
+  if (owed.length && hold && !acc.querySelector('.mx-wowed')) {
+    hold.insertAdjacentHTML('afterend', `<button type="button" class="mx-wowed"><span>Work costs owed to you · ${owed.length}</span><span><b class="mx-num">${formatRupees(owed.reduce((t, u) => t + u.amount, 0))}</b><i class="mx-wchev" aria-hidden="true"></i></span></button>`);
+    acc.querySelector('.mx-wowed').addEventListener('click', (e) => e.currentTarget.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'workreport' } })));
   }
   // 9.6 F4: Add account, Import and the order in one quiet row under the accounts (Haven draws two big buttons and a row of its own);
   // the order, its arrow and Reorder move as one piece, so the arrow never wraps away from its order
