@@ -34,7 +34,7 @@ import { showToast } from '../toast.js';
 import { markOf } from '../marker.js';
 import { readPerks } from '../rewards.js';
 import { isIncomeCategory } from '../merchant-rules.js';
-import { mixOn, mixAccounts, wireMixAccounts, mixAccountsBack } from '../mix.js';
+import { mixAccounts, wireMixAccounts, mixAccountsBack } from '../mix.js';
 import { markBillPaid, markBillUnpaid, cardName, billSources } from '../bill-pay.js';
 
 // null = form closed, 'new' = adding, otherwise the id being edited
@@ -216,9 +216,9 @@ export async function render(container) {
 
   havenAccounts(container, justOpened);
   justOpened = null;
-  // 9.0 Mix, a business (the owner's 9.16 A1): what it holds in one line, what it owes only when it owes something, and the All /
+  // A business (the owner's 9.16 A1): what it holds in one line, what it owes only when it owes something, and the All /
   // Cards / Money / Loans switch only when there is more than one kind of account to switch between.
-  if (mixOn() && !homeFigures) {
+  if (!homeFigures) {
     const box = container.querySelector('.lg-hold');
     const hold = Number(container.querySelector('#hv-hold')?.dataset.hold) || 0;
     const owe = Number(container.querySelector('#hv-hold')?.dataset.owe) || 0;
@@ -237,9 +237,9 @@ export async function render(container) {
       btns.append(quiet);
     }
   }
-  // Mix (js/mix.js, only on a phone that unlocked it): the bank in one line and the cards as a small wallet, over Haven's list.
-  // Home only, where the figures are; the cards' figures are the same standings Haven's rows read.
-  if (mixOn() && homeFigures && !container.querySelector('.mx-acc')) {
+  // js/mix.js: the bank in one line and the cards as a small wallet, over the list. Home only, where the figures are; the cards'
+  // figures are the same standings the rows read.
+  if (homeFigures && !container.querySelector('.mx-acc')) {
     const st = standingsOf(accounts, transactions, importBatches);
     const cards = (groups.card || []).map((a) => ({ account: a, standing: st.get(a.id), bill: cardBillDue(a, transactions), day: statementDay(a, importBatches) }));
     container.insertAdjacentHTML('afterbegin', mixAccounts(homeFigures, cards, isoLocal(new Date()), container));
@@ -598,9 +598,8 @@ function accountForm(account, transactions, allAccounts = [], importBatches = []
         <span class="muted-note">Shows how much of it is free.</span>
       </label>
       ${
-        // 9.8 O3: adding a third new card or loan within six months says so once, quietly; nothing stops the save. Mix only
-        // (owner, 6 Dec 2026: "the new update should be The Mix only", Haven stays where it is)
-        !account && newCreditN >= 2 && mixOn()
+        // 9.8 O3: adding a third new card or loan within six months says so once, quietly; nothing stops the save.
+        !account && newCreditN >= 2
           ? `<p class="muted-note af-newcredit" ${['card', 'loan'].includes(a.type) ? '' : 'hidden'}>This would be your <b>${['third', 'fourth', 'fifth'][newCreditN - 2] || 'next'} new card or loan in 6 months</b>. Each application is a check on your credit report; many close together can lower a score for a while.</p>`
           : ''
       }

@@ -201,53 +201,11 @@ button:active {
   color: var(--text-muted);
 }
 
-.setup-title {
-  margin: 0 0 var(--space-2xs);
-  font-size: var(--text-display);
-  line-height: 1.2;
-}
-
-.setup-lead {
-  margin: 0 0 var(--space-md);
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.setup-points {
-  list-style: none;
-  margin: 0 0 var(--space-sm);
-  padding: 0;
-  display: grid;
-  gap: var(--space-xs);
-  line-height: 1.45;
-}
-
-.setup-note {
-  margin: 0 0 var(--space-md);
-  font-size: var(--text-meta);
-  color: var(--text-dim);
-}
 
 .setup-skip {
   margin-top: var(--space-xs);
 }
 
-.setup-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-xs);
-  margin-top: var(--space-md);
-}
-
-.setup-nav .btn-primary {
-  flex: 1;
-}
-
-.setup-actions {
-  display: grid;
-  gap: var(--space-xs);
-}
 
 
 code {
@@ -1124,12 +1082,6 @@ h3 {
 
 /* ---------- Import ---------- */
 
-.import-intro {
-  color: var(--text-muted);
-  font-size: var(--text-label);
-  margin: var(--space-sm) var(--space-3xs) var(--space-md);
-  line-height: 1.55;
-}
 
 /* The check table is a row group, not a stack of cards: the list is the card,
    its rows divided by hairlines (design.md section 6). Denser, so more of the
@@ -1201,15 +1153,6 @@ h3 {
   font-size: var(--text-fig);
 }
 
-.import-drop-icon {
-  font-size: var(--icon-lg);
-  line-height: 1;
-}
-
-.import-privacy {
-  text-align: center;
-  margin-top: var(--space-md);
-}
 
 .link-btn {
   background: none;
@@ -1575,10 +1518,6 @@ h3 {
   animation: recap-in var(--dur-slow) var(--ease-out);
 }
 
-.recap-card .cat-bars {
-  margin-top: var(--space-sm);
-}
-
 @keyframes recap-in {
   from { opacity: 0; transform: translateY(14px) scale(0.985); }
   to { opacity: 1; transform: none; }
@@ -1590,26 +1529,6 @@ h3 {
   button:active { transform: none; }
 }
 
-.recap-kicker {
-  font-size: var(--text-meta);
-  font-weight: 500;
-  letter-spacing: 0.005em;
-  color: var(--text-muted);
-  margin: 0 0 var(--space-2xs);
-}
-
-.recap-stat-value {
-  font-size: var(--text-fig-xl);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
-  margin: 0 0 var(--space-xs);
-  word-break: break-word;
-}
-
-.recap-stat-value.small {
-  font-size: var(--text-fig-lg);
-}
 
 .recap-line {
   font-size: var(--text-body);
@@ -1626,41 +1545,6 @@ h3 {
   margin-top: var(--space-sm);
 }
 
-.recap-dots {
-  display: flex;
-}
-
-.recap-dot {
-  width: 7px;
-  height: 7px;
-  box-sizing: content-box;
-  border-radius: var(--radius-pill);
-  background: var(--surface-hi);
-  background-clip: content-box;
-  border: none;
-  padding: 0 var(--space-3xs);
-}
-
-.recap-dot.active {
-  background: var(--accent);
-  width: 20px;
-}
-
-/* A row of dots says "there is more" only if you already knew that, so the
-   count says it in words as well. */
-.recap-count {
-  margin-left: var(--space-2xs);
-  font-size: var(--text-micro);
-  font-weight: 600;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.recap-dots {
-  align-items: center;
-  gap: 0;
-  min-width: 0;
-}
 
 .fixed-row-right {
   display: flex;
@@ -1671,40 +1555,6 @@ h3 {
 }
 
 /* ---------- Coach ---------- */
-
-.coach-questions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  margin-bottom: var(--space-sm);
-}
-
-.coach-q {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  width: 100%;
-  text-align: left;
-  padding: var(--space-sm) var(--space-sm);
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--text-body);
-  font-weight: 600;
-}
-
-.coach-q.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.coach-q-icon {
-  font-size: var(--icon-sm);
-  line-height: 1;
-}
 
 .coach-panel {
   background: var(--surface-alt);
@@ -1740,46 +1590,6 @@ h3 {
   color: var(--out);
 }
 
-/* Things the coach noticed. The kind (careful / good / for your
-   information) is carried by the icon's colour, not a stripe down the side
-   of the card - a coloured side-stripe is a stock generated-UI tell. */
-.coach-note {
-  display: flex;
-  gap: var(--space-xs);
-  align-items: flex-start;
-  background: var(--surface);
-  padding: var(--space-sm);
-  margin-bottom: var(--space-xs);
-}
-
-.coach-note-warn .coach-note-icon {
-  color: var(--warn);
-}
-
-.coach-note-good .coach-note-icon {
-  color: var(--in);
-}
-
-.coach-note-info .coach-note-icon {
-  color: var(--violet);
-}
-
-.coach-note strong {
-  display: block;
-  font-size: var(--text-body);
-  margin-bottom: var(--space-3xs);
-}
-
-.coach-note .muted-note {
-  margin: 0;
-}
-
-.coach-note-icon {
-  flex-shrink: 0;
-  font-size: var(--icon-md);
-  line-height: 1;
-  padding-top: var(--space-4xs);
-}
 
 /* What a repeating amount works out to per month, shown as you type it. */
 .freq-preview {
@@ -1821,17 +1631,6 @@ h3 {
 }
 
 /* ---------- Bank alert inbox ---------- */
-
-.inbox-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-xs);
-  margin: var(--space-sm) var(--space-4xs) var(--space-xs);
-  font-size: var(--text-label);
-  font-weight: 700;
-  color: var(--text-muted);
-}
 
 .alert-card {
   background: var(--surface);
@@ -2727,27 +2526,6 @@ details:has(> .muted-note:last-child) + .bank-card,
   background: var(--in);
 }
 
-/* Choosing an icon for a category. */
-.icon-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  gap: var(--space-2xs);
-  margin-top: var(--space-2xs);
-}
-
-.icon-choice {
-  border: 1px solid var(--border);
-  background: var(--bg);
-  border-radius: var(--radius-sm);
-  font-size: var(--icon-sm);
-  line-height: 1;
-  padding: var(--space-2xs) 0;
-}
-
-.icon-choice.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
 
 /* ---------- Motion ----------
    Kept to what tells you something (design.md): a screen fades in, a pressed
@@ -2767,9 +2545,7 @@ details:has(> .muted-note:last-child) + .bank-card,
      start after the hero figure has counted (600ms in js/ui.js): two things
      moving at once reads as fidgeting, one after the other reads as arriving. */
   .view-enter .committed-bar i,
-  .view-enter .cat-bar-track i,
   .view-enter .cat-share-track i,
-  .view-enter .runway-bar i,
   .view-enter .budget-fill {
     transform-origin: left center;
     animation: fill-in var(--dur-slow) var(--ease-out) 600ms backwards;
@@ -3220,67 +2996,6 @@ details:has(> .muted-note:last-child) + .bank-card,
   margin-bottom: var(--space-sm);
 }
 
-.icon-choice {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  color: var(--text-muted);
-}
-
-.icon-choice .icon {
-  width: 21px;
-  height: 21px;
-}
-
-.icon-choice.active {
-  color: var(--accent-text);
-}
-
-.color-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-  margin-top: var(--space-2xs);
-}
-
-.color-choice {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  background: var(--chip-color);
-  background-clip: content-box;
-  padding: 2px;
-  cursor: pointer;
-}
-
-.color-choice.active {
-  border-color: var(--text);
-}
-
-.own-picture {
-  margin: var(--space-sm) 0;
-}
-
-.own-picture-pick {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px dashed var(--border-hi);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.own-picture-pick .cat-chip {
-  color: var(--text-muted);
-  --chip-color: var(--text-muted);
-}
-
-.own-picture-title {
-  font-weight: 600;
-}
 
 /* Drawn icons inside small icon buttons (remove, move, edit). */
 .icon-btn .icon {
@@ -3416,13 +3131,6 @@ details:has(> .muted-note:last-child) + .bank-card,
   height: 18px;
 }
 
-/* ---------- How money comes in (Setup, Plan) ---------- */
-
-.income-kinds {
-  display: grid;
-  gap: var(--space-2xs);
-  margin-bottom: var(--space-md);
-}
 
 .income-kind {
   position: relative;
@@ -3463,16 +3171,6 @@ details:has(> .muted-note:last-child) + .bank-card,
   outline-offset: 1px;
 }
 
-.business-pill {
-  display: inline-block;
-  padding: 0 var(--space-2xs);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: var(--text-micro);
-  font-weight: 700;
-  vertical-align: 1px;
-}
 
 /* ---------- Backup and sync: one row per place ---------- */
 
@@ -3532,38 +3230,6 @@ details:has(> .muted-note:last-child) + .bank-card,
   margin-top: var(--space-xs);
 }
 
-/* ---------- Your money (Settings): how money comes in ---------- */
-
-.money-label {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.money-kinds {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2xs);
-}
-
-.money-kind {
-  padding: var(--space-xs) var(--space-2xs);
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-body);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.money-kind.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
 
 /* An on/off switch: a checkbox drawn as a track and a knob. */
 .switch-row {
@@ -3894,9 +3560,6 @@ details:has(> .muted-note:last-child) + .bank-card,
   flex-shrink: 0;
 }
 
-.money-label-gap {
-  margin-top: var(--space-md);
-}
 
 .biz-row {
   display: flex;
@@ -4032,41 +3695,6 @@ details:has(> .muted-note:last-child) + .bank-card,
   align-items: center;
 }
 
-/* 06 Where it went: name, bar, figure. Longest first, never a pie. */
-.cat-bar-row {
-  display: grid;
-  grid-template-columns: minmax(64px, 104px) 1fr auto;
-  align-items: center;
-  gap: var(--space-2xs);
-  padding: var(--space-4xs) 0;
-  font-size: var(--text-label);
-}
-
-.cat-bar-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-muted);
-}
-
-.cat-bar-track {
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-hi);
-  overflow: hidden;
-}
-
-.cat-bar-track i {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-}
-
-.cat-bar-value {
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-
 /* On Categories the bar only ranks the row: the list stays the point. */
 .cat-share {
   display: grid;
@@ -4118,20 +3746,6 @@ details:has(> .muted-note:last-child) + .bank-card,
 
 .goal-name {
   font-weight: 650;
-}
-
-/* 12 Runway: one segment per month covered, fading out. */
-.runway-bar {
-  display: flex;
-  gap: var(--space-4xs);
-  height: 12px;
-}
-
-.runway-bar i {
-  display: block;
-  flex: 1;
-  background: var(--emerald);
-  border-radius: var(--radius-sm);
 }
 
 /* 20 Empty state: what happened, why it matters, what to do. One action. */
@@ -4598,9 +4212,7 @@ select.chip {
    the pane, so it is a tint of it rather than a second opaque surface. */
 .budget-meter,
 .committed-bar,
-.cat-bar-track,
-.cat-share-track,
-.runway-bar {
+.cat-share-track {
   background: color-mix(in srgb, var(--surface-hi) 55%, transparent);
 }
 
@@ -4608,9 +4220,7 @@ select.chip {
    for every meter in the app. */
 .budget-fill,
 .committed-must,
-.cat-bar-track > i,
-.cat-share-track > i,
-.runway-part {
+.cat-share-track > i {
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
@@ -5143,8 +4753,6 @@ body::after {
 .pl-top .is-negative { color: var(--k-negative); }
 .pl-legend em { flex-basis: 100%; font-style: normal; padding-left: 15px; }
 
-/* --- Coach in the styles (5.16): shared bones ---------------------------- */
-.ct-top { margin-bottom: var(--k-4); }
 
 /* --- Tap a name to see what it means (5.19, js/explain.js) ---------------
    A quiet dotted line under a name says there is a sentence behind it; the
@@ -5158,11 +4766,6 @@ body::after {
 @media (prefers-reduced-motion: no-preference) { .explain-pop { animation: explain-in 160ms ease-out both; } }
 @keyframes explain-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
-/* --- For your CA (5.21): the two file buttons --------------------------- */
-.k .ca-card .field, .k .ca-card .muted-note { margin: 0; }
-.k .ca-actions { display: flex; gap: var(--k-3); flex-wrap: wrap; }
-.k .ca-actions .k-btn { flex: 1; gap: 8px; }
-.k .ca-actions svg { width: 16px; height: 16px; }
 
 /* --- Safety (5.43.1): the card for a screen that could not be drawn, and a clock note ------------------ */
 .broken-more { display: flex; gap: var(--space-xs); justify-content: center; flex-wrap: wrap; margin-top: var(--space-sm); }

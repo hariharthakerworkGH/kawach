@@ -17,7 +17,6 @@ import { getRecord, enableLock, confirmPin, markUnlocked } from './lock.js';
 import { choose } from './secret-sheet.js';
 import { askConfirm } from './dialog.js';
 import { showToast } from './toast.js';
-import { icon } from './icons.js';
 import { resumeGuide, restartGuide, resetGuide } from './demo-guide.js';
 
 const DEMO_KEYS = ['kawach-demo-appearance', 'kawach-demo-space'];
@@ -163,47 +162,14 @@ export async function leaveDemoFlow() {
 
 /* --- Settings, in the demo ---------------------------------------------------------- */
 export async function renderDemoSettings(container) {
-  // Mix (9.14 S1): the demo's own short page drawn as the rows the real Settings has
+  // 9.14 S1: the demo's own short page drawn as the rows the real Settings has
   const row = (id, name) => `<li role="button" tabindex="0" id="${id}"><span class="mx-lnm">${name}</span><span class="mxq-r"><i class="mxq-chev" aria-hidden="true"></i></span></li>`;
-  if (document.documentElement.getAttribute('data-skin') === 'mix')
-    container.innerHTML = `<div class="mxq settings-mx">
-      <div class="mx-hero" role="status"><small>You are in the demo</small><span class="mx-hf mxq-mid">Made up</span><p>None of it is kept. Backups, sync, reminders, the app lock, files and the clipboard are off.</p><button type="button" class="mxq-onink" id="demo-leave">Leave demo</button></div>
-      <h4 class="mx-sh">Settings</h4>
-      <ul class="mxq-list">${row('go-appearance', 'How it looks')}${row('go-categories', 'Categories')}${row('demo-guide', 'Show the guide again')}${row('watch-tour', 'Watch the one-minute tour')}</ul>
-      <div class="mxq-foot"><button type="button" id="demo-over">Start over</button></div>
-    </div>`;
-  else container.innerHTML = `
-    <div class="totals-card demo-card">
-      <div class="totals-row"><span><strong>${icon('play')} You are in the demo</strong></span></div>
-      <p class="muted-note">Everything here is made up, and none of it is kept. Switched off here: backups, sync, reminders, the app lock, choosing files and reading the clipboard.</p>
-      <button type="button" class="btn-secondary btn-block" id="demo-over">Start over</button>
-      <button type="button" class="btn-primary btn-block" id="demo-leave">Leave demo</button>
-    </div>
-    <div class="k settings-k">
-      <h3>Settings</h3>
-      <div class="totals-card settings-card">
-        <button type="button" class="k-row settings-row" id="go-appearance">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('eye')}</span>
-          <span class="k-row__body"><span class="k-row__title">How it looks</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="go-categories">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('tag')}</span>
-          <span class="k-row__body"><span class="k-row__title">Categories</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="demo-guide">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('flag')}</span>
-          <span class="k-row__body"><span class="k-row__title">Show the guide again</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="watch-tour">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('play')}</span>
-          <span class="k-row__body"><span class="k-row__title">Watch the one-minute tour</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-      </div>
-    </div>`;
+  container.innerHTML = `<div class="mxq settings-mx">
+    <div class="mx-hero" role="status"><small>You are in the demo</small><span class="mx-hf mxq-mid">Made up</span><p>None of it is kept. Backups, sync, reminders, the app lock, files and the clipboard are off.</p><button type="button" class="mxq-onink" id="demo-leave">Leave demo</button></div>
+    <h4 class="mx-sh">Settings</h4>
+    <ul class="mxq-list">${row('go-appearance', 'How it looks')}${row('go-categories', 'Categories')}${row('demo-guide', 'Show the guide again')}${row('watch-tour', 'Watch the one-minute tour')}</ul>
+    <div class="mxq-foot"><button type="button" id="demo-over">Start over</button></div>
+  </div>`;
   const go = (view) => document.dispatchEvent(new CustomEvent('navigate', { detail: { view } }));
   container.querySelector('#demo-over').addEventListener('click', async () => {
     if (await askConfirm({ title: 'Start over?', message: 'The demo goes back to how it began.', confirmLabel: 'Start over' })) startOver();

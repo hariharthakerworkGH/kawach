@@ -14,6 +14,22 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.1',
+    items: [
+      {
+        icon: 'wallet',
+        title: "Add: the amount first, then what it was",
+        text: "Type the amount and press Next. The next step asks where, which of your costs it pays and its category, each from a list; the shop can stay empty.",
+        guide: [{ view: 'add', target: '#hv-next', text: "Type the amount, then Next: cost and category are on the next step." }],
+      },
+      {
+        icon: 'inbox',
+        title: "A pasted SMS goes straight to Save",
+        text: "Paste SMS opens on the second step with the amount and shop already filled. An amount that matches one of your costs is put in for you.",
+      },
+    ],
+  },
+  {
     version: '9.0',
     items: [
       {
@@ -193,7 +209,7 @@ const NOTES = [
         icon: 'tag',
         title: "Pick a commitment and the category follows",
         text: "When you say a payment counts towards a commitment (on a bank alert, on Add, in History, or from a note on Summary), the payment takes that commitment's category if it has one and the payment has none yet. A category you chose yourself is never changed.",
-        guide: [{ view: 'add', target: '#add-commitment', text: "Pick a commitment here and the category below fills in from it, unless you already chose one." }],
+        guide: [{ view: 'add', target: '#hv-next', text: "Type the amount and press Next: pick the cost there and the category fills in from it, unless you already chose one." }],
       },
       {
         icon: 'plan',
@@ -211,7 +227,7 @@ const NOTES = [
         title: "A card can tell you when another card earns more",
         major: true,
         text: "On a card's form, under Credit limit, type what it earns most on: a category and a percent (for example Food & Dining 5). When you add a payment and tap a category, one quiet line says if another card of yours has a better rate you typed, with a button: Use that card. It only uses what you type. Kawach never looks up card offers, and nothing changes unless you press the button.",
-        guide: [{ view: 'add', target: '.hv-chips', text: "Tap a category: if another card of yours earns more on it, a line under the chips says so, with a Use button." }],
+        guide: [{ view: 'add', target: '#hv-next', text: "Type the amount and press Next, then pick a category: if another card of yours earns more on it, a line under it says so, with a Use button." }],
       },
       {
         icon: 'clock',

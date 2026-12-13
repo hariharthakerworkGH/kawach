@@ -2,14 +2,13 @@ import { getAll, put } from '../db.js';
 import { formatRupees, formatDateNice } from '../format.js';
 import { isoLocal } from '../frequency.js';
 import { showToast } from '../toast.js';
-import { escapeHtml, escapeAttr, sectionHead } from '../ui.js';
+import { escapeHtml, escapeAttr } from '../ui.js';
 import { saveFile } from '../ca-export.js';
 import { workReport, oldestWaiting, reportCsv, byMonth } from '../work-report.js';
-import { mixOn } from '../mix.js';
 
 // Work costs for a stretch of dates, newest first with a block per month (9.12 R1), each with a tick for "handed in to
 // the company" (js/work-report.js). The dates are kept while the app is open so going into a payment and back does not
-// lose them. In Mix (9.14 W1) the total waiting is the top, and the dates sit behind one "Showing" row.
+// lose them. The total waiting is the top (9.14 W1), and the dates sit behind one "Showing" row.
 //
 // A tick or a new range draws this screen's own body again in place, never the whole screen: a whole redraw cross-fades
 // the old page over the new one, which is what made the title flicker on every tap (11 Dec 2026).
@@ -29,49 +28,10 @@ const RANGES = [
   ['all', 'All'],
 ];
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-// A month line in full, "December 2026", as both drawings wrote it.
+// A month line in full, "December 2026".
 const monthName = (key) => new Date(`${key}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 // Mix writes a bank's capitals as a name ("HOTEL BUSINESS TRIP" -> "Hotel Business Trip"), as its drawing did.
 const titleCase = (s) => String(s).toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-
-function havenHtml(report, today) {
-  const chip = (id, label) => `<button type="button" class="btn-tiny wr-chip" data-range="${id}">${label}</button>`;
-  const months = byMonth(report);
-  return `<div class="wr-dates">
-      <label class="field"><span>From</span><input type="date" id="wr-from" value="${range.from}" max="${today}"></label>
-      <label class="field"><span>To</span><input type="date" id="wr-to" value="${range.to}"></label>
-    </div>
-    <div class="wr-chips">${RANGES.map(([id, label]) => chip(id, label)).join('')}</div>
-    ${
-      report.count
-        ? `<div class="lg-card wr-total">
-        <div class="lg-row"><span class="n">${plural(report.count, 'work cost')}<i>${formatDateNice(range.from)} to ${formatDateNice(range.to)}</i></span><span class="amt">${formatRupees(report.total)}</span></div>
-        <div class="lg-row"><span class="n">Handed in<i>${report.handedInCount} of ${report.count}</i></span><span class="amt">${formatRupees(report.handedIn)}</span></div>
-        <div class="lg-row"><span class="n">Not handed in yet<i>${plural(report.waitingCount, 'bill')} to check</i></span><span class="amt">${formatRupees(report.waiting)}</span></div>
-      </div>
-      ${months
-        .map(
-          (m) => `<div class="lg-card lg-clist wr-group">
-        <div class="hv-clabel"><span>${monthName(m.key)}</span><b>${formatRupees(m.total)}</b></div>
-        ${m.rows
-          .map(
-            (r) => `<label class="lg-row wr-row">
-            <input type="checkbox" class="wr-tick" data-id="${escapeAttr(r.id)}" ${r.submitted ? 'checked' : ''} aria-label="Handed in: ${escapeAttr(r.label)}">
-            <span class="n">${escapeHtml(r.label)}<i>${formatDateNice(r.date)} · ${escapeHtml(r.kind)}</i></span>
-            <span class="amt">${formatRupees(r.amount)}</span>
-          </label>`
-          )
-          .join('')}
-      </div>`
-        )
-        .join('')}
-      <div class="wr-actions">
-        ${report.waitingCount ? '<button type="button" class="btn-secondary" id="wr-all">Mark all handed in</button>' : ''}
-        <button type="button" class="btn-secondary" id="wr-csv">Save as a sheet</button>
-      </div>`
-        : `<p class="muted-note">No work costs between these dates. Switch on "Work cost" when you add a payment your employer will pay back, and it shows up here.</p>`
-    }`;
-}
 
 function mixHtml(report, today, showOpen) {
   const name = (RANGES.find(([id]) => id === range.kind) || [null, 'Chosen dates'])[1];
@@ -108,8 +68,7 @@ export async function render(container) {
   // Opens on what still needs checking: from the oldest cost not handed in, to today.
   if (!range) range = { kind: 'waiting', from: oldestWaiting(transactions) || addDays(today, -30), to: today };
   if (range.from > range.to) range = { ...range, from: range.to, to: range.from };
-  const mix = mixOn();
-  container.innerHTML = `<div class="wr${mix ? ' wr-mx' : ''}">${mix ? '' : sectionHead('Work costs')}<div class="wr-body"></div></div>`;
+  container.innerHTML = '<div class="wr wr-mx"><div class="wr-body"></div></div>';
   const root = container.querySelector('.wr');
   const body = root.querySelector('.wr-body');
   let report = null;
@@ -117,7 +76,7 @@ export async function render(container) {
   const draw = (focusId) => {
     report = workReport(transactions, categories, accounts, range);
     const showOpen = Boolean(body.querySelector('.wr-show[open]'));
-    body.innerHTML = mix ? mixHtml(report, today, showOpen) : havenHtml(report, today);
+    body.innerHTML = mixHtml(report, today, showOpen);
     if (focusId) body.querySelector(`.wr-tick[data-id="${CSS.escape(focusId)}"]`)?.focus({ preventScroll: true });
   };
   const setRange = (next) => {

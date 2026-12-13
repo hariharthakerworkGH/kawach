@@ -1,13 +1,12 @@
 /* Haven's life (5.56): what the owner chose in the motion lab (mockups/7.4-motion-lab), built once here so the
  * screens stay plain. css/haven-motion.css holds what needs no script (the tide's breathing, the pulses, the cascade);
  * this holds what does: the sky by the hour, dozing, icons catching the light, pressing and holding, the tab pill's
- * stretch, swiping a bill, a payment landing, the month closing, the slim bar, the pull-down tide and the tilt.
+ * stretch, swiping a bill, the slim bar, the pull-down tide and the tilt.
  *
  * Three levels (Settings -> How it looks -> Motion): alive (everything), calm (only what answers a touch) and still
  * (nothing). A phone set to "reduce motion" is always still. Everything asks level() when it runs, so changing the
  * choice takes effect at once. Haven only. */
 import { appearance } from './appearance.js';
-import { isoLocal } from './frequency.js';
 import { rollOverride } from './ui.js';
 import { startSky } from './haven-sky.js';
 
@@ -30,7 +29,6 @@ export const live = () => level() !== 'still';
 export const alive = () => level() === 'alive';
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const today = () => isoLocal(new Date());
 const SOFT = 'cubic-bezier(.22,1,.36,1)';
 export const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -96,7 +94,7 @@ function sheen() {
 }
 
 /* ---- pressing, holding, swiping ----------------------------------------------------------------------------- */
-const PRESS = '.hv-chip, button.hv-row, .hv-row[data-hv-go], .hv-bill__open, button.hv-note, .hv-sum__keys button';
+const PRESS = '.hv-chip, button.hv-row, .hv-row[data-hv-go], .hv-bill__open, button.hv-note';
 const LIFT = '.hv-bill, .hv-row';
 
 function ripple(el, e) {
@@ -211,150 +209,20 @@ export function stretchMark(mark, from, to) {
   svg?.animate?.([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px) scale(1.1)' }, { transform: 'translateY(0) scale(1)' }], { duration: 400, easing: 'ease-out' });
 }
 
-/* ---- marking a bill paid: the row fades away and the bar above slides across ------------------------------------- */
+/* ---- marking a bill paid: the row fades away ---------------------------------------------------------------------- */
 export function paidOut(container, id) {
   if (!live()) return Promise.resolve();
   const row = container.querySelector(`.hv-bill[data-step="${CSS.escape(id)}"]`);
   // Already fading (the tick's own button started it): nothing more to wait for.
   if (!row || row.classList.contains('hv-fading')) return Promise.resolve();
-  const amt = Number(row.dataset.amt) || 0;
-  const bar = container.querySelector('.hv-sum__bar');
-  if (bar && amt) {
-    let a = bar.querySelector('i.a');
-    const b = bar.querySelector('i.b');
-    if (!a) { a = document.createElement('i'); a.className = 'a'; a.style.flex = '0.0001'; bar.prepend(a); void a.offsetWidth; }
-    const was = (el) => parseFloat(el.style.flexGrow || el.style.flex) || 0;
-    a.style.flex = String(was(a) + amt);
-    if (b) b.style.flex = String(Math.max(0.0001, was(b) - amt));
-  }
   row.classList.add('hv-fading');
   return new Promise((r) => setTimeout(r, 700));
 }
 
-/* ---- the tide: where it was, where it is now, and what lands in it -------------------------------------------- */
+/* ---- the tide ----------------------------------------------------------------------------------------------- */
+// Summary's own shield (the water rising and falling, the coin, the amount riding the surface, the steam, the month-closed glow) lived in
+// its top, hidden under Mix since 9.0; those went in 9.0.1. The tilt below still moves every shield that is drawn.
 let tilts = [];
-const TIDE_KEY = 'kawach-tide';
-const surfaceOf = (lvl) => 12 + (1 - lvl) * 77;
-
-function dropIn(tide, lvl, lvlFrom) {
-  const px = ((surfaceOf(lvlFrom) - 8) / 86) * tide.clientHeight;
-  const coin = document.createElement('i');
-  coin.className = 'hv-coin';
-  coin.textContent = '₹';
-  tide.append(coin);
-  coin.animate(
-    [{ transform: 'translateY(-30px)', opacity: 1 }, { transform: `translateY(${px + 4}px)`, opacity: 1, offset: 0.92 }, { transform: `translateY(${px + 18}px) scale(.4)`, opacity: 0 }],
-    { duration: 405, easing: 'cubic-bezier(.5,0,.9,.6)' }
-  ).onfinish = () => {
-    coin.remove();
-    const ring = document.createElement('i');
-    ring.className = 'hv-ring';
-    ring.style.top = `${px}px`;
-    tide.append(ring);
-    ring.animate([{ transform: 'scale(.3)', opacity: 0.9 }, { transform: `scale(${2 + 50 / 30})`, opacity: 0 }], { duration: 810, easing: 'ease-out' }).onfinish = () => ring.remove();
-    // The level drops to its new place a beat after the coin lands.
-    settle(tide, lvl);
-  };
-}
-
-/* The amount that just went (or came back) rides the water's surface to its new place, then fades: a small expense is a
- * thin slice of a big budget, and a few pixels of water alone are easy to miss. Only when the level changed with the same
- * budget (a spend, a refund), never for a new month or a changed budget. */
-function changeTag(tide, from, to, gone, delay = 0) {
-  // `gone` is what left, in paise (negative when money came back); the exact figure, not read back from the water's height.
-  const paise = Math.abs(gone);
-  if (!(paise >= 100)) return;
-  const down = gone > 0;
-  // The shield is 57px high (css/ledger.css). Its height is not known while the screen is still being drawn out of sight (0 then), and the tag and the steam sat at the top.
-  const at = (lvl) => ((surfaceOf(lvl) - 8) / 86) * (tide.clientHeight || 57);
-  const tag = document.createElement('i');
-  tag.className = `hv-drain${down ? '' : ' is-up'}`;
-  tag.textContent = `${down ? '−' : '+'}₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
-  tide.append(tag);
-  const a = at(from), c = at(to), dir = down ? 1 : -1;
-  tag.animate(
-    [
-      { transform: `translate(-50%, ${a}px)`, opacity: 0 },
-      { transform: `translate(-50%, ${a + dir * 4}px)`, opacity: 1, offset: 0.18 },
-      { transform: `translate(-50%, ${c + dir * 12}px)`, opacity: 1, offset: 0.7 },
-      { transform: `translate(-50%, ${c + dir * 24}px)`, opacity: 0 },
-    ],
-    { duration: 1700, delay, easing: 'ease-out', fill: 'backwards' }
-  ).onfinish = () => tag.remove();
-  if (down) steam(tide, c, paise, delay);
-}
-
-/* When money leaves, a little of the water lifts off the surface as steam: short curls that rise quickly and fade, more of them for a bigger spend
- * (mockups/7.0-ledger/shield-vapor.html, C). Only then: the rest of the time the water is calm. `y` is where the surface now is, in pixels. */
-function steam(tide, y, paise, delay) {
-  const big = Math.min(1, paise / 300000);
-  const box = document.createElement('span');
-  box.className = 'hv-steam';
-  box.setAttribute('aria-hidden', 'true');
-  tide.append(box);
-  const curls = 2 + Math.round(big);
-  // it rises through the empty top of the shield and no further: the higher the water, the less room there is
-  const rise = Math.max(7, Math.min(16 + big * 4, y - 10));
-  let done = 0;
-  for (let i = 0; i < curls; i += 1) {
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    c.setAttribute('viewBox', '0 0 10 14');
-    c.setAttribute('width', '8');
-    c.setAttribute('height', '11');
-    c.innerHTML = '<path d="M5 14 c-3 -2.4 3 -4.6 0 -7 c-2.2 -1.8 1.6 -3.4 0 -5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>';
-    c.style.cssText = `position:absolute;left:${curls === 2 ? 36 + i * 22 : 30 + i * 20}%;top:${Math.max(0, y - 12)}px;opacity:0`;
-    box.append(c);
-    c.animate(
-      [{ transform: 'translateY(0)', opacity: 0 }, { opacity: 0.95, offset: 0.2 }, { transform: `translateY(-${rise}px)`, opacity: 0 }],
-      { duration: 700, delay: delay + 300 + i * 110, easing: 'cubic-bezier(.25,.6,.4,1)', fill: 'backwards' }
-    ).onfinish = () => { done += 1; if (done === curls) box.remove(); };
-  }
-}
-
-function settle(tide, lvl) {
-  const water = tide.querySelector('.water');
-  if (!water) return;
-  water.style.setProperty('--lvl', lvl.toFixed(3));
-  const t = tide.querySelector('.tilt');
-  if (t) t.dataset.sy = surfaceOf(lvl).toFixed(1);
-}
-
-function closedGlow(tide) {
-  const key = tide.dataset.closed;
-  if (!key || store.get('kawach-closed') === key) return;
-  store.set('kawach-closed', key);
-  buzzFor('closed');
-  tide.closest('.hv-vault')?.classList.add('hv-glowing');
-  setTimeout(() => tide.closest('.hv-vault')?.classList.remove('hv-glowing'), 2500);
-  for (let i = 0; i < 9; i++) {
-    const s = document.createElement('i');
-    s.className = 'hv-spark';
-    s.style.left = `${30 + Math.random() * 40}%`;
-    s.style.top = `${60 + Math.random() * 20}%`;
-    tide.append(s);
-    s.animate([{ transform: 'translateY(0) scale(.4)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: `translateY(-${30 + Math.random() * 40}px) scale(1)`, opacity: 0 }], { duration: 1700, delay: i * 90, easing: 'ease-out' }).onfinish = () => s.remove();
-  }
-}
-
-/* ---- small facts the Summary carries on its vault (summary-looks.js havenTop) ---------------------------------------- */
-
-/* A number that counts from one value to another (what the figure does when the month starts over). */
-function countFigure(vault, from, ms) {
-  const el = vault.querySelector('[data-roll-kind="left"]');
-  if (!el) return;
-  const node = [...el.childNodes].find((n) => n.nodeType === 3 && /\d/.test(n.nodeValue)) || el;
-  const final = node === el ? el.textContent : node.nodeValue;
-  const to = Math.round((Number(el.dataset.roll) || 0) / 100);
-  const t0 = performance.now();
-  const write = (t) => (node === el ? (el.textContent = t) : (node.nodeValue = t));
-  const step = (now) => {
-    const p = Math.min(1, (now - t0) / ms);
-    const e = 1 - Math.pow(1 - p, 3);
-    write(p >= 1 ? final : Math.round(from + (Math.abs(to) - from) * e).toLocaleString('en-IN'));
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
 
 export function sparks(host, n, ms, colour, top = 55) {
   for (let i = 0; i < n; i++) {
@@ -387,150 +255,22 @@ export function setDueDot(n) {
   }
 }
 
-/* After eight in the evening, one quiet line under the figure: what today kept. */
-function eveLine(vault, force) {
-  const line = vault?.querySelector('[data-eve-line]');
-  const text = vault?.dataset.eve;
-  if (!line || !text) return;
-  if (force || new Date().getHours() >= 20) {
-    if (force) line.textContent = '';
-    if (line.textContent === text) return;
-    line.textContent = text;
-    if (live()) line.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.16,1,.3,1)' });
-  } else line.textContent = '';
-}
-
-/* A line that says something for a moment (hidden / shown) and then gives the place back. */
-function flash(vault, text) {
-  const line = vault?.querySelector('[data-eve-line]');
-  if (!line) return;
-  line.textContent = text;
-  line.animate?.([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1400 });
-  setTimeout(() => {
-    line.textContent = '';
-    eveLine(vault);
-  }, 1400);
-}
-
-/* ---- festivals: a small touch on the day itself, once ------------------------------------------------------------ */
-const DIWALI = ['2026-11-08', '2027-10-29', '2028-10-17', '2029-11-05', '2030-10-26'];
-const HOLI = ['2027-03-22', '2028-03-11', '2029-03-01', '2030-03-20'];
-export function festivalOn(iso) {
-  if (DIWALI.includes(iso)) return 'Diwali';
-  if (HOLI.includes(iso)) return 'Holi';
-  if (iso.slice(5) === '01-01') return 'New Year';
-  return null;
-}
-function festival(vault, force) {
-  const day = today();
-  const which = force || festivalOn(day);
-  if (!force && (!which || store.get('kawach-fest') === day)) return;
-  if (!force) store.set('kawach-fest', day);
-  const host = document.createElement('div');
-  host.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit';
-  vault.append(host);
-  setTimeout(() => host.remove(), 6000);
-  if (which === 'Diwali') {
-    for (const [x, y] of [[8, 22], [90, 22], [14, 78], [86, 78]]) {
-      const d = document.createElement('i');
-      d.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:16px;height:22px;margin:-8px;border-radius:50% 50% 45% 45%/70% 70% 30% 30%;background:radial-gradient(circle at 50% 70%,#fff6c4,#ffb030 55%,rgba(255,120,30,0));opacity:0`;
-      host.append(d);
-      d.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 0.5, transform: 'scale(1)', offset: 0.15 }, { opacity: 0.3, transform: 'scale(.92)', offset: 0.35 }, { opacity: 0.5, transform: 'scale(1.05)', offset: 0.55 }, { opacity: 0.35, offset: 0.8 }, { opacity: 0, transform: 'scale(.4)' }], { duration: 4200 });
-    }
-  } else if (which === 'Holi') {
-    ['#ff4f9a', '#ffd23f', '#3ec7ff', '#7be07b', '#b06bff', '#ff4f9a', '#ffd23f', '#3ec7ff'].forEach((c, i) => {
-      const d = document.createElement('i');
-      d.style.cssText = `position:absolute;left:${10 + Math.random() * 80}%;top:${10 + Math.random() * 70}%;width:46px;height:46px;margin:-23px;border-radius:50%;background:radial-gradient(circle,${c},transparent 70%);opacity:0`;
-      host.append(d);
-      d.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 0.35, transform: 'scale(1.3)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.8)' }], { duration: 1800, delay: i * 120 });
-    });
-  } else sparks(host, 20, 2000, '#ffe7a8', 20);
-}
-
-/* A salary has just landed: the water climbs, warm for a moment, and a chip says what came. */
-function salaryRise(vault, tide) {
-  const [id, text] = (vault.dataset.salary || '').split('|');
-  if (!id) return;
-  store.set('kawach-salary-seen', id);
-  vault.animate([{ boxShadow: '0 0 0 0 rgba(255,190,90,0)' }, { boxShadow: '0 0 37px 6px rgba(255,196,96,.6)', offset: 0.45 }, { boxShadow: '0 0 0 0 rgba(255,190,90,0)' }], { duration: 1800 });
-  const chip = document.createElement('div');
-  chip.className = 'hv-chip-up';
-  chip.textContent = `+${text} salary`;
-  vault.append(chip);
-  chip.animate([{ opacity: 0, transform: 'translate(-50%,16px) scale(.9)' }, { opacity: 1, transform: 'translate(-50%,-6px) scale(1)', offset: 0.25 }, { opacity: 1, transform: 'translate(-50%,-26px)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%,-34px)' }], { duration: 2600, easing: 'ease-out' }).onfinish = () => chip.remove();
-  sparks(tide, 6, 1700, '#ffe7a8');
-}
-
-/* The streak chip pops when it grows; a week ahead sparkles once. */
-function streakChip(vault) {
-  const n = Number(vault.dataset.streak) || 0;
-  const chip = vault.querySelector('.hv-streak');
-  if (!chip) { store.set('kawach-streak', '0'); return; }
-  if (Number(store.get('kawach-streak')) !== n && live()) chip.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
-  store.set('kawach-streak', String(n));
-  if (n >= 7 && store.get('kawach-streak7') !== vault.dataset.cycle) {
-    store.set('kawach-streak7', vault.dataset.cycle);
-    if (live()) sparks(vault, 12, 1300, '#ffe7a8', 20);
-  }
-}
-
-/* Setting up fills the shield (the setup card draws one); when the last step is done, a little sparkle, once. */
-function setupSparkle(scope, vault) {
-  if (scope.querySelector('.setup-card')) { store.set('kawach-setup-seen', '1'); return; }
-  if (vault && store.get('kawach-setup-seen') === '1' && store.get('kawach-setup-done') !== '1') {
-    store.set('kawach-setup-done', '1');
-    if (live()) sparks(vault.querySelector('.tide') || vault, 10, 1500);
-  }
-}
-
 /* Called each time a screen has been drawn (wireHaven). */
 export function afterDraw(scope) {
   const vault = scope.querySelector?.('.hv-vault');
-  // the vault's own shield: the Mix look draws a small one above it (js/mix.js), which only shows and never takes the drops
-  const tide = vault?.querySelector('.tide') || scope.querySelector?.('.tide');
   tilts = $$('.tide .tilt');
   // Yesterday's strip waits above the whole screen (not above the vault), so it sits in the gap a pull opens.
   const strip = scope.querySelector?.('.hv-peek');
   const page = scope.closest?.('.view-container') || document.getElementById('view-container');
   if (page) page.querySelectorAll(':scope > .hv-peek').forEach((old) => old.remove());
   if (strip && page) page.prepend(strip);
-  // A past month stepped back to is only looked at: its water stands at its level at once. Treating it as "a new month" made the shield
-  // empty and refill on every arrow press, and wrote that month over the real one in kawach-cycle and kawach-tide.
-  if (tide && vault && live() && !vault.hasAttribute('data-finished')) {
-    const water = tide.querySelector('.water');
-    const to = Number(tide.style.getPropertyValue('--lvl')) || 0;
-    let prev = null;
-    try { prev = JSON.parse(store.get(TIDE_KEY)); } catch { prev = null; }
-    const dropped = Number(sessionStorage.getItem('kawach-drop') || 0) > Date.now() - 8000;
-    // A new month: the old water is gone and the new month rises from below.
-    const cyc = vault.dataset.cycle || '';
-    const lastCyc = store.get('kawach-cycle');
-    const fresh = Boolean(lastCyc && cyc && lastCyc !== cyc);
-    if (cyc) store.set('kawach-cycle', cyc);
-    const from = fresh ? 0 : prev ? prev.lvl : 0;
-    if (water && prev && !fresh && prev.key === (vault.dataset.levelKey || '') && Math.abs(from - to) > 0.002) changeTag(tide, from, to, prev.left != null && vault.dataset.left != null ? prev.left - Number(vault.dataset.left) : (from - to) * (Number(vault.dataset.limit) || 0), dropped ? 380 : 0);
-    if (water && Math.abs(from - to) > 0.002) {
-      // Starts where the water was last seen, then moves on (the stylesheet's spring does the moving).
-      water.style.transition = 'none';
-      water.style.setProperty('--lvl', from.toFixed(3));
-      void water.getBoundingClientRect();
-      water.style.transition = fresh ? 'transform 1800ms var(--hv-spring-soft)' : '';
-      if (fresh) countFigure(vault, 0, 1800);
-      if (dropped) dropIn(tide, to, from);
-      else requestAnimationFrame(() => requestAnimationFrame(() => settle(tide, to)));
-    } else if (dropped && water) dropIn(tide, to, to);
+  // The month this Summary shows, for js/views/summary.js: the month told back opens when it differs from the one last seen. A past month
+  // stepped back to is only looked at and never moves it. The "just saved" mark (hv-saved below) is spent once Summary has been drawn.
+  if (vault?.querySelector('.tide') && live() && !vault.hasAttribute('data-finished')) {
+    if (vault.dataset.cycle) store.set('kawach-cycle', vault.dataset.cycle);
     sessionStorage.removeItem('kawach-drop');
-    store.set(TIDE_KEY, JSON.stringify({ key: vault.dataset.levelKey || '', lvl: to, left: vault.dataset.left != null ? Number(vault.dataset.left) : null }));
-    closedGlow(tide);
-    if (vault.dataset.salary) salaryRise(vault, tide);
-    streakChip(vault);
-    festival(vault);
   }
-  if (vault) {
-    eveLine(vault);
-    setDueDot(Number(vault.dataset.soon2) || 0);
-  }
-  setupSparkle(scope, vault);
+  if (vault) setDueDot(Number(vault.dataset.soon2) || 0);
   // Goals: each small shield fills from empty as the screen arrives.
   if (live()) {
     $$('.hv-goal__tide .water, .hv-setup__tide .water', scope).forEach((w) => {
@@ -584,20 +324,6 @@ export function peekHold(done) {
     done();
   }, 2000);
   return true;
-}
-
-/* Double-tap the big figure: it blurs (and again to bring it back). */
-let lastTap = 0;
-function onFigureTap(e) {
-  const fig = e.target.closest?.('.hv-vault__fig');
-  if (!fig) return;
-  const now = performance.now();
-  if (now - lastTap < 320) {
-    const hidden = root.toggleAttribute('data-hide-fig');
-    try { sessionStorage.setItem('kawach-hide-fig', hidden ? '1' : ''); } catch { /* it simply forgets */ }
-    flash(fig.closest('.hv-vault'), hidden ? 'Hidden' : 'Shown');
-    lastTap = 0;
-  } else lastTap = now;
 }
 
 /* Shake the phone (three gentle jolts) and it offers to take back the last payment you typed in. */
@@ -660,7 +386,10 @@ function watchVault() {
 function onScroll() {
   const hdr = document.querySelector('.app-header');
   if (hdr) hdr.classList.toggle('is-scrolled', scrollY > 6);
-  if (!vaultEl || !vaultEl.isConnected) { mini?.classList.remove('on'); return; }
+  // watchVault runs while a screen is still built off the page, so what it kept may be the old screen's top or nothing: look again here
+  // (9.0 lost the slim bar this way: it never showed)
+  if (!vaultEl?.isConnected) vaultEl = document.querySelector('#view-container [data-hv-summary] .hv-vault');
+  if (!vaultEl) { mini?.classList.remove('on'); return; }
   const show = scrollY > 160;
   if (!mini) {
     mini = document.createElement('div');
@@ -791,16 +520,13 @@ export function initMotion() {
   document.addEventListener('contextmenu', (e) => { if (lifted || e.target.closest?.('.hv-lifts')) e.preventDefault(); });
   document.addEventListener('scroll', () => { clearTimeout(liftTimer); onScroll(); }, { passive: true });
   document.addEventListener('ptr', onPtr);
-  document.addEventListener('pointerup', onFigureTap, { passive: true });
-  try { if (sessionStorage.getItem('kawach-hide-fig')) root.setAttribute('data-hide-fig', ''); } catch { /* none */ }
-  setInterval(() => eveLine(document.querySelector('.hv-vault')), 60000);
 
   // Anything touched wakes it and starts the thirty seconds again.
   for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, awake, { passive: true });
   document.addEventListener('visibilitychange', () => { awake(); paintSky(); });
   awake();
 
-  // A payment was just saved: remember it for the Summary that opens (the coin), note the day (the Add button stops nudging), tap.
+  // A payment was just saved: remember it for the Summary that opens (its row stamps into the list, js/haven-life.js), and tap.
   addEventListener('hv-saved', () => {
     sessionStorage.setItem('kawach-drop', String(Date.now()));
       buzz(10);

@@ -3,7 +3,6 @@ import { formatRupees } from '../format.js';
 import { categoryStyle } from '../category-style.js';
 import { extractMerchantKey } from '../merchant-rules.js';
 import { categorySlices } from '../splits.js';
-import { categoryBars } from '../charts.js';
 import { spendingMonthOf, accountMap, monthKeyOf } from '../spending-month.js';
 import { cycleAwareEnabled, isNotSpending, cancelledByRefund, isCardRefund } from '../budgets.js';
 import { isPutAway } from '../account-metrics.js';
@@ -14,7 +13,6 @@ import { computeFreeToSpend } from '../free-to-spend.js';
 import { escapeHtml, emptyState } from '../ui.js';
 import { displayName } from './transactions.js';
 import { openShareSheet } from '../share-month.js';
-import { mixOn } from '../mix.js';
 
 // A month's spending told as a handful of single-idea cards you step through,
 // instead of a wall of figures. Everything is computed on the device from
@@ -68,31 +66,13 @@ export async function render(container, params = {}) {
   if (flex) cards.splice(1, 0, flexCard(flex, month));
   cardIndex = Math.min(cardIndex, cards.length - 1);
 
-  // 9.0 Mix (the owner's 9.15 R1): the month with two arrows, the card as the dark top with its list under it, Back · dots · Next
-  if (mixOn())
-    container.innerHTML = `<div class="mxq recap-mx">
-      <div class="mxq-mline" id="recap-months"><b>${monthLabel(month)}</b><span><button type="button" class="mx-step" id="recap-older" aria-label="Earlier month" ${monthOffset >= months.length - 1 ? 'disabled' : ''}>‹</button><button type="button" class="mx-step" id="recap-newer" aria-label="Later month" ${monthOffset === 0 ? 'disabled' : ''}>›</button></span></div>
-      <div class="recap-deck" id="recap-deck">${cards[cardIndex]}</div>
-      <div class="mxq-pg recap-nav"><button type="button" class="mx-step" id="recap-prev" ${cardIndex === 0 ? 'disabled' : ''}>Back</button><span class="mxq-dots" role="img" aria-label="${cardIndex + 1} of ${cards.length}">${cards.map((_, i) => `<i${i === cardIndex ? ' class="on"' : ''}></i>`).join('')}</span><button type="button" class="mx-step mxq-fill" id="recap-next" ${cardIndex === cards.length - 1 ? 'disabled' : ''}>Next</button></div>
-      ${cardIndex === cards.length - 1 ? '<button type="button" class="mx-step mxq-wide" id="recap-share">Share this month</button>' : ''}
-    </div>`;
-  else container.innerHTML = `
-    <div class="segmented" id="recap-months">
-      <button type="button" class="seg-btn" id="recap-older" ${monthOffset >= months.length - 1 ? 'disabled' : ''}>‹ Older</button>
-      <button type="button" class="seg-btn active">${monthLabel(month)}</button>
-      <button type="button" class="seg-btn" id="recap-newer" ${monthOffset === 0 ? 'disabled' : ''}>Newer ›</button>
-    </div>
+  // The owner's 9.15 R1: the month with two arrows, the card as the dark top with its list under it, Back · dots · Next
+  container.innerHTML = `<div class="mxq recap-mx">
+    <div class="mxq-mline" id="recap-months"><b>${monthLabel(month)}</b><span><button type="button" class="mx-step" id="recap-older" aria-label="Earlier month" ${monthOffset >= months.length - 1 ? 'disabled' : ''}>‹</button><button type="button" class="mx-step" id="recap-newer" aria-label="Later month" ${monthOffset === 0 ? 'disabled' : ''}>›</button></span></div>
     <div class="recap-deck" id="recap-deck">${cards[cardIndex]}</div>
-    <div class="recap-nav">
-      <button type="button" class="btn-tiny" id="recap-prev" ${cardIndex === 0 ? 'disabled' : ''}>Back</button>
-      <div class="recap-dots" role="group" aria-label="${cards.length} things noticed">
-        ${cards.map((_, i) => `<button type="button" class="recap-dot ${i === cardIndex ? 'active' : ''}" data-i="${i}" aria-label="Insight ${i + 1} of ${cards.length}"></button>`).join('')}
-        <span class="recap-count">${cardIndex + 1}/${cards.length}</span>
-      </div>
-      <button type="button" class="btn-tiny primary" id="recap-next" ${cardIndex === cards.length - 1 ? 'disabled' : ''}>Next</button>
-    </div>
-    ${cardIndex === cards.length - 1 ? '<button type="button" class="recap-share" id="recap-share">Share this month</button>' : ''}
-  `;
+    <div class="mxq-pg recap-nav"><button type="button" class="mx-step" id="recap-prev" ${cardIndex === 0 ? 'disabled' : ''}>Back</button><span class="mxq-dots" role="img" aria-label="${cardIndex + 1} of ${cards.length}">${cards.map((_, i) => `<i${i === cardIndex ? ' class="on"' : ''}></i>`).join('')}</span><button type="button" class="mx-step mxq-fill" id="recap-next" ${cardIndex === cards.length - 1 ? 'disabled' : ''}>Next</button></div>
+    ${cardIndex === cards.length - 1 ? '<button type="button" class="mx-step mxq-wide" id="recap-share">Share this month</button>' : ''}
+  </div>`;
   container.querySelector('#recap-share')?.addEventListener('click', () => openShareSheet(facts));
   const go = (i) => {
     cardIndex = Math.max(0, Math.min(cards.length - 1, i));
@@ -100,7 +80,6 @@ export async function render(container, params = {}) {
   };
   container.querySelector('#recap-prev').addEventListener('click', () => go(cardIndex - 1));
   container.querySelector('#recap-next').addEventListener('click', () => go(cardIndex + 1));
-  container.querySelectorAll('.recap-dot').forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.i))));
 
   const older = container.querySelector('#recap-older');
   const newer = container.querySelector('#recap-newer');
@@ -164,15 +143,10 @@ function buildCards(transactions, categories, month, prevMonth) {
   }
   // Summary takes a card refund off Spent; this card counts purchases only, so the refund is named instead of left as a gap.
   const refundsBack = inMonth.filter((t) => t.cardRefund).reduce((s, t) => s + t.amount, 0);
-  const damage = {
-    kicker: 'The damage',
-    value: formatRupees(spent),
-    line: `${debits.length} transactions${isCurrentMonth ? ` so far in ${monthLabel(month)}` : ` across ${monthLabel(month)}`}. ${comparison}${refundsBack > 0 ? ` ${formatRupees(refundsBack)} came back as card refunds, which Summary takes off.` : ''}`,
-  };
+  // The first card is filled in last, once the ranking of categories under it is known.
   cards.push('');
 
   // 2. Where it went
-  let ranking = '';
   const byCategory = new Map();
   for (const t of debits) {
     for (const slice of categorySlices(t)) {
@@ -184,13 +158,6 @@ function buildCards(transactions, categories, month, prevMonth) {
   if (topCat) {
     const name = topCat[0] === 'uncategorized' ? 'Uncategorized' : categories.find((c) => c.id === topCat[0])?.name || 'Uncategorized';
     const share = spent > 0 ? Math.round((topCat[1] / spent) * 100) : 0;
-    // The figure first, then where the rest of the month went: top five,
-    // longest first (design.md section 9). Never a pie.
-    const ranked = [...byCategory.entries()].map(([id, amount]) => {
-      const catName = id === 'uncategorized' ? 'Uncategorized' : categories.find((c) => c.id === id)?.name || 'Uncategorized';
-      return { name: catName, amount, colour: categoryStyle(catName).color };
-    });
-    ranking = categoryBars({ items: ranked });
     cards.push(
       card(
         'Biggest category',
@@ -271,22 +238,18 @@ function buildCards(transactions, categories, month, prevMonth) {
     )
   );
 
-  // The first card, now that the ranking beneath it is known.
-  if (mixOn()) {
-    // Mix (9.15 R1): "Spent so far · 23 payments", the figure, one line against last month, and the categories as rows with a bar
-    const top = [...byCategory.entries()]
-      .map(([id, amount]) => ({ name: id === 'uncategorized' ? 'Uncategorized' : categories.find((c) => c.id === id)?.name || 'Uncategorized', amount }))
-      .sort((a, b) => b.amount - a.amount);
-    const shown = top.slice(0, 6);
-    const max = Math.max(1, ...shown.map((r) => r.amount));
-    const rest = top.slice(6).reduce((s, r) => s + r.amount, 0);
-    const rows = shown.map((r) => `<li><span class="mx-lnm">${escapeHtml(r.name)}</span><span class="mxq-r"><span class="mx-num">${formatRupees(r.amount)}</span></span><span class="mxq-bar"><i style="width:${Math.max(3, Math.round((100 * r.amount) / max))}%"></i></span></li>`).join('');
-    const against = comparison.replace(/^That's /, '').replace(/ the same days of /, ' this time in ').replace(/\.$/, '');
-    const lines = [against, refundsBack > 0 ? `${formatRupees(refundsBack)} came back as card refunds, which Summary takes off.` : ''].filter(Boolean).join(' ');
-    cards[0] = card(`Spent ${isCurrentMonth ? 'so far' : `in ${monthLabel(month)}`} · ${debits.length} payment${debits.length === 1 ? '' : 's'}`, damage.value, lines, false, shown.length ? `<ul class="mxq-list">${rows}${rest > 0 ? `<li><span class="mx-lnm">Everything else</span><span class="mxq-r"><span class="mx-num">${formatRupees(rest)}</span></span></li>` : ''}</ul>` : '');
-    return cards;
-  }
-  cards[0] = card(damage.kicker, damage.value, damage.line, false, ranking);
+  // The first card (the owner's 9.15 R1): "Spent so far · 23 payments", the figure, one line against last month, and the categories
+  // as rows with a bar
+  const top = [...byCategory.entries()]
+    .map(([id, amount]) => ({ name: id === 'uncategorized' ? 'Uncategorized' : categories.find((c) => c.id === id)?.name || 'Uncategorized', amount }))
+    .sort((a, b) => b.amount - a.amount);
+  const shown = top.slice(0, 6);
+  const max = Math.max(1, ...shown.map((r) => r.amount));
+  const rest = top.slice(6).reduce((s, r) => s + r.amount, 0);
+  const rows = shown.map((r) => `<li><span class="mx-lnm">${escapeHtml(r.name)}</span><span class="mxq-r"><span class="mx-num">${formatRupees(r.amount)}</span></span><span class="mxq-bar"><i style="width:${Math.max(3, Math.round((100 * r.amount) / max))}%"></i></span></li>`).join('');
+  const against = comparison.replace(/^That's /, '').replace(/ the same days of /, ' this time in ').replace(/\.$/, '');
+  const lines = [against, refundsBack > 0 ? `${formatRupees(refundsBack)} came back as card refunds, which Summary takes off.` : ''].filter(Boolean).join(' ');
+  cards[0] = card(`Spent ${isCurrentMonth ? 'so far' : `in ${monthLabel(month)}`} · ${debits.length} payment${debits.length === 1 ? '' : 's'}`, formatRupees(spent), lines, false, shown.length ? `<ul class="mxq-list">${rows}${rest > 0 ? `<li><span class="mx-lnm">Everything else</span><span class="mxq-r"><span class="mx-num">${formatRupees(rest)}</span></span></li>` : ''}</ul>` : '');
   return cards;
 }
 
@@ -321,36 +284,14 @@ async function flexFor(month) {
 /* NEW (5.32): what was left of each flexible cost, and the month's total. */
 export function flexCard(report, month, now = new Date()) {
   const current = month === monthKeyOf(now);
-  if (mixOn()) {
-    const rows = report.rows
-      .map((r) => `<li><span class="mx-lnm">${escapeHtml(r.label)}<small>${formatRupees(r.aside)} set aside · ${formatRupees(r.spent)} spent</small></span><span class="mxq-r"><span class="mx-num${r.left < 0 ? ' mxq-out' : ''}">${r.left < 0 ? `${formatRupees(-r.left)} over` : `${formatRupees(r.left)} left`}</span></span></li>`)
-      .join('');
-    return card(`Not spent of ${formatRupees(report.aside)} set aside${current ? ', so far' : ''}`, formatRupees(report.saved), report.over ? `${formatRupees(report.over)} went over on some.` : '', false, `<ul class="mxq-list">${rows}</ul>`);
-  }
-  const list = report.rows
-    .map(
-      (r) => `<li><span class="recap-flex__name">${escapeHtml(r.label)}</span><small>${formatRupees(r.aside)} set aside · ${formatRupees(r.spent)} spent</small><b class="${r.left < 0 ? 'out' : ''}">${r.left < 0 ? `${formatRupees(-r.left)} over` : `${formatRupees(r.left)} left`}</b></li>`
-    )
+  const rows = report.rows
+    .map((r) => `<li><span class="mx-lnm">${escapeHtml(r.label)}<small>${formatRupees(r.aside)} set aside · ${formatRupees(r.spent)} spent</small></span><span class="mxq-r"><span class="mx-num${r.left < 0 ? ' mxq-out' : ''}">${r.left < 0 ? `${formatRupees(-r.left)} over` : `${formatRupees(r.left)} left`}</span></span></li>`)
     .join('');
-  return card(
-    'What you did not spend',
-    formatRupees(report.saved),
-    `of ${formatRupees(report.aside)} set aside for flexible costs${current ? ', so far' : ''}.${report.over ? ` ${formatRupees(report.over)} went over on some.` : ''}`,
-    false,
-    `<ul class="recap-flex">${list}</ul>`
-  );
+  return card(`Not spent of ${formatRupees(report.aside)} set aside${current ? ', so far' : ''}`, formatRupees(report.saved), report.over ? `${formatRupees(report.over)} went over on some.` : '', false, `<ul class="mxq-list">${rows}</ul>`);
 }
 
 function card(kicker, value, line, small = false, extra = '') {
-  if (mixOn()) return `<div class="recap-card mx-hero"><small>${kicker}</small><span class="mx-hf mx-num${small ? ' mxq-mid' : ''}">${value}</span>${line ? `<p>${line}</p>` : ''}</div>${extra}`;
-  return `
-    <div class="recap-card">
-      <p class="recap-kicker">${kicker}</p>
-      <p class="recap-stat-value ${small ? 'small' : ''}">${value}</p>
-      <p class="recap-line">${line}</p>
-      ${extra}
-    </div>
-  `;
+  return `<div class="recap-card mx-hero"><small>${kicker}</small><span class="mx-hf mx-num${small ? ' mxq-mid' : ''}">${value}</span>${line ? `<p>${line}</p>` : ''}</div>${extra}`;
 }
 
 function monthLabel(month) {

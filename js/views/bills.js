@@ -1,10 +1,8 @@
 import { getAll, put, remove, newId } from '../db.js';
 import { formatRupees, formatDateNice } from '../format.js';
-import { mixOn } from '../mix.js';
 import { isoLocal } from '../frequency.js';
 import { isFixed } from '../commitments.js';
 import { activeSpace, commitmentInSpace } from '../business.js';
-import { categoryStyle } from '../category-style.js';
 import { az } from '../list-order.js';
 import { redraw } from '../redraw.js';
 import { askConfirm } from '../dialog.js';
@@ -23,37 +21,7 @@ const todayIso = () => isoLocal(new Date());
 const selected = (a, b) => (a === b ? 'selected' : '');
 const rupeesText = (paise) => (paise ? (paise / 100).toFixed(2).replace(/\.00$/, '') : '');
 
-function rowHtml(r, today) {
-  const { icon: mark, color } = categoryStyle(r.label);
-  const s = billState(r, today);
-  return `<button type="button" class="k-row bill-row" data-id="${r.id}">
-    <span class="k-icon" style="--k-tint:${color}">${mark}</span>
-    <span class="k-row__body"><span class="k-row__title">${escapeHtml(r.label)}</span><span class="k-row__meta bill-meta is-${s.tone}">${escapeHtml(s.text)}</span></span>
-    <span class="k-row__value">${formatRupees(r.amount)}</span>
-  </button>`;
-}
-
-function listHtml(open, paid, today) {
-  const intro = `<p class="muted-note">A payment that is due once: a school fee, a repair, a trip balance, a supplier's invoice. Add it with its date. It is held out of Left to spend in the month it is due, and you are reminded before.</p>`;
-  if (!open.length && !paid.length) return `${intro}<button type="button" class="btn-primary" id="bill-add">Add a bill</button>`;
-  const owed = open.reduce((t, r) => t + r.amount, 0);
-  return `${
-    open.length
-      ? `<div class="totals-card bill-list">
-      <div class="k-row bill-total"><span class="k-row__body"><span class="k-row__title">${open.length} to pay</span></span><span class="k-row__value">${formatRupees(owed)}</span></div>
-      ${open.map((r) => rowHtml(r, today)).join('')}
-    </div>`
-      : intro
-  }
-    <button type="button" class="btn-primary" id="bill-add">Add a bill</button>
-    ${
-      paid.length
-        ? `<details class="section-fold bill-paid"><summary>Paid (${paid.length})</summary><div class="totals-card">${paid.map((r) => rowHtml(r, today)).join('')}</div></details>`
-        : ''
-    }`;
-}
-
-/* 9.0 Mix (the owner's O1 on page 9.13): what is still to pay in the dark top with the next one, each bill a row with Paid beside it
+/* The owner's O1 on page 9.13: what is still to pay in the dark top with the next one, each bill a row with Paid beside it
  * (the same question as the form's Mark as paid), then Add a bill. A row opens its form, as before. */
 function mixList(open, paid, today) {
   const add = '<button type="button" class="mx-step mxq-fill mxq-wide" id="bill-add">Add a bill</button><p class="mxq-sm">A fee, a repair, a trip balance: anything due once.</p>';
@@ -121,7 +89,7 @@ export async function render(container, params) {
     mode = 'list';
     editId = null;
   }
-  container.innerHTML = `<div class="bills">${mode === 'form' ? formHtml(item, accounts) : mixOn() ? mixList(open, paid, today) : listHtml(open, paid, today)}</div>`;
+  container.innerHTML = `<div class="bills">${mode === 'form' ? formHtml(item, accounts) : mixList(open, paid, today)}</div>`;
 
   container.querySelector('#bill-add')?.addEventListener('click', () => {
     editId = null;

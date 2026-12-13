@@ -15,7 +15,7 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 /* ---------------------------------------------------------------- palette */
-html:root[data-style="haven"][data-skin="mix"][data-colour="haven-day"] {
+html:root[data-style][data-skin="mix"][data-colour="haven-day"] {
   --lg-bg: #f7f1e6; --lg-dock: #f7f1e6; --lg-s1: #fffaf0; --lg-s2: #efe5d3; --lg-s3: #fffaf0; --lg-line: rgba(34, 48, 106, 0.11); --lg-line2: rgba(34, 48, 106, 0.2);
   --lg-ink: #22306a; --lg-ink2: #5f5649; --lg-ink3: #5f5649;
   --lg-tide: #22306a; --lg-tide-ink: #f7f1e6; --lg-tide-soft: rgba(34, 48, 106, 0.12);
@@ -26,7 +26,7 @@ html:root[data-style="haven"][data-skin="mix"][data-colour="haven-day"] {
   /* Plan's six kinds of cost (9.4) */
   --mx-g1: #22306a; --mx-g2: #4f6bb0; --mx-g3: #8a5a9e; --mx-g4: #3f7f6a; --mx-g5: #c07a24; --mx-g6: #9c6b4e;
 }
-html:root[data-style="haven"][data-skin="mix"][data-colour="haven-night"] {
+html:root[data-style][data-skin="mix"][data-colour="haven-night"] {
   --lg-bg: #121a3f; --lg-dock: #121a3f; --lg-s1: #19224d; --lg-s2: #1d2756; --lg-s3: #232e62; --lg-line: rgba(243, 234, 216, 0.09); --lg-line2: rgba(243, 234, 216, 0.18);
   --lg-ink: #f3ead8; --lg-ink2: #bdb6cc; --lg-ink3: #aaa3bd;
   --lg-tide: #e9b45c; --lg-tide-ink: #1c1c1e; --lg-tide-soft: rgba(233, 180, 92, 0.16);
@@ -285,8 +285,7 @@ html:root[data-skin="mix"] .mx-pbody .account-block > :is(.bill-line, .bill-payb
 html:root[data-skin="mix"] .mx-wstk { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--lg-ink); font: 600 13px Geist, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------------------------------------------------------------- Plan (mockup C) */
-/* The bar or the flower takes the place of Haven's "This month" box (paid, to pay, kept aside); the tabs and the costs stay. */
-html:root[data-skin="mix"] .mx-plan ~ [data-hv-box] { display: none; }
+/* The bar or the flower sits at the top of Plan with the month's three figures (paid, to pay, kept aside); the tabs and the costs stay. */
 html:root[data-skin="mix"] .mx-plan, html:root[data-skin="mix"] .mx-hist { --e: cubic-bezier(.16, 1, .3, 1); container-type: inline-size; color: var(--lg-ink); margin-bottom: 16px; }
 html:root[data-skin="mix"] [data-view][hidden] { display: none; }
 /* the title line, with the switch the phone keeps (Bar | Flower, Calendar | Bars) */
@@ -435,6 +434,52 @@ html:root[data-skin="mix"] .mx-add .hv-keypad .hv-key { height: 48px; border-rad
 html:root[data-skin="mix"] .mx-add .hv-keypad .hv-key:active { background: var(--mx-acc); color: var(--mx-on-acc); }
 html:root[data-skin="mix"] .mx-add .lg-save { background: var(--mx-acc); color: var(--mx-on-acc); }
 html:root[data-skin="mix"] .mx-addx { margin-top: 6px; color: var(--lg-ink); }
+/* 9.17 (the owner's picks A1 S1 T1 L1 M1, C1; mockups/9.17-add-steps): Add in two steps. Step two is compact, one row per question:
+   the amount with the account and day under it, Where, a Cost drop-down, a Category drop-down, the switches as small buttons, Save.
+   Today's slip belongs to step one. */
+html:root[data-skin="mix"] .mx-add[data-add-step="2"] .mx-addx { display: none; }
+html:root[data-skin="mix"] .hv-addform .hv-addstep2 { gap: 8px; }
+html:root[data-skin="mix"] .add-top { display: flex; align-items: center; gap: 10px; }
+html:root[data-skin="mix"] .add-back { flex: none; width: 44px; height: 44px; }
+html:root[data-skin="mix"] .add-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html:root[data-skin="mix"] .add-sum { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 12px; background: none; color: var(--lg-ink); font: inherit; text-align: left; }
+html:root[data-skin="mix"] .add-sum__amt { flex: none; font: 750 22px/1.1 "Bricolage Grotesque", Geist, sans-serif; letter-spacing: -0.02em; }
+html:root[data-skin="mix"] .add-sum__txt { flex: 1; min-width: 0; }
+html:root[data-skin="mix"] .add-sum__src { display: none; font-size: 12px; font-weight: 700; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .add-sum__line { display: block; font-size: 14px; color: var(--lg-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root[data-skin="mix"] .add-sum > .icon { flex: none; width: 18px; height: 18px; opacity: 0.6; transition: transform 200ms; }
+html:root[data-skin="mix"] .add-sum[aria-expanded="true"] > .icon { transform: rotate(180deg); }
+/* A bank message: no arrow back to a keypad it never needed; the top line is a card saying where it came from (tap it to change) */
+html:root[data-skin="mix"] .mx-add.is-alert .add-back { display: none; }
+html:root[data-skin="mix"] .mx-add.is-alert .add-sum { min-height: 52px; padding: 6px 12px; border: 1.5px solid var(--mx-rule); background: var(--lg-s2); }
+html:root[data-skin="mix"] .mx-add.is-alert .add-sum__src { display: block; }
+html:root[data-skin="mix"] .add-change[hidden] { display: none; }
+/* the day takes the width its date needs (halves cut "13-Dec-2026" at 320); the account takes the rest and ends in "..." if long */
+html:root[data-skin="mix"] .add-change .add-pair { grid-template-columns: minmax(0, 1fr) max-content; }
+html:root[data-skin="mix"] .add-amt-link { justify-self: start; min-height: 44px; }
+html:root[data-skin="mix"] .hv-addstep2 > .k-field,
+html:root[data-skin="mix"] .hv-addstep2 > .field { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 4px 8px; margin: 0; }
+html:root[data-skin="mix"] .hv-addstep2 > .k-field[hidden],
+html:root[data-skin="mix"] .hv-addstep2 > .field[hidden] { display: none; }
+html:root[data-skin="mix"] .hv-addstep2 > .k-field > .k-label,
+html:root[data-skin="mix"] .hv-addstep2 > .field > span:first-child { margin: 0; font-size: 14px; font-weight: 600; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .hv-addstep2 > .k-field > .k-quick[hidden] { display: none; }
+html:root[data-skin="mix"] .hv-addstep2 > .k-field > .k-picker,
+html:root[data-skin="mix"] .hv-addstep2 > .field > .k-picker { grid-column: 2; min-width: 0; min-height: 44px; }
+html:root[data-skin="mix"] .hv-addstep2 .k-picker .k-picker__name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+/* the drop-down's own corner (css/dna.css .k-picker::after) points down here, as a drop-down's does */
+html:root[data-skin="mix"] .hv-addstep2 .k-picker::after { transform: translateY(-2px) rotate(45deg); }
+html:root[data-skin="mix"] .hv-addstep2 .k-picker__mark:empty { display: none; }
+html:root[data-skin="mix"] .hv-addstep2 .k-picker__name.is-empty { color: var(--lg-ink2); font-weight: 500; }
+html:root[data-skin="mix"] .hv-addstep2 .k-picker--select select { min-width: 0; text-overflow: ellipsis; }
+html:root[data-skin="mix"] .add-looks { grid-column: 2; margin: -2px 0 0 2px; font-size: 13px; font-weight: 700; color: var(--lg-amber); }
+html:root[data-skin="mix"] .add-looks[hidden] { display: none; }
+html:root[data-skin="mix"] .add-flags { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root[data-skin="mix"] .add-flags:not(:has(.add-flag:not([hidden]))) { display: none; }
+html:root[data-skin="mix"] .add-flag { flex: 1 1 40%; min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1.5px solid var(--mx-rule); background: none; color: var(--lg-ink); font: 600 15px Geist, sans-serif; transition: background-color .2s, border-color .2s, color .2s; }
+html:root[data-skin="mix"] .add-flag[hidden] { display: none; }
+html:root[data-skin="mix"] .add-flag[aria-pressed="true"] { background: var(--lg-ink); border-color: var(--lg-ink); color: var(--lg-bg); }
+html:root[data-skin="mix"] .add-flagsrc { display: none !important; }
 html:root[data-skin="mix"] .mx-wcard { position: relative; margin-top: 16px; padding: 16px; border-radius: 20px; background: #2e5e4b; color: #fff; }
 html:root[data-skin="mix"] .mx-rowc { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 html:root[data-skin="mix"] .mx-rowc b { display: block; font-size: 16px; }
@@ -523,7 +568,6 @@ html:root[data-skin="mix"] .mxq-list > li:last-child { border-bottom: 1px solid 
 html:root[data-skin="mix"] .mxq-list > li[role="button"] { cursor: pointer; }
 html:root[data-skin="mix"] .mxq-list > li[role="button"]:focus-visible, html:root[data-skin="mix"] .mxq-frow:focus-visible { outline: 2px solid var(--mx-acc); outline-offset: 2px; }
 html:root[data-skin="mix"] .mxq-list.mxq-c > li { grid-template-columns: 26px minmax(0, 1fr) auto; }
-html:root[data-skin="mix"] .mxq-list.mxq-3 > li { grid-template-columns: minmax(0, 1fr) auto 44px; }
 html:root[data-skin="mix"] :is(.mxq, .mxq-sheet) .mx-lnm { font-size: 15px; line-height: 1.25; }
 html:root[data-skin="mix"] :is(.mxq, .mxq-sheet) .mx-lnm small { display: block; font-size: 13px; font-weight: 400; color: var(--lg-ink2); }
 html:root[data-skin="mix"] .mxq-r { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 14px; color: var(--lg-ink2); }
@@ -620,11 +664,6 @@ html:root[data-skin="mix"] .mxs-hold { display: flex; justify-content: space-bet
 html:root[data-skin="mix"] .mxs-hold b { font-size: 26px; letter-spacing: -0.02em; }
 html:root[data-skin="mix"] .biz-mx .mx-rw { margin: 0; }
 html:root[data-skin="mix"] .mxq .mx-lnm small .mxq-warn { color: var(--lg-amber); font-weight: 600; }
-html:root[data-skin="mix"] .mxs-quiet { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-html:root[data-skin="mix"] .mxs-quiet a, html:root[data-skin="mix"] .mxs-quiet > button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--lg-ink); font: inherit; font-weight: 650; font-size: 15px; cursor: pointer; }
-html:root[data-skin="mix"] .mxs-quiet svg { width: 18px; height: 18px; }
-html:root[data-skin="mix"] .mxs-quiet .sort-pick, html:root[data-skin="mix"] .mxs-quiet .lg-dir { min-height: 44px; min-width: 44px; }
-html:root[data-skin="mix"] .mxs-quiet .sort-pick { margin-left: auto; }
 html:root[data-skin="mix"] .biz-plan-mx ~ .section-head .lg-pick select#plan-sort, html:root[data-skin="mix"] .biz-plan-mx ~ .section-head .lg-dir { height: 44px; min-height: 44px; min-width: 44px; margin: -11px 0; }
 html:root[data-skin="mix"] .biz-plan-rows small { text-wrap: pretty; }
 html:root[data-skin="mix"] .mx-spaces { margin-bottom: 12px; }
@@ -736,5 +775,5 @@ html:root[data-skin="mix"] .settings-mx .biz-gst { display: inline-flex; align-i
 html:root[data-skin="mix"] .settings-mx .settings-lock-note { margin: 6px 0 4px; }
 
 /* the spreading and unfolding stand still for people who asked for less motion */
-@media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev) { transition: none; } }
-html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev) { transition: none; }
+@media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev, .add-flag) { transition: none; } }
+html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev, .add-flag) { transition: none; }

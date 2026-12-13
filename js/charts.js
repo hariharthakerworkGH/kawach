@@ -58,37 +58,6 @@ export function committedBar({ must = 0, flex = 0, free = 0, legend = true }) {
     </div>`;
 }
 
-/* --- 06 Where it went -------------------------------------------------
- * Answers: which categories took the money?
- * Top five, longest first, then everything else. Never a pie.
- *   items  [{ name, amount, colour }] colour being a token, e.g. var(--k-cyan)
- *   compact  true on a list screen, where the bar supports the row and
- *            never overpowers it (design.md section 9, Categories).
- */
-export function categoryBars({ items = [], compact = false, top = 5 }) {
-  const real = items.filter((i) => i.amount > 0).sort((a, b) => b.amount - a.amount);
-  if (!real.length) return '';
-  const shown = real.slice(0, top);
-  const rest = real.slice(top);
-  const restTotal = rest.reduce((s, i) => s + i.amount, 0);
-  const rows = [...shown, ...(restTotal ? [{ name: 'Everything else', amount: restTotal, colour: 'var(--k-text-3)' }] : [])];
-  const biggest = rows[0].amount || 1;
-  const total = real.reduce((s, i) => s + i.amount, 0);
-  const label = `Spending by category. ${rows.map((r) => `${r.name} ${formatRupees(r.amount)}`).join(', ')}.`;
-  return `<div class="chart-block cat-bars ${compact ? 'cat-bars-compact' : ''}" role="img" aria-label="${esc(label)}">
-      ${rows
-        .map(
-          (r) => `<div class="cat-bar-row">
-          <span class="cat-bar-name">${esc(r.name)}</span>
-          <span class="cat-bar-track"><i style="width:${((r.amount / biggest) * 100).toFixed(1)}%;background:${r.colour || 'var(--k-positive)'}"></i></span>
-          <span class="cat-bar-value">${formatRupees(r.amount)}</span>
-        </div>`
-        )
-        .join('')}
-      ${compact ? '' : note(`${formatRupees(total)} in all, biggest first.`)}
-    </div>`;
-}
-
 /* --- 07 Money in and out, six months ----------------------------------
  * Answers: is this month normal for me?
  * The one drawing with a legend, because two things are being compared.
@@ -129,25 +98,6 @@ export function inOutBars({ months = [] }) {
     </svg>`;
   return `<div class="chart-block">${drawing}
       <p class="chart-note in-out-legend"><span><i class="key key-in"></i>in</span><span><i class="key key-out"></i>out</span></p>
-    </div>`;
-}
-
-/* --- 12 Runway --------------------------------------------------------
- * Answers: if money stopped coming in, how long would I last?
- * For uneven income - a business, a shop - not for a steady salary.
- */
-export function runwayBar({ covered = 0, needPerMonth = 0, have = 0, max = 6 }) {
-  if (!needPerMonth || covered <= 0) return '';
-  const whole = Math.min(max, Math.floor(covered));
-  const part = Math.min(1, covered - whole);
-  const segments = [];
-  for (let i = 0; i < whole; i += 1) segments.push(`<i style="opacity:${(1 - i * 0.14).toFixed(2)}"></i>`);
-  if (part > 0.05 && whole < max) segments.push(`<i class="runway-part" style="flex:${part.toFixed(2)};opacity:${(1 - whole * 0.14).toFixed(2)}"></i>`);
-  const months = covered >= max ? `${max}+ months` : covered < 1 ? 'under a month' : `${covered.toFixed(1).replace('.0', '')} months`;
-  const label = `${months} of spending is covered by ${formatRupees(have)}, at ${formatRupees(needPerMonth)} a month.`;
-  return `<div class="chart-block">
-      <div class="runway-bar" role="img" aria-label="${esc(label)}">${segments.join('')}</div>
-      ${note(`<b>${months}</b> covered by what you hold, at ${formatRupees(needPerMonth)} a month.`)}
     </div>`;
 }
 

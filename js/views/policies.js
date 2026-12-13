@@ -3,7 +3,6 @@ import { formatRupees, formatDateNice } from '../format.js';
 import { isoLocal, FREQUENCIES, frequencyShort } from '../frequency.js';
 import { isLiveCommitment } from '../commitments.js';
 import { activeSpace, commitmentInSpace } from '../business.js';
-import { categoryStyle } from '../category-style.js';
 import { az, compareText } from '../list-order.js';
 import { redraw } from '../redraw.js';
 import { renewalPlan } from '../renewal-plan.js';
@@ -13,7 +12,6 @@ import { escapeHtml, escapeAttr, sectionHead } from '../ui.js';
 import { KINDS, PREMIUM_EVERY, isPolicy, kindOf, kindLabel, policyDue, policyState, stateLine, stateParts, stateNote, markPaid, fyOf, paidInYear, yearlyPremium, maturitiesAhead, buildPolicy, familySummary, graceDays } from '../policies.js';
 import { shownSlices } from '../renewal-moves.js';
 import { renews } from '../calendar.js';
-import { mixOn } from '../mix.js';
 
 // Policies (5.84): health, life, term and vehicle insurance, typed in once. Each is a fixed cost on Plan (so the
 // budget, the months ahead and the reminders already know it) with the details you need at a hospital or after a
@@ -66,40 +64,7 @@ function facts(r, today, slice) {
   return rows.map(([k, v, tone]) => `<div class="totals-row pol-fact"><span>${k}</span><span class="${tone ? `pol-tone is-${tone}` : ''}">${v}</span></div>`).join('');
 }
 
-function rowHtml(r, today) {
-  const { icon: mark, color } = categoryStyle('insurance');
-  const state = policyState(r, today);
-  const { main, wait } = stateParts(state, r);
-  return `<button type="button" class="k-row pol-row" data-id="${r.id}">
-    <span class="k-icon" style="--k-tint:${color}">${mark}</span>
-    <span class="k-row__body"><span class="k-row__title">${escapeHtml(r.label)}</span><span class="k-row__meta pol-meta is-${stateLine(state, r).tone}">${escapeHtml([kindLabel(r), wait].filter(Boolean).join(' · '))}<br>${escapeHtml(main)}</span></span>
-    <span class="k-row__value">${formatRupees(r.amount)}<span class="muted freq-per-month">${frequencyShort(r.frequency)}</span></span>
-  </button>`;
-}
-
-function listHtml(policies, today) {
-  if (!policies.length) {
-    return `<p class="muted-note">Add your health, life or vehicle insurance once. Kawach keeps the details in one place and tells you before a premium is due.</p>
-      <button type="button" class="btn-primary" id="pol-add">Add a policy</button>`;
-  }
-  const yearly = policies.reduce((t, r) => t + yearlyPremium(r), 0);
-  const coming = maturitiesAhead(policies, today, 60);
-  return `<div class="totals-card pol-list">
-      <div class="k-row pol-total"><span class="k-row__body"><span class="k-row__title">${policies.length} ${policies.length === 1 ? 'policy' : 'policies'}</span></span><span class="k-row__value">${formatRupees(yearly)} a year</span></div>
-      ${policies.map((r) => rowHtml(r, today)).join('')}
-    </div>
-    <button type="button" class="btn-primary" id="pol-add">Add a policy</button>
-    <button type="button" class="btn-tiny btn-block" id="pol-share" style="margin-top:var(--space-xs)">Share a summary for your family</button>
-    ${
-      coming.length
-        ? `${sectionHead('Money coming')}<div class="totals-card">${coming
-            .map((m) => `<div class="k-row"><span class="k-row__body"><span class="k-row__title">${escapeHtml(m.item.label)} pays back</span><span class="k-row__meta">${formatDateNice(m.on)} · counted only when it arrives</span></span><span class="k-row__value">${m.amount ? formatRupees(m.amount) : ''}</span></div>`)
-            .join('')}</div>`
-        : ''
-    }`;
-}
-
-/* 9.0 Mix (the owner's P1 on page 9.13): the year's premiums in the dark top with the next one due, each policy one row (kind and what is
+/* The owner's P1 on page 9.13: the year's premiums in the dark top with the next one due, each policy one row (kind and what is
  * next, the premium on the right), then Add and Share. A row opens the policy's page as before. */
 function mixList(policies, today) {
   if (!policies.length) {
@@ -238,7 +203,7 @@ export async function render(container, params) {
 
   // The month's lines as Plan shows them, worked out over the same renewals, so one policy never reads two figures.
   const slices = shownSlices(recurring.filter((r) => isLiveCommitment(r) && inLane(r) && renews(r)));
-  container.innerHTML = `<div class="pol">${mode === 'detail' ? detailHtml(item, today, slices.get(item.id)) :mode === 'form' ? formHtml(item, accounts, space === 'home') : mixOn() ? mixList(policies, today) : listHtml(policies, today)}</div>`;
+  container.innerHTML = `<div class="pol">${mode === 'detail' ? detailHtml(item, today, slices.get(item.id)) :mode === 'form' ? formHtml(item, accounts, space === 'home') : mixList(policies, today)}</div>`;
 
   container.querySelectorAll('.pol-row').forEach((btn) => {
     const open = () => {

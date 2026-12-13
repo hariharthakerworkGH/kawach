@@ -20,8 +20,6 @@ import { displayName } from './views/transactions.js';
 import { computeFreeToSpend } from './free-to-spend.js';
 import { limitUse, daysToPay, usePct, useBand, payToReport, SAFE_USE } from './card-smarts.js';
 
-export const mixOn = () => document.documentElement.getAttribute('data-skin') === 'mix';
-
 /* ------------------------------------------------------------------ Summary */
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -667,20 +665,23 @@ export function wireMixPlan(root) {
     const t = e.target.closest('.mx-fp');
     if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(t.closest('[data-view]'), t.dataset.i); }
   });
-  // 9.10 F: the month's three figures (Paid, To pay, Kept aside) as one strip that filters the list below. Haven's "This month" box
-  // is hidden under Mix; a tap presses its own key, so the figures and the filter are Haven's, and the strip shows which is on.
-  const keys = [...root.querySelectorAll('[data-hv-box] .hv-sum__keys button[data-f]')];
-  if (!keys.length || plan.querySelector('.mx-pkeys')) return;
-  const DOT = { paid: 'var(--lg-ok)', topay: 'var(--lg-amber)', aside: 'var(--lg-ink)' };
-  const strip = `<div class="mx-pkeys" role="group" aria-label="This month: tap a figure to list only those costs">${keys.map((k) => `<button type="button" data-pf="${escapeAttr(k.dataset.f)}" aria-pressed="false"><span><i style="background:${DOT[k.dataset.f] || 'var(--lg-ink)'}"></i>${escapeHtml(k.querySelector('span')?.textContent.trim() || '')}</span><span class="mx-num">${escapeHtml(k.querySelector('b')?.textContent.trim() || '')}</span></button>`).join('')}</div>`;
+  // 9.10 F: the month's three figures (Paid, To pay, Kept aside) as one strip that filters the list below (tap one again for all).
+  // The figures come from js/views/plan-looks.js havenCommitments, which leaves them on [data-hv-box].
+  const sums = root.querySelector('[data-hv-box]')?.dataset;
+  if (!sums || plan.querySelector('.mx-pkeys')) return;
+  const KEYS = [['paid', 'Paid', 'var(--lg-ok)'], ['topay', 'To pay', 'var(--lg-amber)'], ['aside', 'Kept aside', 'var(--lg-ink)']];
+  const strip = `<div class="mx-pkeys" role="group" aria-label="This month: tap a figure to list only those costs">${KEYS.map(([f, label, dot]) => `<button type="button" data-pf="${f}" aria-pressed="false"><span><i style="background:${dot}"></i>${label}</span><span class="mx-num">${escapeHtml(sums[f] || '')}</span></button>`).join('')}</div>`;
   // the bar shows it over "To spend", as 9.10 drew it; the flower, which says what is left in its centre, under the drawing
   plan.querySelector('[data-view="bar"] .mx-ptot')?.insertAdjacentHTML('beforebegin', strip);
   plan.querySelector('[data-view="flower"]')?.insertAdjacentHTML('beforeend', strip);
   plan.addEventListener('click', (e) => {
     const b = e.target.closest('.mx-pkeys button');
     if (!b) return;
-    keys.find((k) => k.dataset.f === b.dataset.pf)?.click();
-    plan.querySelectorAll('.mx-pkeys button').forEach((x) => x.setAttribute('aria-pressed', String(Boolean(keys.find((k) => k.dataset.f === x.dataset.pf)?.classList.contains('on')))));
+    const f = plan.dataset.filter === b.dataset.pf ? '' : b.dataset.pf;
+    plan.dataset.filter = f;
+    root.querySelectorAll('.hv-clist [data-kind]').forEach((row) => { row.hidden = Boolean(f) && row.dataset.kind !== f; });
+    root.querySelectorAll('.hv-clist [data-g]').forEach((label) => { label.hidden = Boolean(f) && label.dataset.g !== f; });
+    plan.querySelectorAll('.mx-pkeys button').forEach((x) => x.setAttribute('aria-pressed', String(Boolean(f) && x.dataset.pf === f)));
   });
 }
 

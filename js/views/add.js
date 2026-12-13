@@ -1,4 +1,4 @@
-import { sortCommitments, sortAccounts, sortCategories, usageCounts, az } from '../list-order.js';
+import { sortCommitments, sortAccounts, az } from '../list-order.js';
 import { holdFocus } from '../overlay.js';
 import { put, getAll, newId, getSetting } from '../db.js';
 import { icon } from '../icons.js';
@@ -20,7 +20,6 @@ import { brandMark } from '../brand.js';
 import { peopleStanding, personNamed, updatePerson } from '../people.js';
 import { isIncomeCategory } from '../merchant-rules.js';
 import { bestCardFor } from '../rewards.js';
-import { mixOn } from '../mix.js';
 import { mixAdd } from '../mix-money.js';
 import { saveAlert, pendingCount, pendingAlerts, addToInbox, dismissAlert } from '../alert-inbox.js';
 import { isDemo } from '../demo-flag.js';
@@ -160,9 +159,10 @@ export async function render(container, params = {}) {
         </label>
       </div>
 
+      <!-- 9.17 M1: may be left empty; the payment is then named after its cost or category (onSubmit). -->
       <label class="k-field field">
-        <span class="k-label">Merchant</span>
-        <input id="add-desc" class="k-input" type="text" placeholder="e.g. Swiggy, Netflix, Uber" required>
+        <span class="k-label">Where</span>
+        <input id="add-desc" class="k-input" type="text" placeholder="Shop (optional)" autocomplete="off">
       </label>
 
       <!-- One row saying what is chosen. The twenty were the whole problem. -->
@@ -221,7 +221,7 @@ export async function render(container, params = {}) {
               <span class="k-row__body"><span class="k-row__title">Uncategorized</span></span>
               <span class="k-cat-row__tick" aria-hidden="true"></span>
             </button>
-            ${sortCategories(catList, undefined, usageCounts(transactions))
+            ${az(catList, 'name')
               .map(
                 (c) => `<button type="button" class="k-row k-cat-row chip" data-cat="${c.id}" data-business="${isBusinessCategory(c) ? '1' : ''}" data-income="${isIncomeCategory(c) ? '1' : ''}">
                   <span class="k-icon" style="--k-tint:${categoryStyle(c.name).color}">${categoryStyle(c.name).icon}</span>
@@ -247,6 +247,7 @@ export async function render(container, params = {}) {
   let categoryId = null;
   // The bank alert this form was filled from (9.15 F1), until it is saved or skipped.
   let alertItem = null;
+  let stepSeq = 0; // counts step changes, so a late return to step one never undoes one made since (the next SMS opening on step two)
 
   // The two work-cost switches. The checkbox is what the form reads; the
   // button is what you see (the same pattern as "Repeats every month").
@@ -423,10 +424,9 @@ export async function render(container, params = {}) {
   const showPersonMode = () => {
     const person = direction === 'person';
     personBox.hidden = !person;
-    descInput.required = !person;
     descInput.closest('.k-field, .field').hidden = person;
     container.querySelector('#add-cat-open').closest('.k-field').hidden = person;
-    container.querySelector('#add-more-flags').hidden = person;
+    // The cost row steps aside in fitCategories (a cost is only ever for money spent).
     container.querySelector('#add-repeats-toggle').closest('.k-switch-row').hidden = person;
     if (person && repeatsEl.checked) repeatsToggle.click();
     // Money between people moves through a bank far more than a card, so a
@@ -466,8 +466,11 @@ export async function render(container, params = {}) {
   const paintCategory = () => {
     const chosen = container.querySelector('#add-categories .chip.active');
     const name = chosen ? chosen.querySelector('.k-row__title').textContent : 'Uncategorized';
-    catName.textContent = name;
-    catMark.innerHTML = brandMark(name, { category: name, size: 'sm' });
+    // 9.17: nothing chosen yet reads "Choose", quietly, with no icon (saved as it always was, uncategorized)
+    const none = !chosen || !chosen.dataset.cat;
+    catName.textContent = none ? 'Choose' : name;
+    catName.classList.toggle('is-empty', none);
+    catMark.innerHTML = none ? '' : brandMark(name, { category: name, size: 'sm' });
     paintReward();
     // A category chosen lights the row (the Charts style's highlighted row).
     openBtn.classList.toggle('is-chosen', Boolean(chosen && chosen.dataset.cat));
@@ -497,6 +500,8 @@ export async function render(container, params = {}) {
     releaseSheet = holdFocus(sheet, { initial: first });
   };
   const closeSheet = () => {
+    // A category chosen for you (a cost's own) runs this with the list never opened: moving the focus then lit the row for nothing
+    if (sheet.hidden) return;
     releaseSheet();
     sheet.hidden = true;
     const back = lastFocus && lastFocus !== document.body ? lastFocus : openBtn;
@@ -537,11 +542,16 @@ export async function render(container, params = {}) {
   // account, home ones otherwise. A choice that no longer fits is cleared.
   const fitCategories = () => {
     const business = isBusinessAccount(accounts.find((a) => a.id === accountSelect.value));
-    // Commitments are the house's; a business payment never counts towards one.
+    // Commitments are the house's; a business payment never counts towards one. Only money spent pays a cost
+    // (9.17: Received and Lent show no Cost row).
     const commitmentEl = container.querySelector('#add-commitment');
     if (commitmentEl) {
-      commitmentEl.closest('.field').hidden = business;
-      if (business) commitmentEl.value = '';
+      const off = business || direction !== 'debit';
+      commitmentEl.closest('.field').hidden = off;
+      if (off && commitmentEl.value) {
+        commitmentEl.value = '';
+        commitmentEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
     container.querySelectorAll('#add-categories .chip[data-cat]:not([data-cat=""])').forEach((chip) => {
       // Income is for money coming in: not offered for a spend.
@@ -588,9 +598,13 @@ export async function render(container, params = {}) {
     commitmentPick.addEventListener('change', showNextMonthRow);
     commitmentPick.addEventListener('change', () => {
       const commitment = commitments.find((r) => r.id === commitmentPick.value);
-      if (!commitment || !commitment.categoryId || categoryByHand) return;
-      const chip = container.querySelector(`#add-categories .chip[data-cat="${commitment.categoryId}"]`);
-      if (!chip || chip.hidden || commitment.categoryId === categoryId) return;
+      if (!commitment || categoryByHand) return;
+      // 9.17: a cost typed in with no category of its own fills the category of the same name (a "Groceries" cost, Groceries)
+      const named = String(commitment.label || '').trim().toLowerCase();
+      const catId = commitment.categoryId || (categories.find((c) => String(c.name || '').trim().toLowerCase() === named) || {}).id;
+      if (!catId) return;
+      const chip = container.querySelector(`#add-categories .chip[data-cat="${catId}"]`);
+      if (!chip || chip.hidden || catId === categoryId) return;
       followingCommitment = true;
       chip.click();
       followingCommitment = false;
@@ -645,20 +659,20 @@ export async function render(container, params = {}) {
       invalidField(amountInput, 'That amount is too big');
       return;
     }
-    if (descInput.required && !descInput.value.trim()) {
-      invalidField(descInput, 'Say what it was');
-      return;
-    }
     if (direction === 'person') {
       await savePersonMoney(amount);
       return;
     }
+    // 9.17 M1: no shop typed, so it is named after what it was for - its cost, else its category - and History lists it like any other.
+    const chosenCost = commitments.find((r) => r.id === container.querySelector('#add-commitment').value);
+    const chosenCat = categories.find((c) => c.id === categoryId);
+    const name = descInput.value.trim() || (chosenCost && chosenCost.label) || (chosenCat && chosenCat.name) || (direction === 'credit' ? 'Money in' : 'Payment');
 
     const transaction = {
       id: newId(),
       accountId: accountSelect.value,
       date: dateInput.value || today,
-      rawDescription: container.querySelector('#add-desc').value.trim(),
+      rawDescription: name,
       amount,
       direction,
       categoryId,
@@ -734,6 +748,8 @@ export async function render(container, params = {}) {
     savedFeedback(form.querySelector('button[type="submit"]'), params.onSaved);
 
     form.reset();
+    // reset() clears the checkboxes but not the switches drawn for them: a Work cost left lit would say the next payment is one when it is not
+    container.querySelectorAll('.k-switch-row input[type="checkbox"]').forEach((b) => container.querySelector(`#${b.id}-toggle`)?.setAttribute('aria-checked', String(b.checked)));
     repeatOptions.hidden = true;
     freqPreview.hidden = true;
     direction = 'debit';
@@ -745,6 +761,11 @@ export async function render(container, params = {}) {
     container.querySelector('#add-commitment').value = '';
     showWorkRows();
     showNextMonthRow();
+    fitCategories();
+    // Back to the amount once Save's tick has played (saveMorph: 120 ms, then 640 ms); going at once hid the tick with its button
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'still';
+    const seq = stepSeq;
+    setTimeout(() => { if (form.isConnected && stepSeq === seq && !alertItem) goStep(1); }, still ? 20 : 760);
     // Not back into the amount: that raised the keyboard over the very line that says it was saved.
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     // More alerts waiting: back to the list for the next one, once the Save has said it worked.
@@ -810,6 +831,7 @@ export async function render(container, params = {}) {
       container.querySelector('.add-people').prepend(chip);
     }
     pickPerson(null);
+    goStep(1);
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   };
 
@@ -850,7 +872,11 @@ export async function render(container, params = {}) {
     const strip = document.createElement('details');
     strip.className = 'mxr-src';
     strip.innerHTML = `<summary><span>From a bank alert${partlyRead(d) ? ' · <b>partly read, check it</b>' : ''}<span class="mxr-q">${escapeHtml(raw.slice(0, 70))}${raw.length > 70 ? '…' : ''}</span></span><i class="mxq-chev" aria-hidden="true"></i></summary><p>${escapeHtml(raw)}</p>`;
-    (container.querySelector('.hv-addstep') || form).prepend(strip);
+    // 9.17 S1: the message already says how much, so it opens on "what was it for"; the message itself waits behind the top line
+    (container.querySelector('#add-change') || container.querySelector('.hv-addstep') || form).prepend(strip);
+    const sumSrc = container.querySelector('.add-sum__src');
+    if (sumSrc) sumSrc.textContent = partlyRead(d) ? 'From your SMS · check it' : 'From your SMS';
+    goStep(2);
     const waiting = await pendingCount();
     const skip = document.createElement('div');
     skip.className = 'mxr-skip';
@@ -865,41 +891,140 @@ export async function render(container, params = {}) {
       amountInput.value = '';
       amountInput.dispatchEvent(new Event('input', { bubbles: true }));
       dateInput.value = today;
+      goStep(1);
       if (await pendingCount()) toAlerts();
     });
     (container.querySelector('.lg-addbar') || form.querySelector('button[type="submit"]')).after(skip);
     return true;
   };
-  if (mixOn()) {
-    const paste = container.querySelector('#add-paste-sms');
-    if (paste) {
-      // Caught before the shortcut's own "go to Bank alerts" (js/haven-ui.js), which keeps its count of messages waiting.
-      paste.addEventListener('click', async (e) => {
-        e.stopImmediatePropagation();
-        let text = '';
-        if (isDemo()) text = (await import('../demo-data.js')).nextExampleMessage();
-        else {
-          try {
-            text = await navigator.clipboard.readText();
-          } catch {
-            text = '';
-          }
-        }
-        if (!text || !text.trim()) {
-          showToast('Nothing copied to read - paste it on Bank alerts');
-          toAlerts();
-          return;
-        }
-        const before = new Set((await pendingAlerts()).map((a) => a.id));
-        const n = await addToInbox(text, 'paste');
-        const fresh = (await pendingAlerts()).filter((a) => !before.has(a.id));
-        if (fresh.length === 1 && (await takeAlert(fresh[0]))) return;
-        showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
-        toAlerts();
-      }, true);
+  // 9.17 (the owner's picks A1 S1 T1 L1 M1 and C1, mockups/9.17-add-steps): Add asks two things, one screen each - how much (step one:
+  // the amount and Next), then what it was for (step two: where, a Cost drop-down, a Category drop-down, the switches as small buttons,
+  // and Save). Nothing is saved until Save (T1). Every field is still the form's own, so saving, work costs and alerts are unchanged.
+  const stepOne = container.querySelector('.hv-addstep[data-step="1"]');
+  const stepTwo = container.querySelector('.hv-addstep2');
+  const nextBtn = container.querySelector('#hv-next');
+  const sumBtn = container.querySelector('#add-sum');
+  const changeBox = container.querySelector('#add-change');
+  const looksLine = container.querySelector('#add-looks');
+  const costMark = container.querySelector('#add-cost-mark');
+  // The cost put in the box for you because the amount is the same as its own (L1), until you choose another.
+  let guessed = null;
+  const rupees = (v) => `₹${(Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  const paintTop = () => {
+    if (!sumBtn) return;
+    const acc = accounts.find((a) => a.id === accountSelect.value);
+    const word = direction === 'person' ? (way === 'gave' ? 'Gave' : 'Got') : direction === 'credit' ? 'Received' : 'Spent';
+    const d = dateInput.value || today;
+    sumBtn.querySelector('.add-sum__amt').textContent = rupees(amountInput.value);
+    // An alert's card says where it came from on its own line, so its line is only the account and the day
+    sumBtn.querySelector('.add-sum__line').textContent = `${alertItem ? '' : `${word} · `}${acc ? acc.label : 'Cash'} · ${d === today ? 'Today' : formatDateNice(d)}`;
+    const go = nextBtn && nextBtn.querySelector('.go');
+    if (go) go.textContent = parseFloat(amountInput.value) > 0 ? `Next · ${rupees(amountInput.value)}` : 'Next';
+  };
+  const paintCost = () => {
+    const c = commitmentPick && commitments.find((r) => r.id === commitmentPick.value);
+    const cat = c && categories.find((x) => x.id === c.categoryId);
+    if (costMark) costMark.innerHTML = c ? brandMark(cat ? cat.name : c.label, { category: cat ? cat.name : c.label, size: 'sm' }) : '';
+    if (looksLine) looksLine.hidden = !(c && guessed === c.id);
+  };
+  // L1: a spend for exactly what one cost is put in that cost's box, chosen, with "Looks like it" under it. Only when one cost alone has
+  // that amount and nothing was chosen yet; you can change it, and nothing is saved until Save.
+  const guessCost = () => {
+    if (!commitmentPick || commitmentPick.value || direction !== 'debit' || commitmentPick.closest('.field').hidden) return;
+    const amount = paiseFrom(amountInput.value);
+    const offered = new Set([...commitmentPick.options].map((o) => o.value));
+    const same = commitments.filter((r) => r.amount === amount && offered.has(r.id));
+    if (same.length !== 1) return;
+    guessed = same[0].id;
+    commitmentPick.value = guessed;
+    commitmentPick.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  function goStep(n) {
+    if (!stepOne || !stepTwo) return;
+    stepSeq += 1;
+    stepOne.hidden = n !== 1;
+    stepTwo.hidden = n !== 2;
+    form.dataset.hvStep = String(n);
+    container.dataset.addStep = String(n);
+    if (n === 1) guessed = null;
+    if (n === 2) {
+      changeBox.hidden = true;
+      sumBtn.setAttribute('aria-expanded', 'false');
+      guessCost();
+      paintCost();
+      paintTop();
     }
-    if (params.alert && !(await takeAlert(params.alert))) toAlerts();
+    // each step starts at its top: the sheet scrolls, not the page under it
+    for (let el = container; el; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0;
   }
+  if (nextBtn && stepTwo) {
+    nextBtn.addEventListener('click', () => {
+      const amount = paiseFrom(amountInput.value);
+      if (!(amount > 0)) {
+        invalidField(amountInput, 'Enter an amount');
+        return;
+      }
+      if (amount > MAX_PAISE) {
+        invalidField(amountInput, 'That amount is too big');
+        return;
+      }
+      goStep(2);
+    });
+    // Enter on a hardware keyboard moves on rather than saving a payment nobody has said anything about yet
+    amountInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && form.dataset.hvStep === '1') {
+        e.preventDefault();
+        nextBtn.click();
+      }
+    });
+    container.querySelectorAll('#add-back, .add-amt-link').forEach((b) => b.addEventListener('click', () => goStep(1)));
+    // The line under the amount opens what is nearly always left alone: the account and the day (and an alert's own message).
+    sumBtn.addEventListener('click', () => {
+      const open = changeBox.hidden;
+      changeBox.hidden = !open;
+      sumBtn.setAttribute('aria-expanded', String(open));
+    });
+    amountInput.addEventListener('input', paintTop);
+    accountSelect.addEventListener('change', paintTop);
+    dateInput.addEventListener('change', paintTop);
+    container.querySelectorAll('.dir-btn, .way-btn').forEach((b) => b.addEventListener('click', paintTop));
+    if (commitmentPick) {
+      commitmentPick.addEventListener('change', () => {
+        if (commitmentPick.value !== guessed) guessed = null;
+        paintCost();
+      });
+    }
+    paintTop();
+  }
+
+  const paste = container.querySelector('#add-paste-sms');
+  if (paste) {
+    // Caught before the shortcut's own "go to Bank alerts" (js/haven-ui.js), which keeps its count of messages waiting.
+    paste.addEventListener('click', async (e) => {
+      e.stopImmediatePropagation();
+      let text = '';
+      if (isDemo()) text = (await import('../demo-data.js')).nextExampleMessage();
+      else {
+        try {
+          text = await navigator.clipboard.readText();
+        } catch {
+          text = '';
+        }
+      }
+      if (!text || !text.trim()) {
+        showToast('Nothing copied to read - paste it on Bank alerts');
+        toAlerts();
+        return;
+      }
+      const before = new Set((await pendingAlerts()).map((a) => a.id));
+      const n = await addToInbox(text, 'paste');
+      const fresh = (await pendingAlerts()).filter((a) => !before.has(a.id));
+      if (fresh.length === 1 && (await takeAlert(fresh[0]))) return;
+      showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
+      toAlerts();
+    }, true);
+  }
+  if (params.alert && !(await takeAlert(params.alert))) toAlerts();
 
   // Opened from a person on Accounts ("Got it back", "Paid it back"): the
   // person, the way and what is owed are filled in, to check and save.
@@ -1036,33 +1161,68 @@ function havenArrangeAdd(container) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   keypadLife(pad, input, wrap);
-  // One sheet (the Ledger mockup): the ways in on top, which way the money went, the amount, the categories used lately, the keypad, and one
-  // row at the foot: "Details" opens everything else (merchant, account, date, the category list, repeats, work costs), Save saves.
+  // 9.17 (the owner's picks, mockups/9.17-add-steps): two steps. One: the ways in, which way the money went, the amount, the keypad and
+  // Next. Two, compact, one row per question: the amount with the account and day under it (tap to change them), Where, a Cost drop-down
+  // (every cost, A to Z), a Category drop-down, the switches as small buttons, and Save. The elements move; ids and listeners stay the form's.
   const person = container.querySelector('#add-person');
   const submit = form.querySelector('button[type="submit"]');
   const field = (id) => container.querySelector(`#${id}`).closest('.k-field, .field, .k-switch-row');
   const catField = container.querySelector('#add-cat-open').closest('.k-field');
   const desc = field('add-desc'), acct = field('add-account'), date = field('add-date');
+  const cost = field('add-commitment');
   const pair = document.createElement('div');
   pair.className = 'add-pair';
   pair.append(acct, date);
-  const rest = [...form.children].filter((n) => ![hero, person, submit, toggle].includes(n) && ![desc, acct, date, catField].some((f) => n === f || n.contains(f)));
-  const fold = document.createElement('div');
-  fold.className = 'hv-fold';
-  fold.id = 'hv-details';
-  const inner = document.createElement('div');
-  const more = document.createElement('div');
-  more.className = 'hv-stack';
-  more.style.padding = '2px 0 4px';
-  more.append(...(person ? [person] : []), desc, catField, pair, ...rest);
-  inner.append(more);
-  fold.append(inner);
-  const det = document.createElement('button');
-  det.type = 'button';
-  det.className = 'lg-btn s lg-details';
-  det.setAttribute('data-hv-fold', 'hv-details');
-  det.setAttribute('aria-expanded', 'false');
-  det.innerHTML = `Details ${icon('chevdown')}`;
+  // Cost: the commitment list, out from under More. Left empty the app still works it out from the words or the amount, as it always has.
+  cost.querySelector('span').textContent = 'Cost';
+  const costSel = cost.querySelector('select');
+  costSel.classList.add('k-select');
+  costSel.options[0].textContent = 'App decides';
+  const costBox = document.createElement('div');
+  costBox.className = 'k-picker k-picker--select';
+  costBox.innerHTML = '<span class="k-picker__mark" id="add-cost-mark"></span>';
+  costSel.replaceWith(costBox);
+  costBox.append(costSel);
+  cost.insertAdjacentHTML('beforeend', '<small class="add-looks" id="add-looks" hidden>Looks like it: same amount</small>');
+  // Category: the one row that opens every category, A to Z, drawn as a drop-down; the chips used lately are not on screen any more.
+  quick.hidden = true;
+  // The switches (work cost, paid back, next month, repeats) as small buttons in one row. Each presses its own switch and follows it:
+  // shown only when its switch is, lit when it is on.
+  const FLAGS = { 'add-reimb': 'Work cost', 'add-settle': 'Employer paid back', 'add-shareback': 'Someone paid back', 'add-nextmonth': 'For next month', 'add-repeats': 'Repeats' };
+  const flags = document.createElement('div');
+  flags.className = 'add-flags';
+  const flagRows = Object.entries(FLAGS).map(([id, label]) => {
+    const row = field(id);
+    const tg = container.querySelector(`#${id}-toggle`);
+    row.classList.add('add-flagsrc');
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'add-flag';
+    chip.dataset.for = id;
+    chip.textContent = label;
+    const sync = () => {
+      chip.hidden = row.hidden || tg.disabled;
+      chip.setAttribute('aria-pressed', String(tg.getAttribute('aria-checked') === 'true'));
+    };
+    chip.addEventListener('click', () => tg.click());
+    new MutationObserver(sync).observe(row, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(sync).observe(tg, { attributes: true, attributeFilter: ['aria-checked', 'disabled'] });
+    sync();
+    flags.append(chip);
+    return row;
+  });
+  const moreFlags = container.querySelector('#add-more-flags');
+  const rest = [...form.children].filter((n) => ![hero, person, submit, toggle, moreFlags].includes(n) && ![desc, acct, date, catField, cost, ...flagRows].some((f) => n === f || n.contains(f)));
+  moreFlags.remove();
+  const top = document.createElement('div');
+  top.className = 'add-top';
+  top.innerHTML = `<button type="button" class="hv-round add-back" id="add-back" aria-label="Back to the amount"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><button type="button" class="add-sum" id="add-sum" aria-expanded="false" aria-controls="add-change"><b class="add-sum__amt"></b><span class="add-sum__txt"><small class="add-sum__src">From your SMS</small><span class="add-sum__line"></span></span>${icon('chevdown')}</button>`;
+  const change = document.createElement('div');
+  change.className = 'add-change hv-stack';
+  change.id = 'add-change';
+  change.hidden = true;
+  change.innerHTML = '<button type="button" class="lg-linkbtn add-amt-link">Change the amount</button>';
+  change.prepend(pair);
   // Save is a label and a small circle with a tick that turns while it works; the label carries the amount.
   submit.className = 'hv-btn full lg-save';
   submit.innerHTML = '<span class="lbl"><span class="go">Save</span></span><span class="nest"><span class="hv-ic">' + icon('tick') + '</span></span>';
@@ -1087,22 +1247,35 @@ function havenArrangeAdd(container) {
   });
   const bar = document.createElement('div');
   bar.className = 'lg-addbar';
-  bar.append(det, submit);
-  // A typed card reward, said once under the chips (js/rewards.js); hidden until a category is chosen and another card beats the account.
+  bar.append(submit);
+  // A typed card reward, said once under the category (js/rewards.js); hidden until a category is chosen and another card beats the account.
   const reward = document.createElement('div');
   reward.className = 'hv-reward';
   reward.id = 'add-reward';
   reward.hidden = true;
   reward.setAttribute('aria-live', 'polite');
   reward.innerHTML = '<p class="hv-reward__line"></p><button type="button" class="k-btn k-btn--secondary hv-reward__use"></button>';
-  one.append(ways, toggle, wrap.closest('.amount-field') || wrap, quick, reward, pad, fold, bar);
+  // Step one ends in Next (js/views/add.js render: goStep checks the amount first).
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.id = 'hv-next';
+  next.className = 'hv-btn full lg-save lg-next';
+  next.innerHTML = '<span class="lbl"><span class="go">Next</span></span>';
+  one.append(ways, toggle, wrap.closest('.amount-field') || wrap, pad, next);
+  const two = document.createElement('div');
+  two.className = 'hv-addstep hv-addstep2 hv-stack';
+  two.dataset.step = '2';
+  two.hidden = true;
+  two.append(top, change, ...(person ? [person] : []), desc, cost, catField, reward, flags, ...flagRows, ...rest, bar);
   markWaiting(ways);
   hero.replaceWith(one);
+  one.after(two);
   form.classList.add('hv-addform');
   form.classList.add('hv-stack');
   form.dataset.hvStep = '1';
+  container.dataset.addStep = '1';
   saying();
   wireHaven(container);
-  // Mix (js/mix-money.js, the owner's E): Left on top, the pad's 00, "Add ₹X", today's slip and the next card bill under the form.
-  if (mixOn()) mixAdd(container);
+  // js/mix-money.js, the owner's E: Left on top, the pad's 00, "Add ₹X", today's slip and the next card bill under the form.
+  mixAdd(container);
 }

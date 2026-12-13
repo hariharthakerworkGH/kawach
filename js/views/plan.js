@@ -4,7 +4,7 @@ import { planTop, havenCommitments } from './plan-looks.js';
 import { openAddSheet, moreFields, paidFromField, wirePeriod, validResetDay } from './plan-add.js';
 import { wireHaven } from '../haven-ui.js';
 import { paidOut, setDueDot } from '../haven-motion.js';
-import { mixOn, mixPlan, wireMixPlan } from '../mix.js';
+import { mixPlan, wireMixPlan } from '../mix.js';
 import { icon } from '../icons.js';
 import { formatRupees, ordinal, formatDateNice, formatMonthYear } from '../format.js';
 import { detectRecurring } from '../recurring.js';
@@ -245,7 +245,6 @@ export async function render(container) {
       ? flag(`${monthWord(shortMonth.key)} is ${formatRupees(-shortMonth.free)} short`, `Fixed costs and saving come to ${formatRupees(shortMonth.costs + (figures.keep || 0))} against ${formatRupees(shortMonth.costs + (figures.keep || 0) + shortMonth.free)} coming in.${shortMonth.renewals.length ? ` ${escapeHtml(shortMonth.renewals[0].label)} ${formatRupees(shortMonth.renewals[0].amount)} is due.` : ''}`, `plan-short-${shortMonth.key}`, -shortMonth.free)
       : '');
   container.innerHTML = `
-    <button type="button" class="plan-coach" id="plan-coach"><span class="plan-coach__ic">${icon('coach')}</span><span class="plan-coach__t"><b>Coach</b><small>Can I afford this?</small></span><span class="plan-coach__go">${icon('forward')}</span></button>
     ${overFlag}
     ${
       inBusiness
@@ -494,9 +493,9 @@ export async function render(container) {
     container._plLayer = (e) => showLayer(e.detail);
     container.addEventListener('plan-layer', container._plLayer);
   }
-  // 9.0 Mix, a business (the owner's 9.16 P1): what it is committed to each month as the dark top, with what comes next, and each fixed
+  // A business (the owner's 9.16 P1): what it is committed to each month as the dark top, with what comes next, and each fixed
   // cost saying paid or due this month (business.js businessSpace: the same paid amounts the business's Summary shows).
-  if (inBusiness && mixOn() && fixed.length && !container.querySelector('.biz-plan-mx')) {
+  if (inBusiness && fixed.length && !container.querySelector('.biz-plan-mx')) {
     const b = businessSpace(transactions, accounts, recurring, categories, space, todayIso);
     const total = b.fixed.reduce((s, f) => s + f.amount, 0);
     const dayOf = new Map(fixed.map((f) => [f.id, f.dayOfMonth || 0]));
@@ -541,7 +540,6 @@ export async function render(container) {
       });
     });
   }
-  container.querySelector('#plan-coach')?.addEventListener('click', () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'coach' } })));
   // The ✕ on a notice: remember it as dismissed at its current size, then take it off the screen (no redraw: scroll and open sections stay).
   container.querySelectorAll('[data-flag-x]').forEach((btn) => btn.addEventListener('click', () => {
     const el = btn.closest('.plan-flag');
@@ -1350,9 +1348,9 @@ function havenArrange(container, figures, todayIso, skipped, kindOf) {
   else monthWrap.classList.add('hv-month-extra');
   if (!keepWrap) oldMonthHead?.remove();
   container.prepend(...ordered);
-  // Mix (js/mix.js, only on a phone that unlocked it): the month's plan as a bar or a flower of the costs by kind, in the place of
-  // the "This month" box, which css/mix.css hides under it. The notices stay above it and the tabs below.
-  if (mixOn() && figures && month && !container.querySelector('.mx-plan')) {
+  // js/mix.js: the month's plan as a bar or a flower of the costs by kind, in the place of the "This month" box, which css/mix.css
+  // hides under it. The notices stay above it and the tabs below.
+  if (figures && month && !container.querySelector('.mx-plan')) {
     month.insertAdjacentHTML('beforebegin', mixPlan(figures, new Date(`${todayIso}T12:00`).toLocaleDateString('en-GB', { month: 'long' }), kindOf));
     wireMixPlan(container);
   }
@@ -1376,7 +1374,7 @@ function layerPlan(container, counts) {
     const n = kids[i];
     const head = n.classList.contains('section-head') ? n.querySelector('h3')?.textContent.trim() : null;
     let l = 'costs';
-    if (n.matches('.plan-flag, .hv-note-wrap, .mx-plan, [data-hv-box], .plan-month, .hv-month-extra, #plan-coach') || head === 'This month') l = null;
+    if (n.matches('.plan-flag, .hv-note-wrap, .mx-plan, [data-hv-box], .plan-month, .hv-month-extra') || head === 'This month') l = null;
     else if (n.matches('.pl-top, .hero, .plan-sums, .plan-meter, .hv-plan-forecast, #budget-form, .budget-card') || head === 'Category budgets') l = 'budget';
     else if (n.matches('.plan-goals')) l = 'goals';
     else if (head) l = layers.get(kids[i + 1]) || 'costs';

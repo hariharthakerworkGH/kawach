@@ -1,13 +1,12 @@
 /* Haven's life, second part (5.60): what the owner chose in motion lab 3. Looking back (rewind the month, the Sunday card,
  * the month as a patch of colour, the month told in cards, small badges), doing things more easily (the amount in words,
- * keys that feel good, a limit to try by dragging the water, a payment that stamps in, a category that trembles) and the
- * world around the shield (a row that opens into itself, a shield that sleeps when there is nothing yet).
+ * keys that feel good, a payment that stamps in, a category that trembles) and a row that opens into itself. The limit
+ * tried by dragging the water and the sleeping shield went in 9.0.1: they lived in Summary's own top, hidden under Mix.
  * The pieces of data come on the Summary's own markup (data-life, data-recap, data-story, data-weather, ...), drawn in
- * js/views/summary-looks.js; nothing here reads the database except the daily limit it saves.
+ * js/views/summary-looks.js; nothing here reads or writes the database.
  * Same three levels as js/haven-motion.js (alive, calm, still); a phone set to reduce motion is always still. */
 import { live, alive, sparks, store, clamp } from './haven-motion.js';
 import { escapeHtml as esc } from './ui.js';
-import { setSetting } from './db.js';
 import { matchCategoryForDescription } from './merchant-rules.js';
 import { tideSvg } from './views/summary-looks.js';
 
@@ -15,7 +14,6 @@ const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const SOFT = 'cubic-bezier(.22,1,.36,1)';
 const rs = (paise) => `₹${Math.round(Math.abs(paise) / 100).toLocaleString('en-IN')}`;
 const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
-const surfaceOf = (lvl) => 12 + (1 - lvl) * 77;
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const dayName = (iso) => DAYS[new Date(`${iso}T12:00`).getDay()];
@@ -40,77 +38,6 @@ export function rupeeWords(n) {
   if (re) parts.push(`${hu || th || lk || cr ? 'and ' : ''}${two(re)}`);
   const s = parts.join(' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-/* ---- the vault's own level and figure, set from outside ------------------------------------------------------ */
-function setLevel(vault, lvl, ms) {
-  const tide = vault.querySelector('.tide');
-  const water = tide?.querySelector('.water');
-  if (!water) return;
-  water.style.transition = ms ? `transform ${ms}ms var(--hv-spring-soft)` : 'none';
-  water.style.setProperty('--lvl', clamp(lvl, 0, 1).toFixed(3));
-  const t = tide.querySelector('.tilt');
-  if (t) t.dataset.sy = surfaceOf(clamp(lvl, 0, 1)).toFixed(1);
-}
-
-/* ---- a limit to try, by dragging the water -------------------------------------------------------------------- */
-function whatIf(vault) {
-  const tide = vault.querySelector('.tide');
-  const L = parse(vault.dataset.life);
-  const status = vault.querySelector('[data-status]');
-  if (!tide || !L || !(L.perDay > 0) || tide.dataset.wired) return;
-  tide.dataset.wired = '1';
-  tide.style.touchAction = 'none';
-  tide.classList.add('no-swipe');
-  const base = L.perDay;
-  const lvl0 = Number(tide.style.getPropertyValue('--lvl')) || 0.5;
-  const original = status.innerHTML;
-  const STEP = 10000; // ₹100
-  let y0 = null;
-  let timer = 0;
-  let cur = base;
-  let keep = vault.querySelector('.hv-keepcap');
-  const days = Math.max(1, L.daysLeft || 1);
-  const draw = (val) => {
-    cur = val;
-    setLevel(vault, clamp(lvl0 * (val / base), 0.05, 0.95), 40);
-    status.innerHTML = val === base ? original : `<b>${rs(val)}</b> a day instead of ${rs(base)} · ${val < base ? `${rs((base - val) * days)} kept by the end of the month` : `${rs((val - base) * days)} more in all`}`;
-    if (!keep) {
-      keep = document.createElement('button');
-      keep.type = 'button';
-      keep.className = 'hv-keepcap';
-      keep.textContent = 'Keep this limit';
-      status.after(keep);
-      keep.addEventListener('click', async () => {
-        await setSetting('dailyCap', cur);
-        keep.remove();
-        keep = null;
-        sparks(vault.querySelector('.tide'), 4, 900);
-        window.dispatchEvent(new Event('hv-refresh'));
-      });
-    }
-    keep.hidden = val === base;
-  };
-  tide.addEventListener('pointerdown', (e) => { y0 = e.clientY; clearTimeout(timer); try { tide.setPointerCapture(e.pointerId); } catch { /* none */ } });
-  tide.addEventListener('pointermove', (e) => {
-    if (y0 == null) return;
-    const d = (y0 - e.clientY) / 130;
-    if (Math.abs(d) < 0.04) return;
-    draw(Math.max(STEP, Math.round((base * (1 + d * 1.2)) / STEP) * STEP));
-  });
-  const up = () => {
-    if (y0 == null) return;
-    y0 = null;
-    if (cur !== base) timer = setTimeout(() => { draw(base); setLevel(vault, lvl0, 700); if (keep) keep.hidden = true; }, 900);
-  };
-  tide.addEventListener('pointerup', up);
-  tide.addEventListener('pointercancel', up);
-  // A limit kept earlier can be let go of.
-  vault.querySelector('[data-cap]')?.addEventListener('click', async (e) => {
-    if (!e.target.closest('b')) return;
-    await setSetting('dailyCap', 0);
-    window.dispatchEvent(new Event('hv-refresh'));
-  });
 }
 
 /* ---- the Sunday card ---------------------------------------------------------------------------------------- */
@@ -364,32 +291,6 @@ function trembleLoop() {
   }, 20000);
 }
 
-/* ---- a shield that sleeps when there is nothing yet ------------------------------------------------------------------- */
-let zzz = 0;
-function sleeping(vault) {
-  clearInterval(zzz);
-  const tide = vault?.querySelector('.tide');
-  if (!tide) return;
-  const asleep = vault.hasAttribute('data-sleeping');
-  if (!asleep) {
-    if (store.get('kawach-slept') === '1') {
-      store.set('kawach-slept', '0');
-      if (live()) tide.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18) rotate(-4deg)', offset: 0.4 }, { transform: 'scale(.97) rotate(2deg)', offset: 0.7 }, { transform: 'none' }], { duration: 700, delay: 400, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    }
-    return;
-  }
-  store.set('kawach-slept', '1');
-  if (!alive()) return;
-  zzz = setInterval(() => {
-    if (!tide.isConnected || document.hidden) { clearInterval(zzz); return; }
-    const z = document.createElement('i');
-    z.className = 'hv-z';
-    z.textContent = 'z';
-    tide.append(z);
-    z.animate([{ transform: 'translate(0,0) scale(.6)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'translate(26px,-34px) scale(1.2)', opacity: 0 }], { duration: 2400 }).onfinish = () => z.remove();
-  }, 1100);
-}
-
 /* ---- the Add keypad: the amount in words, and keys that feel good ------------------------------------------------------- */
 export function keypadLife(pad, input, wrap) {
   const words = document.createElement('div');
@@ -491,16 +392,11 @@ export function filingSwipe(container, { find, needs, nameOf, apply, fallback = 
 /* ---- the lot, for a screen that has just been drawn ---------------------------------------------------------------------- */
 export function lifeDraw(scope) {
   const vault = scope.querySelector?.('[data-hv-summary] .hv-vault') || scope.querySelector?.('.hv-vault');
+  // Summary's own top is hidden under Mix (9.0), so nothing is animated inside it; what it carries feeds what shows elsewhere.
   if (vault) {
-    whatIf(vault);
     insights(scope, vault);
     calendar(scope, vault);
     setTimeout(() => { sundayCard(vault); story(vault); }, 2200);
-    if (vault.querySelector('.hv-medal.is-new') && live()) {
-      const b = vault.querySelector('.hv-medal.is-new');
-      b.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: SOFT });
-    }
-    sleeping(vault);
   }
   stamp(scope);
   morph(scope);

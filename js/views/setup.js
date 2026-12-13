@@ -11,7 +11,6 @@ import { az, azWords } from '../list-order.js';
 import { playTour } from '../tour.js';
 import { incomeType, isVariableIncome, businesses, addBusiness } from '../business.js';
 import { escapeHtml } from '../ui.js';
-import { mixOn } from '../mix.js';
 import { pickOne } from '../mix-sheet.js';
 
 // First-run setup: a few short steps so a new user isn't left facing empty
@@ -20,10 +19,8 @@ import { pickOne } from '../mix-sheet.js';
 //
 // Opens by itself only for someone with nothing set up yet - see needsSetup.
 
-const HAVEN_STEPS = ['welcome', 'income', 'bank', 'cards', 'commitments', 'done'];
-// 9.0 Mix (the owner's 9.16 D2): three steps, bank accounts and cards on one with a switch between them
-const MIX_STEPS = ['welcome', 'income', 'accounts', 'commitments', 'done'];
-const steps = () => (mixOn() ? MIX_STEPS : HAVEN_STEPS);
+// The owner's 9.16 D2: three steps, bank accounts and cards on one with a switch between them
+const STEPS = ['welcome', 'income', 'accounts', 'commitments', 'done'];
 // which kind the accounts step is adding, kept across its redraws
 let addKind = 'bank';
 // Bank names as the statement readers write them, so an import recognises
@@ -42,7 +39,7 @@ export function keep() {
 
 // The phone's back button goes back a step, the same as the Back button.
 export function onBack() {
-  if (!shownIn || !shownIn.isConnected || step === 0 || steps()[step] === 'done') return false;
+  if (!shownIn || !shownIn.isConnected || step === 0 || STEPS[step] === 'done') return false;
   step -= 1;
   render(shownIn).then(() => window.scrollTo(0, 0));
   return true;
@@ -73,57 +70,21 @@ export async function render(container, params = {}) {
   const banks = accounts.filter((a) => a.type === 'bank');
   const cards = accounts.filter((a) => a.type === 'card');
   const commitments = recurring.filter(isFixed);
-  if (step >= steps().length) step = steps().length - 1;
-  const name = steps()[step];
-  if (mixOn()) {
-    // no tab bar until the app is set up: the steps are the whole screen (js/app.js takes the mark off when another screen shows)
-    document.documentElement.classList.toggle('setup-nodock', name !== 'done');
-    container.innerHTML = `<div class="setup mxq setup-mx">${
-      {
-        welcome: mixWelcome,
-        income: () => mixIncome(kind, bizList, income, salaryDay, keep),
-        accounts: () => mixAccounts([...banks, ...cards], kind, bizList.length > 0),
-        commitments: () => mixCosts(commitments, [...banks, ...cards]),
-        done: mixDone,
-      }[name]()
-    }</div>`;
-    wire(container, name, { accounts, commitments });
-    wireMix(container);
-    return;
-  }
-
-  container.innerHTML = `
-    <div class="setup">
-      ${name === 'welcome' || name === 'done' ? '' : `<p class="setup-progress">Step ${step} of ${HAVEN_STEPS.length - 2}</p>`}
-      ${
-        {
-          welcome: welcomeStep,
-          income: () => incomeStep(kind, bizList, income, salaryDay, keep),
-          bank: () => accountStep('bank', banks, kind, bizList.length > 0),
-          cards: () => accountStep('card', cards, kind, bizList.length > 0),
-          commitments: () => commitmentsStep(commitments, [...banks, ...cards]),
-          done: doneStep,
-        }[name]()
-      }
-    </div>
-  `;
+  if (step >= STEPS.length) step = STEPS.length - 1;
+  const name = STEPS[step];
+  // no tab bar until the app is set up: the steps are the whole screen (js/app.js takes the mark off when another screen shows)
+  document.documentElement.classList.toggle('setup-nodock', name !== 'done');
+  container.innerHTML = `<div class="setup mxq setup-mx">${
+    {
+      welcome: mixWelcome,
+      income: () => mixIncome(kind, bizList, income, salaryDay, keep),
+      accounts: () => mixAccounts([...banks, ...cards], kind, bizList.length > 0),
+      commitments: () => mixCosts(commitments, [...banks, ...cards]),
+      done: mixDone,
+    }[name]()
+  }</div>`;
   wire(container, name, { accounts, commitments });
-}
-
-function welcomeStep() {
-  return `
-    <h2 class="setup-title">Know what you can spend</h2>
-    <p class="setup-lead">Your income, minus fixed payments and savings, checked against every spend.</p>
-    <ul class="setup-points">
-      <li>${icon('lock')} Everything stays on this phone.</li>
-      <li>${icon('key')} Sync is optional, and encrypted with a passphrase only you know.</li>
-      <li>${icon('ban')} No ads, no tracking, no bank logins.</li>
-    </ul>
-    <p class="setup-note">A tracking tool, not financial advice.</p>
-    <button type="button" class="btn-primary" data-go="next">Get started</button>
-    <button type="button" class="btn-secondary btn-block" id="setup-tour">Watch the tour</button>
-    <button type="button" class="btn-tiny btn-block setup-skip" data-go="finish">Skip - I'll set it up myself</button>
-  `;
+  wireMix(container);
 }
 
 // How money comes in decides what the rest of the app plans on, and the
@@ -135,152 +96,6 @@ const KINDS = [
   { id: 'pension', icon: 'clock', title: 'Pension', sub: 'A fixed amount each month', amount: 'Monthly pension', day: true },
   { id: 'household', icon: 'home', title: 'Household money', sub: 'Given to you for the house', amount: 'Household money each month', day: true },
 ];
-
-function incomeStep(kind, bizList, income, salaryDay, keep) {
-  const chosen = KINDS.find((k) => k.id === kind) || KINDS[0];
-  return `
-    <h2 class="setup-title">How does money come in?</h2>
-    <div class="income-kinds" role="radiogroup">
-      ${KINDS.map(
-        (k) => `<label class="income-kind">
-          <input type="radio" name="income-kind" value="${k.id}" ${k.id === chosen.id ? 'checked' : ''}>
-          ${icon(k.icon)}
-          <span>${k.title}<br><span class="muted-note">${k.sub}</span></span>
-        </label>`
-      ).join('')}
-    </div>
-    <label class="switch-row setup-side" id="setup-side-row" ${chosen.id === 'business' ? 'hidden' : ''}>
-      <span>I also run a business</span>
-      <input type="checkbox" role="switch" class="switch" id="setup-side" ${bizList.length ? 'checked' : ''}>
-    </label>
-    <label class="field" id="setup-biz-field" ${chosen.id === 'business' || bizList.length ? '' : 'hidden'}>
-      <span>Business name</span>
-      <input type="text" id="setup-biz-name" value="${escapeHtml(bizList[0]?.name || '')}" placeholder="Shop, tiffin, tuition">
-    </label>
-    <label class="field">
-      <span id="setup-income-label">${chosen.amount}</span>
-      <input type="number" id="setup-income" inputmode="decimal" min="0" step="1" value="${income != null ? Math.round(income / 100) : ''}" placeholder="60000">
-    </label>
-    <label class="field" id="setup-day-field" ${chosen.day ? '' : 'hidden'}>
-      <span>Day it arrives</span>
-      <select id="setup-salary-day">
-        ${Array.from({ length: 31 }, (_, i) => i + 1)
-          .map((d) => `<option value="${d}" ${d === (salaryDay || 31) ? 'selected' : ''}>${d === 31 ? 'Last day of the month' : d}</option>`)
-          .join('')}
-      </select>
-    </label>
-    <p class="muted-note setup-field-note" id="setup-business-note" ${isVariableIncome(chosen.id) ? '' : 'hidden'}>After 3 months, Kawach plans on your lowest month.</p>
-    <label class="field">
-      <span>Keep in the bank each month</span>
-      <input type="number" id="setup-keep" inputmode="decimal" min="0" step="1" value="${Math.round((keep ?? DEFAULT_KEEP_IN_BANK) / 100)}">
-    </label>
-    ${nav()}
-  `;
-}
-
-function accountStep(type, list, kind, side) {
-  const isCard = type === 'card';
-  // Anyone with a business marks which accounts are the business's: its
-  // money, and what it spends, are kept apart from the house.
-  const business = kind === 'business' || side;
-  return `
-    <h2 class="setup-title">${isCard ? 'Your credit cards' : business ? 'Your bank accounts' : 'Your bank account'}</h2>
-    ${isCard ? '<p class="setup-lead">Each card\'s billing cycle is read from its first statement.</p>' : business ? `<p class="setup-lead">${kind === 'business' ? "The business's current account, and your own savings account." : "Your own account, and the business's."}</p>` : ''}
-    ${
-      list.length
-        ? `<div class="totals-card">${list
-            .map(
-              (a) => `<div class="attention-row"><span>${escapeHtml(a.label)}${a.business ? ' <span class="business-pill">Business</span>' : ''}<br><span class="muted-note">${escapeHtml(a.issuer || '')}${a.last4 ? ` ••${escapeHtml(a.last4)}` : ''}</span></span><button type="button" class="icon-btn setup-remove-account" data-id="${a.id}" aria-label="Remove">${icon('close')}</button></div>`
-            )
-            .join('')}</div>`
-        : ''
-    }
-    <form class="totals-card" id="setup-account-form">
-      <label class="field">
-        <span>Name</span>
-        <input type="text" id="setup-account-name" placeholder="${isCard ? 'Rewards card' : business ? 'Shop current account' : 'Salary account'}" required>
-      </label>
-      <label class="field">
-        <span>Bank</span>
-        <select id="setup-account-bank">${azWords(BANKS.filter((b) => isCard || !CARD_ONLY.has(b))).map((b) => `<option>${b}</option>`).join('')}</select>
-      </label>
-      <label class="field">
-        <span>Last 4 digits</span>
-        <input type="text" id="setup-account-last4" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="1234">
-      </label>
-      ${
-        business
-          ? `<label class="checkbox-row">
-              <input type="checkbox" id="setup-account-business" ${kind === 'business' && !isCard && !list.some((a) => a.business) ? 'checked' : ''}>
-              <span>For the business</span>
-            </label>`
-          : ''
-      }
-      <button type="submit" class="btn-secondary btn-block">Add ${isCard ? 'card' : 'account'}</button>
-    </form>
-    ${nav(list.length ? 'Next' : 'Skip')}
-  `;
-}
-
-function commitmentsStep(commitments, payers) {
-  return `
-    <h2 class="setup-title">Fixed monthly commitments</h2>
-    <p class="setup-lead">Rent, EMIs, subscriptions. Add the big ones now.</p>
-    ${
-      commitments.length
-        ? `<div class="totals-card">${commitments
-            .map((c) => `<div class="totals-row"><span>${escapeHtml(c.label)}</span><span class="out">${formatCurrency(c.amount)}</span></div>`)
-            .join('')}</div>`
-        : ''
-    }
-    <form class="totals-card" id="setup-commitment-form">
-      <label class="field">
-        <span>Name</span>
-        <input type="text" id="setup-commitment-name" placeholder="e.g. Home loan EMI" required>
-      </label>
-      <label class="field">
-        <span>Amount each month</span>
-        <input type="number" id="setup-commitment-amount" inputmode="decimal" min="1" step="1" required>
-      </label>
-      <label class="field">
-        <span>Paid from</span>
-        <select id="setup-commitment-payer">
-          <option value="">Bank account</option>
-          ${az(payers.filter((a) => a.type === 'card')).map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join('')}
-          <option value="cash">Cash</option>
-        </select>
-      </label>
-      <label class="checkbox-row">
-        <input type="checkbox" id="setup-commitment-spread">
-        <span>Goes out bit by bit (ATM cash, tiffin)</span>
-      </label>
-      <button type="submit" class="btn-secondary btn-block">Add commitment</button>
-    </form>
-    ${nav(commitments.length ? 'Next' : 'Skip')}
-  `;
-}
-
-function doneStep() {
-  return `
-    <h2 class="setup-title">All set</h2>
-    <p class="setup-lead">Now bring in what you've spent.</p>
-    <div class="setup-actions">
-      <button type="button" class="btn-primary" data-open="import">Import a statement</button>
-      <button type="button" class="btn-secondary btn-block" data-open="inbox">Paste a bank SMS</button>
-      <button type="button" class="btn-secondary btn-block" data-open="settings">Set up sync or backup</button>
-      <button type="button" class="btn-tiny btn-block" data-open="summary">Go to Summary</button>
-    </div>
-  `;
-}
-
-function nav(nextLabel = 'Next') {
-  return `
-    <div class="setup-nav">
-      <button type="button" class="btn-tiny" data-go="back">Back</button>
-      <button type="button" class="btn-primary" data-go="next">${nextLabel}</button>
-    </div>
-  `;
-}
 
 function wire(container, name, { accounts }) {
   const again = () => redraw(container, () => render(container));
@@ -294,8 +109,8 @@ function wire(container, name, { accounts }) {
         return;
       }
       if (btn.dataset.go === 'next' && name === 'income') await saveIncome(container);
-      step = Math.max(0, Math.min(steps().length - 1, step + (btn.dataset.go === 'back' ? -1 : 1)));
-      if (steps()[step] === 'done') await setSetting('setupDone', true);
+      step = Math.max(0, Math.min(STEPS.length - 1, step + (btn.dataset.go === 'back' ? -1 : 1)));
+      if (STEPS[step] === 'done') await setSetting('setupDone', true);
       // A new step starts at its top, unlike a redraw of the same step.
       await render(container);
       window.scrollTo(0, 0);
@@ -331,7 +146,7 @@ function wire(container, name, { accounts }) {
   if (accountForm) {
     accountForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const type = name === 'cards' || (name === 'accounts' && addKind === 'card') ? 'card' : 'bank';
+      const type = addKind === 'card' ? 'card' : 'bank';
       // Mix starts with no bank chosen (the first A to Z was being saved by mistake): Add asks for it first
       let bank = container.querySelector('#setup-account-bank').value;
       if (!bank) bank = await chooseBank(container);
@@ -392,7 +207,7 @@ function wire(container, name, { accounts }) {
   }
 }
 
-/* ---- 9.0 Mix: the first start as drawn on page 9.16 (D2). The fields keep Haven's ids, so wire() and saveIncome() save them the same way;
+/* ---- The first start as drawn on page 9.16 (D2). wire() and saveIncome() find the fields by id;
  * a choice made in a sheet writes into a hidden field beside its row. ---- */
 const CHEV = '<i class="mxq-chev" aria-hidden="true"></i>';
 const mixStep = (n, title) =>

@@ -162,13 +162,3 @@ function showResult(report) {
     if (a === 'save') { const url = URL.createObjectURL(file()); const l = document.createElement('a'); l.href = url; l.download = file().name; l.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
   });
 }
-
-// A quiet row under the version in Settings (it is for fixing: speed and taps only, no money).
-export function wireRecordRow(container) {
-  if (container.querySelector('.hv-recrow') || !container.querySelector('#version-line')) return;
-  const row = document.createElement('div');
-  row.className = 'hv-recrow';
-  row.innerHTML = '<span>Record a run <small>for fixing: speed and taps only, no money</small></span><button type="button" class="hv-recrow__go">Start</button>';
-  container.querySelector('#version-line').after(row);
-  row.querySelector('button').addEventListener('click', () => { startRecording(); document.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'summary' } })); });
-}

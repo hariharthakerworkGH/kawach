@@ -15,7 +15,7 @@ import { formatCurrency, formatDateNice, formatRupees, formatMonthYear } from '.
 import { cardBillDue, bankBalance, isPutAway } from '../account-metrics.js';
 import { getGoals, goalProgress } from '../goals.js';
 import { computeFreeToSpend } from '../free-to-spend.js';
-import { runwayBar, radialMeter, allocationRing } from '../charts.js';
+import { radialMeter, allocationRing } from '../charts.js';
 import { detectRecurring, nextDueDate } from '../recurring.js';
 import { detectAnomalies } from '../anomalies.js';
 import { categoryStyle } from '../category-style.js';
@@ -39,10 +39,10 @@ import { incomeWords, isVariableIncome, businesses, activeSpace, setCurrentSpace
 import { taxDates, renews, renewalsAhead, renewalAfter } from '../calendar.js';
 import { isPolicy, markPaid } from '../policies.js';
 import { settleBills } from '../bills.js';
-import { escapeHtml, escapeAttr, sectionHead, pill, hero, panel, arrivalNow, monthSwap } from '../ui.js';
+import { escapeHtml, escapeAttr, sectionHead, pill, panel, arrivalNow, monthSwap } from '../ui.js';
 import { lateBack, reminderText, shareReminder } from '../people.js';
 import { cashSide, spendMoves, isCardBill } from '../transfers.js';
-import { mixOn, mixSummary, wireMixSummary } from '../mix.js';
+import { mixSummary, wireMixSummary } from '../mix.js';
 import { mixMoneySummary } from '../mix-money.js';
 
 let currentRange = 'this-month';
@@ -260,11 +260,9 @@ async function renderBusinessDashboard(container) {
   // A shop's income is uneven, so it gets the question a salary never asks:
   // if nothing came in, how long would it last?
   const runway = businessRunway(transactions, accounts, space, today);
-  const line = breakdownLine;
   const month = new Date().toLocaleDateString('en-IN', { month: 'long' });
   const go = (view, extra = '') => `data-go="${view}" ${extra}`;
-  const hasAccounts = b.accountIds.length > 0;
-  if (mixOn() && hasAccounts) {
+  if (b.accountIds.length) {
     dashboardEl.innerHTML = mixBusiness(b, runway, transactions, today, month, taxDates(today, { business: true, gst: (list.find((x) => x.id === space) || {}).gst }));
     dashboardEl.querySelectorAll('[data-go]').forEach((btn) => {
       const open = () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: btn.dataset.go, ...(btn.dataset.go === 'transactions' ? { filter: 'uncategorized' } : {}) } }));
@@ -278,36 +276,9 @@ async function renderBusinessDashboard(container) {
     });
     return;
   }
+  // No account of the business yet: what to add first, then its fixed costs and dates.
   dashboardEl.innerHTML = `
-    ${
-      hasAccounts
-        ? hero({
-            label: 'Left this month',
-            period: month,
-            amount: formatRupees(b.left),
-            negative: b.left < 0,
-            level: b.left < 0 ? 'over' : 'ok',
-            figures: [
-              { label: 'In', value: formatRupees(b.moneyIn) },
-              { label: 'Out', value: formatRupees(b.moneyOut) },
-            ],
-            // The one drawing this screen gets: how long the shop would last.
-            chart: runway ? runwayBar(runway) : '',
-            status: b.fixedDue ? `${formatRupees(b.fixedDue)} of fixed costs still to pay` : '',
-            extra: `<details class="fts-breakdown">
-              <summary>How it's worked out</summary>
-              ${panel(`
-                ${line('Money in', b.moneyIn, '+')}
-                ${line('Money out', b.moneyOut, '-')}
-                ${b.sentHome ? line('Sent home', b.sentHome, '-') : ''}
-                ${b.fixedDue ? line('Fixed costs still to pay', b.fixedDue, '-') : ''}
-                <div class="totals-row net"><span>Left this month</span><span>${formatRupees(b.left)}</span></div>`)}
-            </details>`,
-          })
-        : panel(
-            `<p class="muted-note">Add ${escapeHtml(list.find((x) => x.id === space)?.name || 'the business')}'s bank account to see its month.</p><button type="button" class="btn-primary" ${go('accounts')}>Add its account</button>`
-          )
-    }
+    ${panel(`<p class="muted-note">Add ${escapeHtml(list.find((x) => x.id === space)?.name || 'the business')}'s bank account to see its month.</p><button type="button" class="btn-primary" ${go('accounts')}>Add its account</button>`)}
     ${sectionHead('Fixed costs')}
     ${
       b.fixed.length
@@ -426,14 +397,6 @@ async function havenMore(fts, transactions, months, thisKey, categories = []) {
       const p = goalProgress(g, saved, today);
       return { label: g.name, saved, target: g.target, monthly: p.monthly, done: p.done, byName: formatMonthYear(`${g.by}-01`) };
     });
-    // A salary is money in to a bank account of at least half the usual, in the last three days, not yet celebrated.
-    const income = fts.monthlyIncome || 0;
-    const since = isoLocal(new Date(Date.now() - 3 * 86400000));
-    const seen = (() => { try { return localStorage.getItem('kawach-salary-seen'); } catch { return null; } })();
-    const hit = income > 0 && transactions
-      .filter((t) => t.direction === 'credit' && !t.isTransfer && !t.personId && !t.isSettlement && t.date >= since && t.amount >= income / 2 && (accounts.find((a) => a.id === t.accountId) || {}).type === 'bank')
-      .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-    if (hit && hit.id !== seen) out.salary = { id: hit.id, amount: hit.amount };
     // Last month, by the same days: the running total, for the faint line on the chart.
     const prev = months[months.indexOf(thisKey) - 1];
     let was = null;
@@ -522,10 +485,10 @@ async function renderDashboard(container) {
     const done = await withSlices(await computeFreeToSpend(endOfMonthNoon(viewMonth)));
     dashboardEl.innerHTML = `${renderSpendingLimit(done, { past, nav: monthNav(viewMonth, months) })}
       <button type="button" class="btn-secondary btn-block" id="sum-month-payments">See ${past.name}'s payments</button>`;
-    if (mixOn()) (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(done, [], [], { past: true }));
+    (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(done, [], [], { past: true }));
     wireMonthNav();
     wireCharts(dashboardEl);
-    if (mixOn()) wireMixSummary(dashboardEl, done, { past: true });
+    wireMixSummary(dashboardEl, done, { past: true });
     dashboardEl.querySelector('#sum-month-payments').addEventListener('click', () => {
       container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', month: past.key } }));
     });
@@ -574,16 +537,16 @@ async function renderDashboard(container) {
     </details>`,
     install,
   ].join('');
-  // The Mix look (js/mix.js, only on a phone that unlocked it) puts its own top first; css/mix.css hides Haven's hero under it.
-  if (mixOn()) (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(fts, transactions, accountList));
+  // js/mix.js puts its own top first; css/mix.css hides Haven's hero under it.
+  (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(fts, transactions, accountList));
   wireSetup(dashboardEl, container);
 
   wireMonthNav();
   wireCharts(dashboardEl);
   wireHaven(dashboardEl);
-  if (mixOn()) wireMixSummary(dashboardEl, fts);
-  // Mix: the bank line with what stayed in it from last month's set-aside (Q1), and money coming back to you (T).
-  if (mixOn()) mixMoneySummary(dashboardEl, fts, transactions, accountList);
+  wireMixSummary(dashboardEl, fts);
+  // The bank line with what stayed in it from last month's set-aside (Q1), and money coming back to you (T).
+  mixMoneySummary(dashboardEl, fts, transactions, accountList);
 
   // The set-aside figure opens the list that explains it, rather than being
   // a number with nowhere to go.

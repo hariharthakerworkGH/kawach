@@ -22,7 +22,7 @@ export const STEPS = [
     view: 'add',
     target: '.amount-field',
     ask: true,
-    say: 'Put in a coffee for 120 rupees, then press Add.',
+    say: 'Put in a coffee for 120 rupees, press Next, then Add.',
     sub: 'Then you will see what it did.',
     done: (s) => s.saved,
     doneView: 'summary',
@@ -58,16 +58,16 @@ export const STEPS = [
     ask: true,
     say: 'Banks send messages. Press "Try an example message".',
     sub: 'Watch Kawach read it and fill in the payment.',
-    // Mix's inbox opens the example straight in Add, with the message on top.
+    // Mix's inbox opens the example straight in Add's second step (9.1): the amount and "From your SMS" on top, the message behind a tap.
     done: () => Boolean(document.querySelector('.mx-add.is-alert, .alert-card')),
     doneView: 'add',
-    doneTarget: '.mx-add .mxr-src',
+    doneTarget: '.mx-add #add-sum',
     doneSay: 'It read the amount, the shop and the day.',
     doneSub: 'You only check it and press Save.',
   },
   {
     view: 'coach',
-    target: 'details[data-q] > summary, .coach-q',
+    target: 'details[data-q] > summary',
     ask: true,
     say: 'Ask a question. Try "Can I afford this?"',
     sub: 'Kawach answers from the money you have left.',

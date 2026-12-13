@@ -156,10 +156,10 @@ export function havenCommitments(tracker, { order = new Map(), dayOf = () => nul
   const toPay = unpaid.reduce((s, t) => s + (t.status === 'part' ? Math.max(0, t.left) : t.amount), 0);
   // Summary's own Kept back rule, not a second copy: an untracked or skipped set-aside is left out of both, or the screens differ by its amount.
   const kept = keptBack({ tracker });
-  const key = (f, cls, label, v) => `<button type="button" data-f="${f}"><span><i class="${cls}"></i>${label}</span><b class="hv-amt">${money(v)}</b></button>`;
-  const seg = (v, cls) => (v > 0 ? `<i class="${cls}" style="flex:${v}"></i>` : '');
+  // The month's three figures, as data only: js/mix.js draws them as the strip that filters the list (9.0.1; until then a whole
+  // "This month" box was built here and hidden under Mix). It also marks where Mix's top goes, and is left out when all three are nothing.
   const box = paid + toPay + kept > 0
-    ? `<div class="hv-screen lg-monthbox" data-hv-box><div class="lg-card hv-sum"><div class="lg-month__h"><h2>This month</h2><span>tap a figure to filter</span></div><div class="hv-sum__bar" role="img" aria-label="Paid ${money(paid)}, to pay ${money(toPay)}, kept aside ${money(kept)}">${seg(paid, 'a')}${seg(toPay, 'b')}${seg(kept, 'c')}</div><div class="hv-sum__keys">${key('paid', 'a', 'Paid', paid)}${key('topay', 'b', 'To pay', toPay)}${key('aside', 'c', 'Kept aside', kept)}</div></div></div>`
+    ? `<div data-hv-box hidden data-paid="${escapeHtml(money(paid))}" data-topay="${escapeHtml(money(toPay))}" data-aside="${escapeHtml(money(kept))}"></div>`
     : '';
   // What is still to do comes first (bills not yet paid, then what is set aside and being used), what is finished comes last.
   const list = `<div class="lg-card lg-clist hv-clist">${unpaid.map(bill).join('')}${progress.length ? `<div class="hv-clabel" data-g="aside">Set aside this month</div>${asideRows}` : ''}${done.length ? `<div class="hv-clabel" data-g="paid">Paid and skipped</div>${done.map(bill).join('')}` : ''}</div>`;

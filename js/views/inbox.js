@@ -14,10 +14,9 @@ import { cardStandings, whatItPaid } from '../card-standing.js';
 import { isoLocal } from '../frequency.js';
 import { looksLikeCardPayment } from '../transfers.js';
 import { redraw } from '../redraw.js';
-import { escapeHtml, escapeAttr, sectionHead, invalidField, slidingPill } from '../ui.js';
+import { escapeHtml, escapeAttr, invalidField, slidingPill } from '../ui.js';
 import { MAX_PAISE } from '../records.js';
 import { isInstalled, isIPhone } from '../install.js';
-import { mixOn } from '../mix.js';
 import { icon } from '../icons.js';
 
 // Why Kawach may be missing from the phone's Share list, said for this phone (4 Nov 2026: "sharing from Messages doesn't work").
@@ -97,42 +96,7 @@ export async function render(container, params = {}) {
   // on that root, not on the shared view container - otherwise every re-render
   // would stack another handler (saving an alert twice) and the handlers would
   // keep firing on whatever screen is shown next.
-  if (mixOn()) container.innerHTML = mixInbox(params, ready, advice);
-  else container.innerHTML = `<div class="inbox-root">
-    ${params.fromShare === 0 ? '<p class="share-advice" id="share-empty">Nothing new came through Share. It may already be in the list, or the message had no text. Copy the message and tap <strong>Paste from clipboard</strong> below.</p>' : ''}
-    ${
-      drafts.length
-        ? `<div class="inbox-head">
-            <span>${drafts.length} alert${drafts.length === 1 ? '' : 's'} to check</span>
-            ${ready.length > 1 ? `<button type="button" class="btn-tiny primary" id="inbox-save-all">Save ${ready.length} ready</button>` : ''}
-          </div>
-          ${drafts.map(draftTemplate).join('')}`
-        : `<p class="import-intro">No alerts waiting. Nothing counts until you tap Save.</p>`
-    }
-
-    ${sectionHead('Paste an alert')}
-    <div class="totals-card">
-      <button type="button" class="btn-secondary btn-block" id="inbox-paste">${isDemo() ? 'Try an example message' : 'Paste from clipboard'}</button>
-      <label class="field" style="margin-top:var(--space-sm)">
-        <span>Or paste it here</span>
-        <textarea id="inbox-text" rows="4" spellcheck="false" autocomplete="off" placeholder="Spent Rs.329 On HDFC Bank Card 4321 At SWIGGY…"></textarea>
-      </label>
-      <button type="button" class="btn-tiny" id="inbox-read">Read it</button>
-    </div>
-
-    <details class="section-fold" ${advice.ok ? '' : 'open'}>
-    <summary>Share straight from Messages</summary>
-    <div class="totals-card">
-    ${advice.ok ? '' : `<p class="share-advice">${advice.text}</p>`}
-    <ol class="setup-steps">
-      <li>In Messages, long-press the bank SMS.</li>
-      <li>Tap <strong>Share</strong> - if you don't see it, it's in the <strong>⋮</strong> menu.</li>
-      <li>Pick <strong>Kawach</strong>. The app opens here with the alert ready to check.</li>
-    </ol>
-    <p class="muted-note">Emails: select the text in Gmail, Share, Kawach. Not in the list? Reinstall the app from Chrome's menu.</p>
-    </div>
-    </details>
-  </div>`;
+  container.innerHTML = mixInbox(params, ready, advice);
 
   container.querySelectorAll('.al-direction').forEach(slidingPill);
   wire(container.querySelector('.inbox-root'), container);
@@ -593,9 +557,9 @@ async function ingest(text, refresh) {
   const known = new Set(drafts.map((d) => d.item.id));
   const n = await addToInbox(text, 'paste');
   await refresh();
-  // 9.15 P1: in Mix one plain message read from the clipboard opens in Add at once, filled in, to check and save
+  // 9.15 P1: one plain message read from the clipboard opens in Add at once, filled in, to check and save
   const fresh = drafts.filter((d) => !known.has(d.item.id));
-  if (mixOn() && fresh.length === 1 && opensInAdd(fresh[0])) {
+  if (fresh.length === 1 && opensInAdd(fresh[0])) {
     document.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'add', alert: fresh[0].item } }));
     return;
   }

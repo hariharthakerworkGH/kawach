@@ -1,12 +1,9 @@
 import { formatDateNice, formatRupees } from '../format.js';
 import { paiseFrom } from '../records.js';
-import { icon } from '../icons.js';
 import { isoLocal } from '../frequency.js';
 import { categoryStyle } from '../category-style.js';
 import { financialSnapshot, affordability, savingsPlan, whereToCut, observations } from '../planner.js';
-import { redraw } from '../redraw.js';
-import { escapeHtml, sectionHead, emptyState, shapeLike } from '../ui.js';
-import { mixOn } from '../mix.js';
+import { escapeHtml, shapeLike } from '../ui.js';
 
 // The planning screen: you pick a question, it answers with your own numbers.
 //
@@ -15,7 +12,6 @@ import { mixOn } from '../mix.js';
 // offline, costs nothing, and never sends your spending anywhere.
 
 let openQuestion = null;
-let lastAnswer = null;
 
 export async function render(container) {
   // The snapshot's "left to spend" is the same month figure the Summary leads
@@ -26,107 +22,18 @@ export async function render(container) {
   // "Can I afford this?" spreads what's left over the days until the statement.
   const cash = { ...snapshot, daysLeft: snapshot.cycle.free != null ? snapshot.cycle.daysToClose : snapshot.daysLeft };
 
-  if (mixOn()) {
-    container.innerHTML = mixCoach(snapshot, notes);
-    container.querySelectorAll('[data-go]').forEach((btn) => btn.addEventListener('click', () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: btn.dataset.go } }))));
-    // one question open at a time, as before; which one is remembered for the next visit
-    container.querySelectorAll('details[data-q]').forEach((d) =>
-      d.addEventListener('toggle', () => {
-        if (d.open) {
-          openQuestion = d.dataset.q;
-          container.querySelectorAll('details[data-q]').forEach((o) => { if (o !== d) o.open = false; });
-        } else if (openQuestion === d.dataset.q) openQuestion = null;
-      })
-    );
-    wirePanel(container, snapshot, cash);
-    return;
-  }
-
-  container.classList.add('k', 'k-coach');
-  container.innerHTML = `
-    ${heroTemplate(snapshot)}
-
-    ${sectionHead('Ask about your money')}
-    ${hub()}
-    <div class="coach-questions">
-      ${questionBtn('afford', icon('wallet'), 'Can I afford this?')}
-      ${questionBtn('goal', icon('flag'), 'Help me save for something')}
-      ${questionBtn('cut', icon('down'), "Where's it going wrong?")}
-    </div>
-    <div id="coach-panel">${panelTemplate(snapshot)}</div>
-
-    ${
-      notes.length
-        ? `${sectionHead('Noticed')}
-           ${noteTemplate(notes[0])}
-           ${
-             notes.length > 1
-               ? `<details class="section-fold"><summary>More noticed <span class="muted">${notes.length - 1}</span></summary>${notes
-                   .slice(1)
-                   .map((n) => noteTemplate(n))
-                   .join('')}</details>`
-               : ''
-           }`
-        : ''
-    }
-
-  `;
-
-  container.querySelectorAll('[data-go]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: btn.dataset.go } }));
-    });
-  });
-
-  container.querySelectorAll('.coach-q').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      openQuestion = openQuestion === btn.dataset.q ? null : btn.dataset.q;
-      lastAnswer = null;
-      redraw(container, () => render(container));
-    });
-  });
-
+  container.innerHTML = mixCoach(snapshot, notes);
+  container.querySelectorAll('[data-go]').forEach((btn) => btn.addEventListener('click', () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: btn.dataset.go } }))));
+  // one question open at a time; which one is remembered for the next visit
+  container.querySelectorAll('details[data-q]').forEach((d) =>
+    d.addEventListener('toggle', () => {
+      if (d.open) {
+        openQuestion = d.dataset.q;
+        container.querySelectorAll('details[data-q]').forEach((o) => { if (o !== d) o.open = false; });
+      } else if (openQuestion === d.dataset.q) openQuestion = null;
+    })
+  );
   wirePanel(container, snapshot, cash);
-}
-
-// The forecast: at the pace your cards have been used this cycle, where does
-// what's left end up by the statement day?
-function heroTemplate(snapshot) {
-  const c = snapshot.cycle;
-  if (c.free == null || !c.salary.setUp) {
-    return emptyState({
-      what: 'Nothing to work from yet.',
-      why: 'With your income and what goes out each month, Kawach can tell you whether this month fits.',
-      action: { label: 'Set it up on Plan', go: 'plan' },
-    });
-  }
-
-  // Too few days into the month to judge a pace: say so instead of stretching one day's spending over the whole month.
-  const early = !c.paceKnown;
-  const pace = early ? 0 : c.pace;
-  const projected = pace * c.daysToClose;
-  const leftAtEnd = c.free - projected;
-  const over = !early && leftAtEnd < 0;
-  return coachTop({
-    left: pace === 0 ? '-' : formatRupees(leftAtEnd),
-    over,
-    // The pace runs to the end of the spending month (cycleKey, the calendar month), not a card's statement day.
-    by: formatDateNice(c.cycleKey || c.windowEnd),
-    pace: early ? 'Too early' : `${formatRupees(pace)}/day`,
-    safe: `${formatRupees(Math.max(0, c.perDay))}/day`,
-    days: `${c.daysToClose}`,
-    share: early ? 0 : c.free > 0 ? Math.min(1, projected / c.free) : 1,
-    uses: early ? 'Needs a few days of spending' : `${formatRupees(projected)} of ${formatRupees(Math.max(0, c.free))}`,
-  });
-}
-
-function questionBtn(id, icon, label) {
-  const open = openQuestion === id;
-  return `<button type="button" class="k-row coach-q ${open ? 'active' : ''}" data-q="${id}" aria-expanded="${open}">
-      <span class="k-icon coach-q-icon" style="--k-tint:var(--k-accent)">${icon}</span>
-      <span class="k-row__body"><span class="k-row__title">${label}</span></span>
-      <span class="coach-q__chev" aria-hidden="true"></span>
-    </button>`;
 }
 
 function panelTemplate(s) {
@@ -141,7 +48,7 @@ function panelTemplate(s) {
           </div>
         </label>
         <button type="button" class="btn-primary" id="afford-go">Work it out</button>
-        <div id="afford-answer">${lastAnswer === 'afford' ? '' : ''}</div>
+        <div id="afford-answer"></div>
       </div>`;
   }
 
@@ -244,23 +151,6 @@ function affordAnswer(s, a) {
       }</p>
     </div>
   `;
-}
-
-// Kawach's mark in two rings that draw once as the screen arrives, and then
-// sit still: the answers below are worked out here, on the phone.
-function hub() {
-  return `<div class="coach-hub" aria-hidden="true">
-      <svg viewBox="0 0 150 150">
-        <circle class="coach-hub__track" cx="75" cy="75" r="70"/>
-        <circle class="coach-hub__arc coach-hub__arc--outer" cx="75" cy="75" r="70" pathLength="100" transform="rotate(-90 75 75)"/>
-        <circle class="coach-hub__arc coach-hub__arc--inner" cx="75" cy="75" r="60" pathLength="100" transform="rotate(90 75 75)"/>
-        <g transform="translate(40 37) scale(0.7)">
-          <path class="coach-hub__shield" d="M50 12L80 22V48C80 68 67 82 50 89C33 82 20 68 20 48V22Z"/>
-          <path class="coach-hub__rupee" d="M38 34h24M38 45h24M44 34c11 0 11 20 0 20h-5l17 17"/>
-        </g>
-      </svg>
-    </div>
-    <p class="coach-hub__note">Worked out on your phone</p>`;
 }
 
 // How much of what is left the purchase would take: amber when it is tight,
@@ -402,29 +292,8 @@ function cutList(cuts) {
     </div>`;
 }
 
-// The tone is the planner's own, not a judgement made here.
-function noteTone(tone) {
-  if (tone === 'warn') return 'k-context--attention';
-  if (tone === 'good') return 'k-context--calm';
-  return '';
-}
-
-function noteTemplate(n) {
-  const mark = icon(n.tone === 'warn' ? 'alert' : n.tone === 'good' ? 'check' : 'info');
-  return `
-    <div class="k-context coach-note ${noteTone(n.tone)} coach-note-${n.tone}">
-      <span class="k-context__mark coach-note-icon">${mark}</span>
-      <span class="k-context__body">
-        <span class="k-context__k">${escapeHtml(n.title)}</span>
-        <p class="k-context__note">${escapeHtml(n.body)}</p>
-      </span>
-    </div>
-  `;
-}
-
-
-/* 9.0 Mix (the owner's C1 on page 9.13): the pace in the dark top, the three questions as one-line drops that open to their own boxes,
- * and what Coach noticed as rows. The figures and answers are the ones the Haven screen shows (heroTemplate, panelTemplate). */
+/* The owner's C1 on page 9.13: the pace in the dark top, the three questions as one-line drops that open to their own boxes, and what
+ * Coach noticed as rows. Too few days into the month to judge a pace: it says so instead of stretching one day over the month. */
 function mixCoach(snapshot, notes) {
   const c = snapshot.cycle;
   let top;
@@ -454,17 +323,4 @@ function mixCoach(snapshot, notes) {
     <div>${ask('afford', 'Can I afford this?')}${ask('goal', 'Help me save for something')}${ask('cut', "Where's it going wrong?")}</div>
     ${notes.length ? `<h4 class="mx-sh">Noticed</h4><ul class="mxq-list">${notes.map((n) => `<li><span class="mx-lnm">${escapeHtml(n.title)}<small${n.tone === 'warn' ? ' class="mxq-warn"' : ''}>${escapeHtml(n.body)}</small></span></li>`).join('')}</ul>` : ''}
   </div>`;
-}
-
-/* Coach's top: left at this pace and by when, your pace and the safe amount a day, the days left, and how much of what is left this
- * pace would use. */
-function coachTop(f) {
-  const pct = `${Math.round(f.share * 100)}%`;
-  const neg = f.over ? ' is-negative' : '';
-  return `<section class="tl-hero ct-top${neg}">
-      <div class="tl-top"><span class="tl-k">Left at this pace</span><span class="tl-period">by ${f.by}</span></div>
-      <div class="tl-big">${f.left}</div>
-      <div class="tl-stats"><div><span class="tl-k">Your pace</span><b>${f.pace}</b></div><div><span class="tl-k">Safe</span><b>${f.safe}</b></div><div><span class="tl-k">Days left</span><b>${f.days}</b></div></div>
-      <div class="tl-prog"><i class="${f.over ? 'bad' : ''}" style="width:${pct}"></i><span><span>At this pace</span><span>${f.uses}</span></span></div>
-      </section>`;
 }

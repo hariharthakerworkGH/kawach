@@ -14,7 +14,7 @@ import { lgIco } from './summary-looks.js';
 // The month stepper is drawn in the header (js/haven-ui.js moves it there once the screen is on show); until then it is in the screen.
 const navEl = (container, selector) => container.querySelector(selector) || document.querySelector(`.app-header ${selector}`);
 import { ringSlices, ringHtml, wireRing } from '../haven-ring.js';
-import { mixOn, mixHistoryFigures, mixHistory, wireMixHistory } from '../mix.js';
+import { mixHistoryFigures, mixHistory, wireMixHistory } from '../mix.js';
 import { categoryIcon } from '../category-icons.js';
 import { isSplit, categorySlices, needsCategory, splitTotal } from '../splits.js';
 import { showToast } from '../toast.js';
@@ -339,12 +339,12 @@ export async function render(container, params = {}) {
 
   drawMixTop();
 
-  // Mix (js/mix.js, only on a phone that unlocked it): the month shown, day by day against its daily amount, above the ring, as a
-  // calendar or as bars. It follows History's own month arrows. The month's figures take a moment, so the list is drawn first and
-  // the top fills a space kept for it (css/mix.css).
+  // js/mix.js: the month shown, day by day against its daily amount, above the ring, as a calendar or as bars. It follows
+  // History's own month arrows. The month's figures take a moment, so the list is drawn first and the top fills a space kept for
+  // it (css/mix.css).
   function drawMixTop() {
     const old = container.querySelector('.mx-hist');
-    if (!mixOn() || filters.accountId || acrossMonths()) { old?.remove(); return; }
+    if (filters.accountId || acrossMonths()) { old?.remove(); return; }
     const key = filters.month;
     if (old && old.dataset.key === key) return;
     const slot = document.createElement('section');

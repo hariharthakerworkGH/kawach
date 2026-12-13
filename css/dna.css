@@ -673,8 +673,6 @@
 /* --- Motion --------------------------------------------------------- */
 @keyframes k-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
-@keyframes k-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-
 /* Said once, for the whole system: when the phone asks for less movement,
    nothing moves. The state still changes; it stops sliding into it. */
 @media (prefers-reduced-motion: reduce) {
@@ -1868,7 +1866,7 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
    composition is finished and must not move because Plan needed a row.
 
    Names that belong only to these screens (.budget-card, .seg-dot,
-   .coach-q, .attention-row) are scoped to `.k` in the ordinary way.
+   .attention-row) are scoped to `.k` in the ordinary way.
    --------------------------------------------------------------------- */
 
 /* --- shared: two figures side by side may stack ----------------------
@@ -2114,95 +2112,6 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
 /* --- the costs people usually have ------------------------------------- */
 .k-plan .common-costs { display: flex; flex-wrap: wrap; gap: var(--k-2); margin-top: var(--k-3); }
 
-/* ======================================================================
-   COACH
-   The calmest screen in the product. It was already composed well, so this
-   changes its material and its type and leaves its shape alone.
-   ====================================================================== */
-
-.k-coach .coach-questions { display: flex; flex-direction: column; gap: var(--k-2); margin-bottom: var(--k-4); }
-
-/* A question is a row with an answer behind it. */
-.k-coach .coach-q {
-  gap: var(--k-3);
-  padding: var(--k-3) var(--k-4);
-  border: 1px solid var(--k-border-subtle);
-  border-radius: var(--k-r-md);
-  background-color: var(--k-glass-1);
-  background-image: var(--k-sheen);
-  color: var(--k-text);
-  text-align: left;
-  transition: border-color var(--k-t-fast) var(--k-ease), background-color var(--k-t-fast) var(--k-ease);
-}
-.k-coach .coach-q:active { background-color: var(--k-surface-press); }
-.k-coach .coach-q.active {
-  border-color: color-mix(in srgb, var(--k-accent) 55%, transparent);
-  background-color: var(--k-glass-3);
-}
-.k-coach .coach-q .k-row__title { font-weight: var(--k-w-label); }
-.k-coach .coach-q.active .k-row__title { font-weight: var(--k-w-fig); }
-
-.k-coach .coach-q__chev {
-  flex: none;
-  width: 0.4em;
-  height: 0.4em;
-  margin-left: auto;
-  border-right: 1.75px solid var(--k-text-3);
-  border-bottom: 1.75px solid var(--k-text-3);
-  transform: rotate(45deg) translate(-0.08em, -0.08em);
-  transition: transform var(--k-t-normal) var(--k-ease), border-color var(--k-t-normal) var(--k-ease);
-}
-.k-coach .coach-q.active .coach-q__chev {
-  border-color: var(--k-accent);
-  transform: rotate(225deg) translate(-0.08em, -0.08em);
-}
-
-/* The answer. One surface, one level up from the question that opened it. */
-.k-coach .coach-panel {
-  padding: var(--k-5);
-  margin-bottom: var(--k-5);
-  border-radius: var(--k-r-lg);
-  border: 1px solid var(--k-hairline);
-  background-color: var(--k-glass-2);
-  background-image: var(--k-sheen);
-  box-shadow: var(--k-inner-top);
-  animation: k-rise var(--k-t-normal) var(--k-ease);
-}
-.k-coach .coach-panel .field { margin-bottom: var(--k-4); }
-.k-coach .coach-panel .amount-input-wrap {
-  display: flex;
-  align-items: baseline;
-  gap: var(--k-1);
-  padding: var(--k-2) var(--k-4);
-  border-radius: var(--k-r-md);
-  border: 1px solid var(--k-border-subtle);
-  background-color: var(--k-glass-1);
-}
-.k-coach .coach-panel .amount-input-wrap:focus-within {
-  border-color: color-mix(in srgb, var(--k-accent) 60%, transparent);
-  box-shadow: var(--k-glow-cyan);
-}
-.k-coach .coach-panel .amount-prefix { font-size: var(--k-value); color: var(--k-text-2); font-weight: var(--k-w-fig); }
-.k-coach .coach-panel .amount-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: none;
-  color: var(--k-text);
-  font-family: inherit;
-  font-size: var(--k-display);
-  font-weight: var(--k-w-strong);
-  letter-spacing: var(--k-track-display);
-  padding: var(--k-1) 0;
-}
-.k-coach .coach-panel .amount-input::placeholder { color: var(--k-text-3); opacity: 1; }
-
-/* What the app noticed. The tone is the planner's; the shape is the
-   system's context block, so a thing noticed here looks like a thing
-   noticed anywhere else. */
-.k-coach .coach-note { margin-bottom: var(--k-3); }
-.k-coach .coach-note .k-context__k { text-transform: none; letter-spacing: normal;  font-weight: var(--k-w-fig); color: var(--k-text); }
-.k-coach .coach-note-info { --k-tint: var(--k-accent); }
 /* ---------------------------------------------------------------------
    PHASE 12 · the Design Lab drawings, in production
    --------------------------------------------------------------------- */
@@ -2607,26 +2516,10 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
   .k .hist-day.is-picked .hist-day-card { animation: none; }
 }
 
-/* ---- Coach: the hub and the answer card (4.27) ---------------------------
- * Kawach's mark in two rings that draw once as the screen arrives (nothing
- * keeps spinning). "Can I afford this?" answers with its verdict as a
- * coloured pill, a bar for how much of what is left the purchase takes, and
- * the sums counting to their figures. */
-.k .coach-hub {   margin: var(--k-2) auto 0; }
-.k .coach-hub svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.k .coach-hub circle { fill: none; stroke-linecap: round; }
-.k .coach-hub__track { stroke: color-mix(in srgb, var(--k-text) 6%, transparent); stroke-width: 3; }
-.k .coach-hub__arc { stroke-dasharray: 72 100; }
-.k .coach-hub__arc--outer {  stroke-width: 3; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--k-cyan) 55%, transparent)); }
-.k .coach-hub__arc--inner {  stroke-width: 2.5; stroke-dasharray: 46 100; }
-.k .coach-hub g path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.k .coach-hub__shield {  stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k-cyan) 60%, transparent)); }
-.k .coach-hub__rupee { stroke: var(--k-text); stroke-width: 6.6; }
-.k .coach-hub__note { margin: var(--k-2) 0 var(--k-3); text-align: center; font-size: var(--k-caption); color: var(--k-accent-text); letter-spacing: 0.04em; }
-.is-arriving .coach-hub__arc--outer { animation: hub-draw-outer 1.1s var(--k-ease) 120ms both; }
-.is-arriving .coach-hub__arc--inner { animation: hub-draw-inner 1.1s var(--k-ease) 260ms both; }
-@keyframes hub-draw-outer { from { stroke-dasharray: 0 100; } }
-@keyframes hub-draw-inner { from { stroke-dasharray: 0 100; } }
+/* ---- Coach: the answer card (4.27) -----------------------------------------
+ * "Can I afford this?" answers with its verdict as a coloured pill, a bar for
+ * how much of what is left the purchase takes, and the sums counting to their
+ * figures. */
 .k .coach-verdict.coach-pill { display: inline-flex; align-items: center; gap: var(--k-2); padding: 6px 12px; border-radius: 999px; font-size: var(--k-caption); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: color-mix(in srgb, currentColor 12%, transparent); border: 1px solid color-mix(in srgb, currentColor 40%, transparent); animation: pill-in 420ms var(--k-ease) both; }
 .k .coach-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 @keyframes pill-in { from { opacity: 0; transform: scale(0.85); } }
@@ -2638,30 +2531,6 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
 @media (prefers-reduced-motion: reduce) {
   .k .coach-verdict.coach-pill, .k .coach-share i, .k .coach-answer { animation: none; }
 }
-
-/* ---- Settings: one line per setting (4.28) -------------------------------
- * Switches act at once, a row with an arrow opens a screen, and what is read
- * rarely (privacy, import history) folds away. The three small links share
- * one line at the foot. */
-.k.settings-k .settings-card { padding: 0 var(--k-4); }
-.k.settings-k .settings-card > * + * { border-top: 1px solid var(--k-hairline); }
-.k.settings-k .settings-switch { min-height: 60px; padding: var(--k-2) 0; gap: var(--k-3); }
-.k.settings-k .settings-row { min-height: 60px; }
-.k.settings-k .settings-chev { display: inline-flex; color: var(--k-text-3); }
-.k.settings-k .settings-chev svg { width: 16px; height: 16px; }
-.k.settings-k .settings-days { flex: none; font: inherit; font-size: var(--k-label); color: var(--k-text-2); background: var(--k-surface-elev); border: 1px solid var(--k-hairline); border-radius: var(--k-r-sm); padding: 6px 8px; }
-.k.settings-k .settings-card .status { margin: 0; padding: var(--k-2) 0 var(--k-3); border-top: 0; }
-.k.settings-k .settings-fold { margin-top: var(--k-3); }
-.k.settings-k .settings-fold .setup-points { margin: var(--k-2) 0; }
-.k.settings-k .settings-foot { display: flex; justify-content: center; align-items: center; gap: var(--k-2); margin: var(--k-5) 0 var(--k-3); font-size: var(--k-label); color: var(--k-text-3); white-space: nowrap; }
-.k.settings-k .settings-foot .link-btn { font-size: var(--k-label); padding: var(--k-2) 0; min-height: var(--k-tap); }
-.k.settings-k .settings-fold > summary { justify-content: flex-start; }
-.k.settings-k .settings-fold > summary .summary-sub { margin-left: auto; margin-right: var(--k-2); }
-.k.settings-k .settings-fold > summary::after { margin-left: 0; }
-.k.settings-k .settings-foot > * { display: inline-flex; align-items: center; min-height: var(--k-tap); }
-.k.settings-k .settings-foot a.link-btn { text-decoration: none; }
-/* A drawn dot, centred on the line, between the three links. */
-.k.settings-k .settings-foot .foot-dot { min-height: 0; width: 3px; height: 3px; border-radius: 50%; background: var(--k-text-3); }
 
 /* ==== 5.0 · THE CHARTS STYLE ==============================================
  * The default style (decided 2 Oct 2026). Every new feature is built here
@@ -2749,17 +2618,9 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
 .k .hist-day.is-picked .hist-day-card { animation-name: day-picked-charts; }
 @keyframes day-picked-charts { 0%, 35% { box-shadow: 0 0 0 1.5px var(--k-grad-1a), 0 0 22px color-mix(in srgb, var(--k-grad-1a) 35%, transparent); } }
 
-/* ---- Coach in the Charts style (5.5) -------------------------------------
- * The tracking card with one ring, the questions' marks as gradient circles,
- * the answer's share bar on the third gradient. */
-.k-coach .coach-q-icon { border-radius: 50%; border: 0; color: var(--k-grad-1-ink); background: linear-gradient(160deg, var(--k-grad-1a), var(--k-grad-1b)); }
-.k-coach .coach-q:nth-child(2) .coach-q-icon { color: var(--k-grad-2-ink); background: linear-gradient(160deg, var(--k-grad-2a), var(--k-grad-2b)); }
-.k-coach .coach-q:nth-child(3) .coach-q-icon { color: var(--k-grad-3-ink); background: linear-gradient(160deg, var(--k-grad-3a), var(--k-grad-3b)); }
+/* ---- Coach in the Charts style (5.5): the answer's share bar on the gradients */
 .k .coach-share--good i { background: linear-gradient(90deg, var(--k-grad-2a), var(--k-grad-2b)); }
 .k .coach-share--warn i { background: linear-gradient(90deg, var(--k-grad-3a), var(--k-grad-3b)); }
-.k .coach-hub__arc--outer { stroke: var(--k-grad-1a); }
-.k .coach-hub__arc--inner { stroke: var(--k-grad-2a); }
-.k .coach-hub__shield { stroke: var(--k-grad-1a); }
 
 /* A fold with a count or a note: it sits at the right, by the chevron
    (5.10). The count and the chevron both pushed themselves right, split the
@@ -2829,7 +2690,6 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
 .k .sum-more__t { font-weight: 600; }
 .k .sum-more__body { padding: 0 var(--k-3) var(--k-3); display: grid; gap: var(--k-3); }
 .k .sum-more__body > * { margin-top: 0; margin-bottom: 0; }
-.k.settings-k .version-line, .settings-k .version-line { display: flex; justify-content: center; align-items: center; gap: var(--k-3); margin-top: var(--k-5); font-size: var(--k-label); color: var(--k-text-3); }
 
 /* --- Lent and borrowed (5.20) ------------------------------------------
  * Add: who, as chips with their initials, under the way the money went.
@@ -2854,8 +2714,6 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
 .k .hist-person { margin-top: var(--k-2); }
 /* "Lent, borrowed" is the longest of the three, so it takes the room it needs. */
 .k .direction-toggle .k-seg__btn { flex: 1 1 auto; white-space: nowrap; padding-inline: 10px; }
-/* For your CA (5.21): a field and two buttons, so the card keeps its padding all round. */
-.k.settings-k .settings-card.ca-card { display: grid; gap: var(--k-3); padding: var(--k-4); }
 /* Salary at a month's end (5.22): one question, asked once, under the net. */
 .k .hist-salary { display: grid; gap: var(--k-3); margin: var(--k-3) 0; padding: var(--k-4); border-radius: var(--k-r-md); background: var(--k-surface); border: 1px solid var(--k-hairline); }
 .k .hist-salary p { margin: 0; color: var(--k-text-2); }
@@ -3112,21 +2970,12 @@ html.is-locked .app-header, html.is-locked #view-container, html.is-locked #tabs
 .lock__link { min-height: 44px; padding: 0 var(--k-3); border: 0; background: none; color: var(--k-accent-text); font: inherit; font-size: var(--k-label); font-weight: 600; }
 .lock :is(button):focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
 @media (max-height: 640px) { .lock__key { height: 54px; } .lock__mark { display: none; } }
-.k.settings-k .settings-lock-note { margin: 0; padding: var(--k-2) 0 var(--k-3); border-top: 1px solid var(--k-hairline); }
 
 /* --- Card smarts (5.32): quiet lines under a card's bar ---------------------- */
 .k .card-facts { display: grid; gap: 2px; padding: 0 0 var(--k-3); }
 .k .card-facts p, .k .bill-payby { margin: 0; font-size: 12px; color: var(--k-text-2); }
 .k .bill-payby { padding: 0 0 var(--k-2); }
 .k .bill-payby.is-overdue { color: var(--k-negative); }
-
-/* What you did not spend, in the month in review (5.32): a name, its figures, what was left. */
-.recap-flex { list-style: none; margin: var(--k-3) 0 0; padding: 0; display: grid; }
-.recap-flex li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--k-3); padding: var(--k-2) 0; border-top: 1px solid var(--k-hairline); }
-.recap-flex__name { font-weight: 600; color: var(--k-text); }
-.recap-flex small { grid-column: 1; font-size: 12px; color: var(--k-text-2); }
-.recap-flex b { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-variant-numeric: tabular-nums; color: var(--k-positive); }
-.recap-flex b.out { color: var(--k-negative); }
 
 /* --- a sheet is pulled down to close (5.36): the grip and the title row are the handle ----- */
 .k-sheet__grip.is-handle, .k-sheet__head.is-handle { touch-action: none; cursor: grab; }
@@ -3260,15 +3109,6 @@ html.is-locked .app-header, html.is-locked #view-container, html.is-locked #tabs
   .is-arriving .goal-ring__done { animation: saved-pop 300ms var(--k-ease) 560ms both; }
   .is-arriving .goal-ring__done path { animation: badge-tick 260ms var(--k-ease) 600ms both; }
   .is-arriving .goal-ring__ripple { animation: ring-ripple 600ms var(--k-ease) 560ms both; }
-}
-
-/* Coach: the questions arrive one after another, 50 ms apart, top first. */
-@keyframes coach-in { from { opacity: 0; transform: translateY(12px); } }
-@media (prefers-reduced-motion: no-preference) {
-  .k-coach.is-arriving .coach-q, .k-coach.is-arriving #coach-panel { animation: coach-in 240ms var(--k-ease) both; animation-delay: calc(var(--c, 0) * 50ms); }
-  .k-coach.is-arriving .coach-q:nth-child(2) { --c: 1; } .k-coach.is-arriving .coach-q:nth-child(3) { --c: 2; }
-  .k-coach.is-arriving .coach-q:nth-child(4) { --c: 3; } .k-coach.is-arriving .coach-q:nth-child(n+5) { --c: 4; }
-  .k-coach.is-arriving #coach-panel { --c: 5; }
 }
 
 /* A chosen quick chip gives one small pop as it lights. */

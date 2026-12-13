@@ -10,7 +10,7 @@
  * calculated again.
  */
 
-import { formatRupees, formatDateNice, shortRupees } from '../format.js';
+import { formatRupees, formatDateNice } from '../format.js';
 import { escapeHtml } from '../ui.js';
 import { seenState, rowMeta, rowsIn, markSeen } from '../todo-seen.js';
 import { icon } from '../icons.js';
@@ -70,7 +70,7 @@ export function comingUp(f) {
 
 /* A card as a bar can name it: the first word of its name and, when known,
  * its last four digits (typed in on Accounts, or at the end of its name). */
-export function cardTag(account = {}) {
+function cardTag(account = {}) {
   const label = String(account.label || '').trim();
   const digits = account.last4 || (label.match(/(\d{4})\s*$/) || [])[1] || '';
   const name = label.replace(/[\s·•x*-]*\d{4}\s*$/i, '').split(/\s+/)[0] || 'Card';
@@ -264,15 +264,6 @@ export function aheadStreak(f) {
     else break;
   }
   return n;
-}
-// What today's even share of the budget leaves once today's spending is taken off (never below nothing).
-export function keptToday(f, todayIso = isoLocal(new Date())) {
-  const by = f.spendByDay || [];
-  const D = monthLen(f);
-  if (f.finished || !(f.limit > 0) || !(D > 0) || !by.length) return 0;
-  const last = by[by.length - 1];
-  const spent = last.date === todayIso ? last.amount || 0 : 0;
-  return Math.max(0, Math.round(f.limit / D) - spent);
 }
 // Yesterday, as the pull-down peek says it: what was spent, and where that left the month against an even pace.
 export function yesterdayFacts(f) {
@@ -545,7 +536,7 @@ export function syncTodo(root) {
     card.querySelectorAll('[data-lg-tab]').forEach((t) => { const on = t.dataset.lgTab === 'todo'; t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on)); });
     card.querySelectorAll('[data-lg-panel]').forEach((p) => { p.hidden = p.dataset.lgPanel !== 'todo'; });
   }
-  if (document.documentElement.getAttribute('data-skin') === 'mix' && card.closest('.hv-screen')?.querySelector(':scope > .mx-sum')) mixTodo(card, panel);
+  if (card.closest('.hv-screen')?.querySelector(':scope > .mx-sum')) mixTodo(card, panel);
   if (card.dataset.tab === 'todo') markRead(card);
 }
 
@@ -592,12 +583,10 @@ export function havenTop(f, status, month, extra = {}) {
   const lead = status.replace(/^Over budget - (.)/, (m, c) => c.toUpperCase()).replace(/ (\S+)$/, ' $1');
   const sub =!x.finished && x.perDay > 0 && f.free >= 0 ? `<b class="hv-amt">${money(x.perDay)}</b> a day · ${days}` : escapeHtml(lead);
   const num = `<span class="hv-fig"><span class="hv-cur">${f.free < 0 ? '−₹' : '₹'}</span><span class="hv-num" data-roll-kind="left" data-roll="${x.left}" data-roll-key="${x.rollKey}:left">${Math.round(Math.abs(x.left) / 100).toLocaleString('en-IN')}</span></span>`;
-  // Facts the motion reads (js/haven-motion.js): the days ahead, today's evening note, what is due within two days, a salary just in.
+  // Facts read elsewhere: the days ahead (the tag below), what is due within two days (the Plan dot, js/haven-motion.js setDueDot).
   const streak = aheadStreak(f);
-  const kept = keptToday(f);
   const soon2 = x.finished ? 0 : needsYou(f.tracker, isoLocal(new Date()));
   const yest = yesterdayFacts(f);
-  const salary = extra.more && extra.more.salary;
   const more = extra.more || {};
   const week = weekRecap(f);
   const life = x.finished || !(f.limit > 0) ? '' : ` data-life='${escapeHtml(JSON.stringify({ limit: f.limit, free: f.free, days: (f.spendByDay || []).map((d) => [d.date.slice(5), d.amount || 0]), cum: f.spendDays || [], D: monthLen(f), cap: more.cap || 0, perDay: x.perDay > 0 && f.free >= 0 ? x.perDay : 0, daysLeft: x.daysLeft, toSalary: f.daysToSalary || 0, cmp: more.cmp || null }))}'`;
@@ -605,8 +594,7 @@ export function havenTop(f, status, month, extra = {}) {
   const story = more.story && more.story.length ? ` data-story='${escapeHtml(JSON.stringify({ key: more.storyKey, cards: more.story }))}'` : '';
   const badges = (more.badges || []).map((b) => `<span class="hv-medal${b.isNew ? ' is-new' : ''}" role="img" aria-label="${escapeHtml(b.label)}" title="${escapeHtml(b.label)}">${BADGE}</span>`).join('');
   const asleep = !x.finished && x.spent === 0 && (f.spendDays || []).every((v) => !v);
-  const sky = `${asleep ? ' data-sleeping' : ''}`;
-  const vaultData = `${life}${recap}${story}${sky} data-cycle="${escapeHtml(String(f.cycleKey || ''))}" data-soon2="${soon2}"${streak >= 3 ? ` data-streak="${streak}"` : ''}${kept > 0 ? ` data-eve="Today you kept ${escapeHtml(formatRupees(kept))}"` : ''}${salary ? ` data-salary="${escapeHtml(String(salary.id))}|${escapeHtml(formatRupees(salary.amount))}"` : ''}`;
+  const vaultData = `${life}${recap}${story} data-cycle="${escapeHtml(String(f.cycleKey || ''))}" data-soon2="${soon2}"`;
   // One tag says how the month stands, in words (never colour alone).
   const tag = x.finished
     ? `<span class="lg-tag ${x.closedUnder ? 'ok' : 'bad'}">${icon(x.closedUnder ? 'tick' : 'alert')} ${escapeHtml(word)}</span>`
@@ -643,9 +631,9 @@ export function havenTop(f, status, month, extra = {}) {
       : '';
   const hero = `<div class="lg-hero hv-vault ${f.free < 0 ? 'is-negative' : ''}"${x.finished ? ' data-finished' : ''}${vaultData} data-roll-scope data-limit="${x.limit}" data-left="${x.left}" data-level="${f.level || ''}" data-level-key="${f.cycleKey || ''}|${f.limit}">
       <div class="r1"><span class="lab hv-vault__lab">Left to spend${badges}</span>${extra.nav || ''}</div>
-      <div class="figrow"><div class="hv-vault__fig hv-amt">${num}</div><div class="tide" data-mood="${mood}"${x.finished && x.closedUnder ? ` data-closed="${escapeHtml(String(f.cycleKey || ''))}"` : ''} style="--lvl:${lvl.toFixed(3)}" role="img" aria-label="${word}: ${formatRupees(x.left)} left of ${formatRupees(x.limit)}">${tideSvg(lvl, 0)}</div></div>
+      <div class="figrow"><div class="hv-vault__fig hv-amt">${num}</div><div class="tide" data-mood="${mood}" style="--lvl:${lvl.toFixed(3)}" role="img" aria-label="${word}: ${formatRupees(x.left)} left of ${formatRupees(x.limit)}">${tideSvg(lvl, 0)}</div></div>
       <div class="sub"><span data-status>${sub}</span>${tag}</div>
-      ${bankNote}${more.cap ? `<div class="hv-vault__cap" data-cap>Your own limit: <b>${escapeHtml(formatRupees(more.cap))}</b> a day</div>` : ''}${asleep ? '<div class="hv-vault__sleep">A quiet month so far.</div>' : ''}<div class="hv-vault__eve" data-eve-line aria-live="polite"></div>
+      ${bankNote}${more.cap ? `<div class="hv-vault__cap" data-cap>Your own limit: <b>${escapeHtml(formatRupees(more.cap))}</b> a day</div>` : ''}${asleep ? '<div class="hv-vault__sleep">A quiet month so far.</div>' : ''}
       ${heroChart(f)}
       <div class="hv-kept"><div class="stats"><div><span>Spent</span><b class="hv-amt" data-roll="${x.spent}" data-roll-key="${x.rollKey}:spent">${formatRupees(x.spent)}</b></div><div><span>Budget</span><b class="hv-amt">${formatRupees(x.limit)}</b></div>${third}</div>${kp ? kp.list : ''}</div>
       ${closedNote(x)}

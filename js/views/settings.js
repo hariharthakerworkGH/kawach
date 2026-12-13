@@ -16,8 +16,7 @@ import { CYCLE_SETTING_KEY } from '../spending-month.js';
 import { redraw } from '../redraw.js';
 import { playTour, shareKawach } from '../tour.js';
 import { APP_VERSION, versionStatus, checkForUpdate, startFresh } from '../version.js';
-import { mixOn } from '../mix.js';
-import { wireRecordRow, startRecording } from '../haven-record.js';
+import { startRecording } from '../haven-record.js';
 import { pickOne } from '../mix-sheet.js';
 import { CHOICES, appearance } from '../appearance.js';
 import { enhancePasswords, checkPair, MIN_PASSPHRASE } from '../password-field.js';
@@ -65,192 +64,12 @@ export async function render(container, params = {}) {
   await Promise.all(['transactions', 'accounts', 'recurring', 'categories'].map((store) => getAll(store)));
   const damaged = damagedRecords();
 
-  const amber = !safety.ok || (safety.daysUnprotected != null && safety.daysUnprotected >= 7);
-  const SHIELD = 'M12 2l8 3v7c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V5z';
-  // Your data's safety as a small shield with a lock: calm green while backed up lately, amber (never red) once it has been a week.
-  const safeCard = `<div class="hv-safe${amber ? ' is-amber' : ''}" role="status">
-        <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="${SHIELD}" class="hv-safe__s"/><rect x="8.5" y="10.5" width="7" height="5.5" rx="1.4" class="hv-safe__l"/><path d="M9.8 10.5V9a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" class="hv-safe__h"/></svg>
-        <div><b>${safety.ok ? 'Your data is safe' : 'Your data is only on this phone'}</b><span>Sync ${String(safety.syncText).toLowerCase()} · backup ${String(safety.backupText).toLowerCase()}</span></div>
-        <button type="button" class="hv-pillbtn" id="safe-backup">Back up</button>
-      </div>`;
-
   const backupValue = backup.driveLastAt ? `Drive ${timeAgo(backup.driveLastAt)}` : backup.fileLastAt ? `File ${timeAgo(backup.fileLastAt)}` : backup.passphraseSet ? 'Not yet' : 'Set a passphrase';
   const syncValue = sync.provider === 'google' ? (sync.lastSync ? `Synced ${timeAgo(sync.lastSync)}` : 'Not synced yet') : sync.provider === 'github' ? 'GitHub' : 'Off';
   const backupOpen = !backup.passphraseSet || changingPass || restoreOpen || Boolean(params.drive);
   const syncOpen = params.drive === 'sync-on' || Boolean(clockNote(sync));
-  if (mixOn()) {
-    const categories = await getAll('categories');
-    container.innerHTML = mixPage({ safety, amber, damaged, profile, backup, sync, syncPass, backupValue, syncValue, backupOpen, syncOpen, cycleAware, enabled, permission, daysBefore, lockRecord, canBio, categoryCount: categories.length });
-  } else container.innerHTML = `
-    <div class="version-line" id="version-line">
-      <span><span id="version-text">Version ${APP_VERSION}</span> <span id="version-note" class="version-note"></span></span>
-      <button type="button" class="icon-btn" id="version-check">Check for updates</button>
-    </div>
-    ${safeCard}
-    ${moneyCard(profile)}
-    ${
-      damaged.length
-        ? `<div class="totals-card warn-card" id="damaged-card">
-      <div class="totals-row"><span><strong>${icon('alert')} ${damaged.length} ${damaged.length === 1 ? 'record' : 'records'} could not be read</strong></span></div>
-      <p class="muted-note">${damaged.length === 1 ? 'It is' : 'They are'} left out of every screen so nothing else breaks. A backup still has ${damaged.length === 1 ? 'it' : 'them'}. Removing ${damaged.length === 1 ? 'it' : 'them'} cannot be undone.</p>
-      <button type="button" class="btn-secondary btn-block" id="damaged-remove">Remove ${damaged.length === 1 ? 'it' : 'them'}</button>
-    </div>`
-        : ''
-    }
-    <!-- Everything else, one line each. Switches act at once; a row with an
-         arrow opens a screen; the rest folds away until you want it (7.19: Backup and Sync too, inside the same
-         wrapper so every folded section is drawn alike). -->
-    <div class="k settings-k">
-      ${foldOf('fold-backup', 'Backup and restore', backupValue, backupSection(backup),
-        // Open by itself while there is something to do here: no passphrase yet, a passphrase being changed, Restore open, or back from Google's sign-in.
-        backupOpen)}
-      ${foldOf('fold-sync', 'Sync between devices', syncValue, syncSection(sync, syncPass, backup), syncOpen)}
-      <h3>Settings</h3>
-      <div class="totals-card settings-card">
-        <div class="k-switch-row settings-switch">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('card')}</span>
-          <span class="k-switch-row__text" id="cycle-label">Count cards by billing cycle
-            <span class="k-switch-row__sub">${cycleAware ? 'Spends after the statement day count next month' : 'Counted by date'}</span></span>
-          <button type="button" class="k-toggle" id="cycle-toggle" role="switch" aria-checked="${cycleAware}" aria-labelledby="cycle-label"></button>
-        </div>
-        <div class="k-switch-row settings-switch">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('bill')}</span>
-          <span class="k-switch-row__text" id="reminder-label">Bill reminders
-            <span class="k-switch-row__sub" id="reminder-state">${
-              permission === 'unsupported' ? 'Not possible in this browser' : permission === 'denied' ? 'Blocked: allow notifications in the browser first' : enabled ? `${daysBefore} day${daysBefore === 1 ? '' : 's'} before` : 'Off'
-            }</span></span>
-          ${
-            enabled && permission !== 'unsupported' && permission !== 'denied'
-              ? `<select id="reminder-days" class="settings-days" aria-label="How many days before">${[1, 2, 3, 5, 7]
-                  .map((d) => `<option value="${d}" ${d === daysBefore ? 'selected' : ''}>${d}d</option>`)
-                  .join('')}</select>`
-              : ''
-          }
-          <button type="button" class="k-toggle" id="reminder-toggle" role="switch" aria-checked="${enabled}" aria-labelledby="reminder-label" ${
-            permission === 'unsupported' || permission === 'denied' ? 'disabled' : ''
-          }></button>
-        </div>
-        <div class="k-switch-row settings-switch">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('lock')}</span>
-          <span class="k-switch-row__text" id="lock-label">App lock
-            <span class="k-switch-row__sub">${lockRecord ? 'Asks for your PIN when Kawach opens' : 'Ask for a PIN when Kawach opens'}</span></span>
-          <button type="button" class="k-toggle" id="lock-toggle" role="switch" aria-checked="${Boolean(lockRecord)}" aria-labelledby="lock-label"></button>
-        </div>
-        ${
-          lockRecord
-            ? `<div class="k-switch-row settings-switch">
-          <span class="k-switch-row__text" id="lock-away-label">Ask again
-            <span class="k-switch-row__sub">when you come back</span></span>
-          <select id="lock-away" class="settings-days" aria-labelledby="lock-away-label">${Object.entries(AWAY).map(([s, w]) => `<option value="${s}" ${Number(s) === lockRecord.away ? 'selected' : ''}>${w}</option>`).join('')}</select>
-        </div>${
-          canBio
-            ? `<div class="k-switch-row settings-switch">
-          <span class="k-switch-row__text" id="lock-bio-label">Fingerprint
-            <span class="k-switch-row__sub">Opens Kawach without typing the PIN</span></span>
-          <button type="button" class="k-toggle" id="lock-bio" role="switch" aria-checked="${Boolean(lockRecord.bio)}" aria-labelledby="lock-bio-label"></button>
-        </div>`
-            : ''
-        }
-        <div class="k-switch-row settings-switch">
-          <span class="k-switch-row__text" id="lock-key-label">Recovery key
-            <span class="k-switch-row__sub">${lockRecord.rk ? `Made ${formatDateNice(isoLocal(new Date(lockRecord.rkAt || Date.now())))}. Opens Kawach if you forget the PIN` : 'None yet. Without one, a forgotten PIN means erasing this phone'}</span></span>
-          <button type="button" class="btn-tiny${lockRecord.rk ? '' : ' primary'}" id="lock-newkey" aria-labelledby="lock-key-label">${lockRecord.rk ? 'New key' : 'Make one'}</button>
-        </div>
-        <p class="muted-note settings-lock-note">Keeps out anyone who picks up your phone. It stays on this phone: it is not in backups or sync. Keep the recovery key away from the phone: it is the only way back in.</p>`
-            : ''
-        }
-        <button type="button" class="k-row settings-row" id="start-demo">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('play')}</span>
-          <span class="k-row__body"><span class="k-row__title">Show Kawach to someone</span><span class="k-row__sub">Made-up data. Nothing of yours.</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="go-appearance">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('eye')}</span>
-          <span class="k-row__body"><span class="k-row__title">How it looks</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="go-categories">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('tag')}</span>
-          <span class="k-row__body"><span class="k-row__title">Manage categories</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-      </div>
-
-      <!-- 7.19: work costs (7.12) and the month or financial year for a chartered accountant (5.21), folded away until wanted. -->
-      ${foldOf('fold-acct', 'For your accountant', 'work costs, CA export', `
-      <div class="totals-card settings-card">
-        <button type="button" class="k-row settings-row" id="open-workreport">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('bill')}</span>
-          <span class="k-row__body"><span class="k-row__title">Work costs by kind</span><span class="k-row__meta">Food, travel, hotel: what you spent between two dates, and which bills you handed in</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-      </div>
-      <div class="totals-card settings-card ca-card">
-        <label class="k-field field">
-          <span class="k-label">Period</span>
-          <!-- April to July, when returns are filed, it starts on last year. -->
-          <select id="ca-period" class="k-select">${caPeriods(isoLocal(new Date()))
-            .map((p, i) => `<option value="${p.id}" ${i === 1 && [3, 4, 5, 6].includes(new Date().getMonth()) ? 'selected' : ''}>${p.label}</option>`)
-            .join('')}</select>
-        </label>
-        <div class="ca-actions">
-          <button type="button" class="k-btn k-btn--secondary" id="ca-xlsx">${icon('file')} Excel</button>
-          <button type="button" class="k-btn k-btn--secondary" id="ca-pdf">${icon('file')} PDF</button>
-        </div>
-        <p class="muted-note">Income by kind, deductions, tax paid and every payment, sorted the way a return is. Not locked with your passphrase: share it only with your CA.</p>
-      </div>`)}
-
-      ${foldOf('fold-help', 'Help', 'tour, setup, report a problem', `
-      <div class="totals-card settings-card">
-        <button type="button" class="k-row settings-row" id="watch-tour">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('play')}</span>
-          <span class="k-row__body"><span class="k-row__title">Watch the tour</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="run-setup">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('restore')}</span>
-          <span class="k-row__body"><span class="k-row__title">Run setup again</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="diagnostic-btn">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('file')}</span>
-          <span class="k-row__body"><span class="k-row__title">Report a problem</span><span class="k-row__meta">Saves a report with names and numbers hidden</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <button type="button" class="k-row settings-row" id="diagnostic-full-btn">
-          <span class="k-icon" style="--k-tint:var(--k-accent)">${icon('file')}</span>
-          <span class="k-row__body"><span class="k-row__title">Report a problem, with real names</span><span class="k-row__meta">Nothing hidden: send it only to whoever is helping you</span></span>
-          <span class="settings-chev">${icon('forward')}</span>
-        </button>
-        <p id="diagnostic-status" class="status" hidden></p>
-      </div>`)}
-
-      <details class="section-fold settings-fold">
-        <summary>Privacy <span class="summary-sub">stays on this phone</span></summary>
-        <ul class="setup-points">
-          <li>${icon('lock')} Your data stays on this phone.</li>
-          <li>${icon('file')} Statements are read, never saved.</li>
-          <li>${icon('key')} Backups are locked with your passphrase.</li>
-          <li>${icon('ban')} No ads, no tracking, no bank logins.</li>
-        </ul>
-        <p class="muted-note">Not financial advice. <a href="./privacy.html">Privacy policy</a></p>
-      </details>
-
-      <details class="section-fold settings-fold" id="import-fold">
-        <summary>Import history <span class="summary-sub" id="import-count"></span></summary>
-        <div id="import-history"></div>
-      </details>
-
-      <!-- Three small things, one line. -->
-      <div class="settings-foot">
-        <button type="button" class="link-btn" id="whats-new-btn">What's new</button>
-        <span class="foot-dot" aria-hidden="true"></span>
-        <button type="button" class="link-btn" id="share-app-btn">Share with a friend</button>
-        <span class="foot-dot" aria-hidden="true"></span>
-        <a href="./terms.html" class="link-btn">Terms of use</a>
-      </div>
-    </div>
-  `;
+  const categories = await getAll('categories');
+  container.innerHTML = mixPage({ safety, damaged, profile, backup, sync, syncPass, backupValue, syncValue, backupOpen, syncOpen, cycleAware, enabled, permission, daysBefore, lockRecord, canBio, categoryCount: categories.length });
 
   enhancePasswords(container);
   wireBackup(container, params);
@@ -373,7 +192,6 @@ export async function render(container, params = {}) {
   container.querySelector('#watch-tour').addEventListener('click', playTour);
   container.querySelector('#start-demo').addEventListener('click', async () => (await import('../demo.js')).startDemoFlow());
   renderVersionLine(container);
-  if (!mixOn()) wireRecordRow(container); // Mix draws its own row (#mx-record)
   container.querySelector('#safe-backup')?.addEventListener('click', () => {
     container.querySelector('#fold-backup').open = true;
     const go = container.querySelector('#drive-backup-btn') || container.querySelector('#file-backup-btn');
@@ -544,37 +362,8 @@ const KINDS = [
   ['pension', 'Pension'],
 ];
 
-function moneyCard(profile) {
-  return `
-    <div class="totals-card" id="money-card">
-      <p class="money-label">Home is paid for by</p>
-      <div class="money-kinds" role="radiogroup" aria-label="Home is paid for by">
-        ${KINDS.map(
-          ([id, label]) =>
-            `<button type="button" class="money-kind ${profile.main === id ? 'on' : ''}" role="radio" aria-checked="${profile.main === id}" data-kind="${id}">${label}</button>`
-        ).join('')}
-      </div>
-      <p class="money-label money-label-gap">Businesses</p>
-      ${profile.businesses
-        .map(
-          (b) => `<div class="biz-row">
-            ${icon('store')}
-            <input type="text" class="biz-name" data-id="${escapeHtml(b.id)}" value="${escapeHtml(b.name)}" aria-label="Business name">
-            <label class="biz-gst"><input type="checkbox" class="biz-gst-box" data-id="${escapeHtml(b.id)}" ${b.gst ? 'checked' : ''}> GST</label>
-            <button type="button" class="icon-btn biz-remove" data-id="${escapeHtml(b.id)}" aria-label="Remove ${escapeHtml(b.name)}">${icon('close')}</button>
-          </div>`
-        )
-        .join('')}
-      <div class="biz-add" id="add-business-row">
-        <input type="text" id="biz-new-name" placeholder="${profile.businesses.length ? 'Another business' : 'Shop, tiffin, tuition'}" aria-label="New business name">
-        <button type="button" class="btn-tiny primary" id="add-business-btn">Add</button>
-      </div>
-    </div>`;
-}
-
-// 9.0 (the owner's 9.14 S1): Settings as rows. Every setting is one row with what it is set to; a choice opens a short sheet
-// (#mx-kind, js/mix-sheet.js); the long sections open in place as rows that unfold. Every control keeps the id the rest of this
-// file wires, so a row does what its old card did.
+// The owner's 9.14 S1: Settings as rows. Every setting is one row with what it is set to; a choice opens a short sheet
+// (#mx-kind, js/mix-sheet.js); the long sections open in place as rows that unfold. The rest of this file wires the controls by id.
 const KIND_SUB = { salary: 'A fixed amount on a set day', household: 'Given to you for the house', business: 'What you take home varies', contract: 'Contract work: amount and day change', pension: 'A fixed amount each month' };
 const mxChev = '<i class="mxq-chev" aria-hidden="true"></i>';
 const mxGo = (id, name, value = '', small = '') => `<li role="button" tabindex="0" id="${id}"><span class="mx-lnm">${name}${small ? `<small>${small}</small>` : ''}</span><span class="mxq-r">${value}${mxChev}</span></li>`;
@@ -582,7 +371,7 @@ const mxFold = (id, name, value, body, open = false) => `<li class="mxq-fli"><de
 const mxSwitch = (id, name, small, on, disabled = false) => `<li><span class="mx-lnm" id="${id}-label">${name}${small ? `<small id="${id}-sub">${small}</small>` : ''}</span><button type="button" class="mxq-tog" id="${id}" role="switch" aria-checked="${Boolean(on)}" aria-labelledby="${id}-label"${disabled ? ' disabled' : ''}></button></li>`;
 
 function mixPage(o) {
-  const { safety, amber, damaged, profile, backup, sync, syncPass, lockRecord } = o;
+  const { safety, damaged, profile, backup, sync, syncPass, lockRecord } = o;
   const kindLabel = (KINDS.find(([id]) => id === profile.main) || KINDS[0])[1];
   const bizValue = profile.businesses.length ? escapeHtml(profile.businesses.map((b) => b.name).join(', ')) : 'None';
   const textLabel = (CHOICES.text.options.find((x) => x.value === appearance('text')) || CHOICES.text.options[0]).label;
@@ -610,7 +399,7 @@ function mixPage(o) {
   const helpBody = `<ul class="mxq-list">${mxGo('watch-tour', 'Watch the tour')}${mxGo('run-setup', 'Run setup again')}${mxGo('diagnostic-btn', 'Report a problem', '', 'Names and numbers hidden')}${mxGo('diagnostic-full-btn', 'Report a problem, with real names', '', 'Send it only to whoever is helping you')}</ul><p id="diagnostic-status" class="status" hidden></p>`;
   const privacyBody = `<ul class="mxq-list"><li><span class="mx-lnm">Your data stays on this phone</span><span></span></li><li><span class="mx-lnm">Statements are read, never saved</span><span></span></li><li><span class="mx-lnm">Backups are locked with your passphrase</span><span></span></li><li><span class="mx-lnm">No ads, no tracking, no bank logins</span><span></span></li></ul><p class="mxq-sm">Not financial advice.</p><div class="mxq-foot"><a href="./privacy.html">Privacy policy</a></div>`;
   return `<div class="mxq settings-mx">
-    <div class="mx-hero${amber ? ' is-amber' : ''}" role="status"><small>Your data</small><span class="mx-hf mxq-mid">${safety.ok ? 'Safe' : 'On this phone only'}</span><p>Backup ${escapeHtml(String(safety.backupText).toLowerCase())} · sync ${escapeHtml(String(safety.syncText).toLowerCase())}</p><button type="button" class="mxq-onink" id="safe-backup">Back up now</button></div>
+    <div class="mx-hero" role="status"><small>Your data</small><span class="mx-hf mxq-mid">${safety.ok ? 'Safe' : 'On this phone only'}</span><p>Backup ${escapeHtml(String(safety.backupText).toLowerCase())} · sync ${escapeHtml(String(safety.syncText).toLowerCase())}</p><button type="button" class="mxq-onink" id="safe-backup">Back up now</button></div>
     ${damaged.length ? `<div id="damaged-card"><p class="mxq-sm"><span class="mxq-warn">${damaged.length} ${damaged.length === 1 ? 'record' : 'records'} could not be read.</span> Left out of every screen so nothing else breaks; a backup still has ${damaged.length === 1 ? 'it' : 'them'}. Removing cannot be undone.</p><button type="button" class="mx-step mxq-wide" id="damaged-remove">Remove ${damaged.length === 1 ? 'it' : 'them'}</button></div>` : ''}
     <h4 class="mx-sh">Your money</h4>
     <ul class="mxq-list" id="money-card">${mxGo('mx-kind', 'Money comes in as', escapeHtml(kindLabel))}${mxFold('fold-biz', 'Businesses', bizValue, bizBody)}</ul>
@@ -649,18 +438,6 @@ function mixPage(o) {
 
 function wireMoneyCard(container, profile) {
   const again = () => redraw(container, () => render(container));
-
-  container.querySelectorAll('.money-kind').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const kind = btn.dataset.kind;
-      if (kind === profile.main) return;
-      await setSetting('incomeType', kind);
-      // Home paid for by a business needs a business to be paid by.
-      if (kind === 'business' && !profile.businesses.length) await addBusiness('My business');
-      showToast(`Home is paid for by ${btn.textContent.toLowerCase()}`);
-      again();
-    });
-  });
 
   const nameEl = container.querySelector('#biz-new-name');
   const add = async () => {
@@ -739,11 +516,6 @@ async function revealPassphrase(title, intro, value, fileName) {
 // --- Backup -----------------------------------------------------------------
 // One passphrase, set once, locks every backup. Then two places to keep one -
 // Google Drive and this phone - side by side, and one way back from either.
-
-// A closed section with its state on the right (7.19); the id is what redraw.js keeps it open by.
-function foldOf(id, title, status, body, open = false) {
-  return `<details class="section-fold settings-fold" id="${id}"${open ? ' open' : ''}><summary>${title} <span class="summary-sub">${status}</span></summary>${body}</details>`;
-}
 
 function backupSection(backup) {
   const setUp = backup.passphraseSet && !changingPass;
