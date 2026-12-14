@@ -5,7 +5,7 @@ import { isDemo } from '../demo-flag.js';
 import { matchCategoryForDescription, isIncomeCategory, fitsDirection } from '../merchant-rules.js';
 import { flyWordsToFields } from '../haven-life.js';
 import { parseAlert, resolveAccount, findExisting, alertFingerprint, dateMatch } from '../alerts.js';
-import { pendingAlerts, pendingCount, addToInbox, dismissAlert, saveAlert } from '../alert-inbox.js';
+import { pendingAlerts, pendingCount, addToInbox, dismissAlert, saveAlert, alreadySaved } from '../alert-inbox.js';
 import { loadLearned } from '../alert-learning.js';
 import { showToast } from '../toast.js';
 import { commitmentField, cardPaymentField } from './add.js';
@@ -17,17 +17,7 @@ import { looksLikeCardPayment } from '../transfers.js';
 import { redraw } from '../redraw.js';
 import { escapeHtml, escapeAttr, invalidField, slidingPill } from '../ui.js';
 import { MAX_PAISE } from '../records.js';
-import { isInstalled, isIPhone } from '../install.js';
 import { icon } from '../icons.js';
-
-// Why Kawach may be missing from the phone's Share list, said for this phone (4 Nov 2026: "sharing from Messages doesn't work").
-// Android lists a web app in Share only once it is installed to the home screen, and iPhones have no Share to a web app at all.
-// `ok` means the steps below should work as they are, so they stay folded; otherwise the reason is open to be read.
-export function shareAdvice({ installed, iphone }) {
-  if (iphone) return { ok: false, text: 'iPhones cannot share to Kawach. Copy the message instead, then tap <strong>Paste from clipboard</strong> above.' };
-  if (!installed) return { ok: false, text: 'Kawach is open in a browser tab, so it is not in the Share list yet. Add it to the home screen first (Chrome menu, <strong>Install app</strong>), then share again.' };
-  return { ok: true, text: '' };
-}
 
 // Bank alerts you've shared or pasted, each shown as a draft to check and
 // save. Nothing here counts towards any total until you tap Save.
@@ -90,13 +80,11 @@ export async function render(container, params = {}) {
   drafts = built;
   context = { accounts, categories, transactions, importBatches, commitments: recurring.filter((r) => isLiveCommitment(r)).sort(byYourOrder) };
 
-  const advice = shareAdvice({ installed: isInstalled(), iphone: isIPhone() });
-
   // Everything sits inside a root that is rebuilt on each render. Listeners go
   // on that root, not on the shared view container - otherwise every re-render
   // would stack another handler (saving an alert twice) and the handlers would
   // keep firing on whatever screen is shown next.
-  container.innerHTML = mixInbox(params, advice);
+  container.innerHTML = mixInbox(params);
 
   container.querySelectorAll('.al-direction').forEach(slidingPill);
   wire(container.querySelector('.inbox-root'), container);
@@ -130,8 +118,9 @@ function editsFromDraft(d) {
 }
 
 // 9.14 B1 + 9.15 P1: one big paste button first, the alerts to check as rows (a plain one opens in Add, the rest unfold their card),
-// typing by hand and sharing from Messages behind a line each.
-function mixInbox(params, advice) {
+// typing by hand behind a line. 9.2.1 (owner, 14 Dec 2026): "Share straight from Messages" taken out, it did not work on his phone;
+// every row has a cross that takes it off the list at once.
+function mixInbox(params) {
   const day = (iso) => (iso === isoLocal(new Date()) ? 'today' : iso === isoLocal(new Date(Date.now() - 864e5)) ? 'yesterday' : formatDateNice(iso));
   const rowSmall = (d) => [d.account ? escapeHtml(d.account.label) : '', d.parsed.ok && d.parsed.date ? day(d.parsed.date) : '', !d.parsed.ok || partlyRead(d) ? '<span class="mxq-warn">partly read</span>' : '', d.existing ? '<span class="mxq-warn">may be saved already</span>' : ''].filter(Boolean).join(' · ');
   const amount = (d) => (d.parsed.ok && d.parsed.amount ? `<span class="mx-num">${d.parsed.direction === 'credit' ? '+' : ''}${formatCurrency(d.parsed.amount)}</span>` : '');
@@ -142,10 +131,11 @@ function mixInbox(params, advice) {
     .filter((c) => fitsDirection(c, d.parsed.direction))
     .map((c) => `<option value="${c.id}"${c.id === d.categoryId ? ' selected' : ''}>${escapeHtml(c.name)}</option>`)
     .join('')}`;
+  const drop = (d) => `<button type="button" class="sv-drop" data-drop-alert="${escapeAttr(d.item.id)}" aria-label="${escapeAttr(`Remove ${alertName(d)} from the list`)}">${icon('close')}</button>`;
   const row = (d) =>
     opensInAdd(d)
-      ? `<li class="sv-arow" data-id="${escapeAttr(d.item.id)}"><input type="checkbox" class="sv-tick"${isReady(d) ? ' checked' : ''} aria-label="${escapeAttr(`Save ${alertName(d)}`)}"><button type="button" class="sv-open" data-open-alert="${escapeAttr(d.item.id)}"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span></button>${amount(d)}<select class="mxq-sel sv-acat" aria-label="${escapeAttr(`Category, ${alertName(d)}`)}">${cats(d)}</select></li>`
-      : `<li class="mxq-fli"><details class="inbox-fold"><summary class="mxq-frow"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span><span class="mxq-r">${amount(d)}${chev}</span></summary><div class="mxq-fbody">${draftTemplate(d)}</div></details></li>`;
+      ? `<li class="sv-arow" data-id="${escapeAttr(d.item.id)}"><input type="checkbox" class="sv-tick"${isReady(d) ? ' checked' : ''} aria-label="${escapeAttr(`Save ${alertName(d)}`)}"><button type="button" class="sv-open" data-open-alert="${escapeAttr(d.item.id)}"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span></button>${amount(d)}<select class="mxq-sel sv-acat" aria-label="${escapeAttr(`Category, ${alertName(d)}`)}">${cats(d)}</select>${drop(d)}</li>`
+      : `<li class="mxq-fli sv-fli"><details class="inbox-fold"><summary class="mxq-frow"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span><span class="mxq-r">${amount(d)}${chev}</span></summary><div class="mxq-fbody">${draftTemplate(d)}</div></details>${drop(d)}</li>`;
   const plain = drafts.filter(opensInAdd);
   return `<div class="inbox-root mxq inbox-mx">
     ${params.fromShare === 0 ? '<p class="mxq-sm" id="share-empty">Nothing new came through Share. It may already be in the list, or the message had no text. Copy the message and tap Paste a copied message.</p>' : ''}
@@ -163,10 +153,6 @@ function mixInbox(params, advice) {
       <details class="mx-drop" id="inbox-hand"><summary><span>Type or paste by hand</span><span class="mx-dfig"><i class="mx-ar" aria-hidden="true"></i></span></summary>
         <div class="mx-dbody"><textarea id="inbox-text" class="mxq-in" rows="4" spellcheck="false" autocomplete="off" aria-label="The bank message" placeholder="Spent Rs.329 On HDFC Bank Card 4321 At SWIGGY…"></textarea>
         <button type="button" class="mx-step mxq-fill mxq-wide" id="inbox-read" style="margin-top:8px">Read it</button></div></details>
-      <details class="mx-drop"${advice.ok ? '' : ' open'}><summary><span>Share straight from Messages</span><span class="mx-dfig"><small>how</small><i class="mx-ar" aria-hidden="true"></i></span></summary>
-        <div class="mx-dbody">${advice.ok ? '' : `<p class="mxq-sm">${advice.text}</p>`}
-        <ol class="setup-steps"><li>In Messages, long-press the bank SMS.</li><li>Tap <strong>Share</strong> - if you don't see it, it's in the <strong>⋮</strong> menu.</li><li>Pick <strong>Kawach</strong>. The app opens with the alert ready to check.</li></ol>
-        <p class="mxq-sm">Emails: select the text in Gmail, Share, Kawach. Not in the list? Reinstall the app from Chrome's menu.</p></div></details>
     </div>
   </div>`;
 }
@@ -500,10 +486,14 @@ function wire(root, container) {
 
     busy = true;
     try {
-      if (e.target.closest('.alert-skip') && card) {
-        await dismissAlert(card.dataset.id);
+      // the cross on a row, or Skip inside its card: off the list at once, and the dot on + counts again
+      const drop = e.target.closest('[data-drop-alert]');
+      if (drop) e.preventDefault();
+      if (drop || (e.target.closest('.alert-skip') && card)) {
+        await dismissAlert(drop ? drop.dataset.dropAlert : card.dataset.id);
         showToast('Removed from the list');
         await refresh();
+        (await import('../haven-ui.js')).markWaiting();
         return;
       }
 
@@ -580,6 +570,11 @@ function wire(root, container) {
 async function ingest(text, refresh) {
   if (!text || !text.trim()) {
     showToast('Nothing to read yet');
+    return;
+  }
+  // 9.2.1: a message already saved as a payment is said so, never put back on the list
+  if (await alreadySaved(text)) {
+    showToast('Already saved - nothing added');
     return;
   }
   const before = new Set([...document.querySelectorAll('.alert-card[data-id]')].map((c) => c.dataset.id));

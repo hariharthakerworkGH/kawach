@@ -22,13 +22,43 @@ const INBOX_STORE = 'alertInbox';
 // worker can't reliably write to IndexedDB before the page has upgraded it.
 const SHARE_CACHE = 'share-inbox';
 
+// 9.2.1 (owner, 14 Dec 2026: a message already saved, pasted again, sat on Bank alerts as "may be saved already" and kept the dot on +
+// lit on every screen). A message whose fingerprint says which payment it is (the bank's time, a reference or the balance after it) and
+// matches a saved payment is that payment: it is never queued again, and one left waiting from before is taken off the list. A message
+// without them cannot tell two ₹50 chais on one day apart, so it still waits, marked, for the person to say.
+const strongKey = (text) => {
+  const p = parseAlert(text);
+  return p.ok && (p.time || p.ref || p.balanceAfter != null) ? alertFingerprint(p) : null;
+};
+const savedKeys = async () => new Set((await getAll('transactions')).map((t) => t.alertKey).filter(Boolean));
+
 export async function pendingAlerts() {
   const rows = await getAll(INBOX_STORE);
-  return rows.sort((a, b) => a.receivedAt - b.receivedAt);
+  if (!rows.length) return rows;
+  await loadLearned();
+  const saved = await savedKeys();
+  const keep = [];
+  for (const row of rows) {
+    const key = strongKey(row.rawText);
+    if (key && saved.has(key)) await dismissAlert(row.id);
+    else keep.push(row);
+  }
+  return keep.sort((a, b) => a.receivedAt - b.receivedAt);
 }
 
 export async function pendingCount() {
-  return (await getAll(INBOX_STORE)).length;
+  return (await pendingAlerts()).length;
+}
+
+// Is this text a message already saved as a payment? Paste says so and stays where it is, instead of sending you to an empty list.
+export async function alreadySaved(text) {
+  await loadLearned();
+  const saved = await savedKeys();
+  const pieces = splitAlerts(String(text || ''));
+  return pieces.length > 0 && pieces.every((piece) => {
+    const key = strongKey(piece);
+    return Boolean(key && saved.has(key));
+  });
 }
 
 // Adds whatever text was shared or pasted, one inbox item per alert in it.
@@ -42,10 +72,14 @@ export async function addToInbox(text, via = 'paste', receivedAt = Date.now()) {
   // reference, and ICICI's include the remaining limit, which changes with
   // every spend.
   const waiting = new Set((await getAll(INBOX_STORE)).map((row) => normalise(row.rawText)));
+  const saved = await savedKeys();
   let added = 0;
   for (let i = 0; i < pieces.length; i++) {
     const key = normalise(pieces[i]);
     if (waiting.has(key)) continue;
+    // already saved as a payment (9.2.1, above): not queued again
+    const strong = strongKey(pieces[i]);
+    if (strong && saved.has(strong)) continue;
     waiting.add(key);
     // One millisecond apart, so alerts shared together are listed in the order
     // they arrived rather than in whatever order their random ids sort.

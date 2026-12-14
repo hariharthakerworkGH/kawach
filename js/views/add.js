@@ -21,7 +21,7 @@ import { peopleStanding, personNamed, updatePerson } from '../people.js';
 import { isIncomeCategory } from '../merchant-rules.js';
 import { bestCardFor } from '../rewards.js';
 import { mixAdd } from '../mix-money.js';
-import { saveAlert, pendingCount, pendingAlerts, addToInbox, dismissAlert } from '../alert-inbox.js';
+import { saveAlert, pendingCount, pendingAlerts, addToInbox, dismissAlert, alreadySaved } from '../alert-inbox.js';
 import { isDemo } from '../demo-flag.js';
 
 export async function render(container, params = {}) {
@@ -1023,6 +1023,11 @@ export async function render(container, params = {}) {
       if (!text || !text.trim()) {
         showToast('Nothing copied to read - paste it on Bank alerts');
         toAlerts();
+        return;
+      }
+      // 9.2.1: the copied message is one already saved: say so here, nothing queued, Add stays as it was
+      if (await alreadySaved(text)) {
+        showToast('Already saved - nothing added');
         return;
       }
       const before = new Set((await pendingAlerts()).map((a) => a.id));

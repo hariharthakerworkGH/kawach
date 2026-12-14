@@ -14,6 +14,21 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.2.1',
+    items: [
+      {
+        icon: 'inbox',
+        title: "A message already saved stays saved",
+        text: "Paste a bank message you have already added and Kawach says so. It is not put back on the list, and the dot on + goes.",
+      },
+      {
+        icon: 'inbox',
+        title: "Close any waiting message",
+        text: "Every message on Bank alerts has a cross. Tap it to take the message off the list. Nothing is saved.",
+      },
+    ],
+  },
+  {
     version: '9.2',
     items: [
       {
