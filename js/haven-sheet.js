@@ -11,6 +11,8 @@ const reduced = () => Boolean(window.matchMedia && window.matchMedia('(prefers-r
 
 /* Going to another screen (a link inside the sheet, the back button) puts the sheet away first. */
 export function closeAddSheet() { if (closer) closer(); }
+/* Still open when a save's tick ends: only then does the save land on Summary (js/app.js hv-added). */
+export function addSheetOpen() { return isOpen; }
 
 export async function openAddSheet(params = {}) {
   if (isOpen) return;
@@ -58,10 +60,9 @@ export async function openAddSheet(params = {}) {
     el.addEventListener('pointercancel', end);
   }
   const add = await import('./views/add.js');
-  // A save tells the screen underneath to draw itself again, so the figure it shows is the new one. The sheet stays (the owner's E,
-  // mockups/9.3-one-look): the row prints on today's slip under the form and Left counts down there, ready for the next one; the
-  // close button, the scrim, back or a drag put it away.
-  await add.render(body, { ...params, onSaved: () => window.dispatchEvent(new Event('hv-refresh')) });
+  // A save, once its tick has played, puts the sheet away and lands on Summary with the new figure (js/app.js hv-added). Until
+  // 9.2 the sheet stayed for the next one (the owner's 9.3 E); on 14 Dec 2026 he asked for one payment per Add, Summary after.
+  await add.render(body, { ...params, onSaved: () => window.dispatchEvent(new CustomEvent('hv-added', { detail: { from: 'sheet' } })) });
   // the keyboard stays down: the amount is typed on the keypad (the form's own focus() on the amount is harmless, it has no keyboard)
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('sheet-open')));
   release = holdFocus(sheet, { initial: sheet.querySelector('#hv-close') });

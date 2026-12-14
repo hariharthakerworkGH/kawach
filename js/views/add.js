@@ -745,7 +745,8 @@ export async function render(container, params = {}) {
       const work = transaction.isReimbursable ? ' · Left to spend unchanged' : cashSpend ? (cashPlan ? ' · comes off your cash plan' : ' · counted in Left to spend') : '';
       showToast(`Saved ${direction === 'debit' ? '-' : '+'}₹${(amount / 100).toLocaleString('en-IN')}${work}`);
     }
-    savedFeedback(form.querySelector('button[type="submit"]'), params.onSaved);
+    // More alerts waiting: the Bank alerts list takes over (below), so the sheet does not land on Summary first.
+    savedFeedback(form.querySelector('button[type="submit"]'), moreAlerts ? null : params.onSaved);
 
     form.reset();
     // reset() clears the checkboxes but not the switches drawn for them: a Work cost left lit would say the next payment is one when it is not
@@ -904,6 +905,9 @@ export async function render(container, params = {}) {
   const stepTwo = container.querySelector('.hv-addstep2');
   const nextBtn = container.querySelector('#hv-next');
   const sumBtn = container.querySelector('#add-sum');
+  const severalBtn = container.querySelector('#add-several');
+  // W1: the amount typed so far goes with you as the list's first row
+  severalBtn?.addEventListener('click', () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'several', amount: paiseFrom(amountInput.value) || 0 } })));
   const changeBox = container.querySelector('#add-change');
   const looksLine = container.querySelector('#add-looks');
   const costMark = container.querySelector('#add-cost-mark');
@@ -920,6 +924,8 @@ export async function render(container, params = {}) {
     sumBtn.querySelector('.add-sum__line').textContent = `${alertItem ? '' : `${word} · `}${acc ? acc.label : 'Cash'} · ${d === today ? 'Today' : formatDateNice(d)}`;
     const go = nextBtn && nextBtn.querySelector('.go');
     if (go) go.textContent = parseFloat(amountInput.value) > 0 ? `Next · ${rupees(amountInput.value)}` : 'Next';
+    // the list is for spends typed in: not for money in, a person, or a bank message being checked
+    if (severalBtn) severalBtn.hidden = direction !== 'debit' || Boolean(alertItem);
   };
   const paintCost = () => {
     const c = commitmentPick && commitments.find((r) => r.id === commitmentPick.value);
@@ -946,7 +952,10 @@ export async function render(container, params = {}) {
     stepTwo.hidden = n !== 2;
     form.dataset.hvStep = String(n);
     container.dataset.addStep = String(n);
-    if (n === 1) guessed = null;
+    if (n === 1) {
+      guessed = null;
+      paintTop();
+    }
     if (n === 2) {
       changeBox.hidden = true;
       sumBtn.setAttribute('aria-expanded', 'false');
@@ -1261,7 +1270,13 @@ function havenArrangeAdd(container) {
   next.id = 'hv-next';
   next.className = 'hv-btn full lg-save lg-next';
   next.innerHTML = '<span class="lbl"><span class="go">Next</span></span>';
-  one.append(ways, toggle, wrap.closest('.amount-field') || wrap, pad, next);
+  // 9.2 W1 (mockups/9.18-add-several): one quiet line under Next to the list for several spends (js/views/several.js)
+  const several = document.createElement('button');
+  several.type = 'button';
+  several.id = 'add-several';
+  several.className = 'mxq-lnk add-several';
+  several.textContent = 'Several to add? Add them as a list';
+  one.append(ways, toggle, wrap.closest('.amount-field') || wrap, pad, next, several);
   const two = document.createElement('div');
   two.className = 'hv-addstep hv-addstep2 hv-stack';
   two.dataset.step = '2';

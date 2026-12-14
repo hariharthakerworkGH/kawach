@@ -137,6 +137,11 @@ export function paybackRow(item, intoId, today, time = clockOf()) {
 
 // T: "Got it" writes the payback, then the figures count to what free-to-spend now says.
 let lastSaid = null;
+// 9.2: a save made on another screen (Add several, Bank alerts) says its line on the Summary drawn next, with Left as it now is.
+export async function sayAdded(words) {
+  const f = await computeFreeToSpend();
+  lastSaid = { html: escapeHtml(`${words} Left to spend ${formatRupees(f.free)}.`), at: Date.now() };
+}
 async function gotIt(sum, li, item, into, f, today) {
   if (!li || li.classList.contains('back')) return;
   li.classList.add('back');
@@ -212,7 +217,7 @@ export function mixAdd(container) {
     return f;
   };
   fill(false);
-  // After a save the row prints onto the slip and Left counts down; in Mix the sheet stays open for the next one (js/haven-sheet.js).
+  // After a save the row prints onto the slip and Left counts down, then the sheet goes and Summary says the same line (lastSaid).
   const onSaved = () => {
     if (!container.isConnected) { window.removeEventListener('hv-saved', onSaved); return; }
     setTimeout(async () => {
@@ -225,6 +230,8 @@ export function mixAdd(container) {
         x.querySelector('.mx-rc').animate([{ transform: 'translateY(-10px)' }, { transform: 'none' }], { duration: 400, easing: EASE });
       }
       x.querySelector('.mx-said').textContent = `Added. Left to spend ${formatRupees(f.free)}.`;
+      // 9.2: Summary, drawn next, says it too (line 111 reads this for 8 s)
+      lastSaid = { html: escapeHtml(`Added. Left to spend ${formatRupees(f.free)}.`), at: Date.now() };
     }, 0);
   };
   window.addEventListener('hv-saved', onSaved);

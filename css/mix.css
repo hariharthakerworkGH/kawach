@@ -777,3 +777,46 @@ html:root[data-skin="mix"] .settings-mx .settings-lock-note { margin: 6px 0 4px;
 /* the spreading and unfolding stand still for people who asked for less motion */
 @media (prefers-reduced-motion: reduce) { html:root[data-skin="mix"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev, .add-flag) { transition: none; } }
 html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-pf, .mx-gsel, .mx-fp path, .mx-ar, .mx-tile, .wr-chev, .add-flag) { transition: none; }
+
+/* ---------------------------------------------------------------- Add several, and Bank alerts as one list (9.2: the owner's W1 P1 S1, mockups/9.18-add-several) */
+/* Add's first step: one quiet line under Next to the list */
+html:root[data-skin="mix"] .add-several { display: flex; justify-content: center; align-items: center; width: 100%; margin-top: 2px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+html:root[data-skin="mix"] .add-several[hidden] { display: none; }
+/* the account and the day, once, side by side */
+/* the day box as wide as its date (half the row cut the year at 320); the account takes the rest */
+html:root[data-skin="mix"] .sv-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+html:root[data-skin="mix"] .sv-tf { display: block; min-width: 0; }
+html:root[data-skin="mix"] .sv-tf :is(select, input) { width: 100%; min-width: 0; box-sizing: border-box; }
+html:root[data-skin="mix"] .sv-tf input[type="date"] { width: auto; padding: 0 10px; }
+html:root[data-skin="mix"] .sv > .sv-tip { margin-top: 8px; }
+/* a row: amount, where and category on one line; its cost opens under it */
+/* as the mockup: the category column as wide as its name, never cut; "where" gives way */
+html:root[data-skin="mix"] .sv-list > li.sv-row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px; padding: 6px 0; }
+html:root[data-skin="mix"] .sv-row .mxq-in { min-width: 0; padding: 0 10px; font-size: 15px; }
+html:root[data-skin="mix"] .sv-row .sv-amt { font-weight: 700; }
+html:root[data-skin="mix"] .sv-row .mxq-sel { width: 100%; min-width: 0; text-overflow: ellipsis; }
+html:root[data-skin="mix"] .sv-row .sv-cat { width: auto; field-sizing: content; max-width: min(46vw, 200px); padding: 0 8px; font-size: 13px; }
+/* "Enter an amount" goes under the whole row, never between its boxes */
+html:root[data-skin="mix"] .sv-row .field-error { order: 9; }
+html:root[data-skin="mix"] .sv-addrow.sv-addrow { min-height: 44px; border: 1.5px dashed var(--mx-rule); border-radius: 12px; background: none; }
+html:root[data-skin="mix"] .sv-row .sv-costl { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+html:root[data-skin="mix"] .sv-row .sv-costl[hidden] { display: none; }
+html:root[data-skin="mix"] .sv-row .sv-costl .mxq-lab { margin: 0; }
+html:root[data-skin="mix"] .sv-row .field-error { grid-column: 1 / -1; margin: 0; }
+html:root[data-skin="mix"] .sv-tot { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 0; font-weight: 600; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .sv-tot b { font-size: 17px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .sv-save { min-height: 48px; font-size: 16px; }
+html:root[data-skin="mix"] .sv > .sv-save { margin-top: 8px; }
+html:root[data-skin="mix"] .sv-save:disabled { background: none !important; color: var(--lg-ink2) !important; border-color: var(--mx-rule) !important; }
+/* Bank alerts: a plain message is a row with a tick, its amount and its category; the rest keep their own question behind a tap */
+html:root[data-skin="mix"] .mxq-list > li.sv-arow { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "tick name amt" "tick name cat"; gap: 2px 10px; padding: 6px 0; }
+html:root[data-skin="mix"] .sv-arow > .sv-tick { grid-area: tick; }
+html:root[data-skin="mix"] .sv-arow > .sv-open { grid-area: name; min-height: 44px; padding: 0; border: 0; background: none; color: var(--lg-ink); font: inherit; text-align: left; cursor: pointer; }
+html:root[data-skin="mix"] .sv-arow > .mx-num { grid-area: amt; justify-self: end; font-size: 15px; font-weight: 700; white-space: nowrap; }
+html:root[data-skin="mix"] .sv-arow > .sv-acat { grid-area: cat; justify-self: end; max-width: 46cqi; min-height: 44px; font-size: 13px; text-overflow: ellipsis; }
+html:root[data-skin="mix"] .sv-arow.is-off > :not(.sv-tick) { opacity: .55; }
+html:root[data-skin="mix"] .sv-tick { appearance: none; -webkit-appearance: none; position: relative; box-sizing: border-box; width: 24px; height: 24px; margin: 0; border-radius: 6px; border: 1.5px solid var(--lg-ink); background: none; cursor: pointer; }
+html:root[data-skin="mix"] .sv-tick::before { content: ""; position: absolute; inset: -10px; }
+html:root[data-skin="mix"] .sv-tick:checked { background: var(--lg-ink); }
+html:root[data-skin="mix"] .sv-tick:checked::after { content: ""; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px; border-right: 2px solid var(--lg-bg); border-bottom: 2px solid var(--lg-bg); transform: rotate(45deg); }
+html:root[data-skin="mix"] .sv-tick:focus-visible { outline: 2px solid var(--mx-acc); outline-offset: 2px; }

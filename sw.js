@@ -5,7 +5,7 @@
 // counter, not the version people see). The app compares
 // the two at runtime to tell the user when they are looking at a stale copy,
 // so they must move together.
-const CACHE_NAME = 'expense-tracker-v375';
+const CACHE_NAME = 'expense-tracker-v376';
 
 const APP_SHELL = [
   './',
@@ -75,6 +75,7 @@ const APP_SHELL = [
   './js/local-copies.js',
   './js/work-report.js',
   './js/views/workreport.js',
+  './js/views/several.js',
   './js/redraw.js',
   './js/frequency.js',
   './js/planner.js',

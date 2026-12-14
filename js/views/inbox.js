@@ -1,10 +1,11 @@
 import { getAll } from '../db.js';
-import { formatCurrency, formatDateNice } from '../format.js';
+import { formatCurrency, formatDateNice, formatRupees } from '../format.js';
+import { sayAdded } from '../mix-money.js';
 import { isDemo } from '../demo-flag.js';
 import { matchCategoryForDescription, isIncomeCategory, fitsDirection } from '../merchant-rules.js';
 import { flyWordsToFields } from '../haven-life.js';
 import { parseAlert, resolveAccount, findExisting, alertFingerprint, dateMatch } from '../alerts.js';
-import { pendingAlerts, addToInbox, dismissAlert, saveAlert } from '../alert-inbox.js';
+import { pendingAlerts, pendingCount, addToInbox, dismissAlert, saveAlert } from '../alert-inbox.js';
 import { loadLearned } from '../alert-learning.js';
 import { showToast } from '../toast.js';
 import { commitmentField, cardPaymentField } from './add.js';
@@ -89,14 +90,13 @@ export async function render(container, params = {}) {
   drafts = built;
   context = { accounts, categories, transactions, importBatches, commitments: recurring.filter((r) => isLiveCommitment(r)).sort(byYourOrder) };
 
-  const ready = drafts.filter(isReady);
   const advice = shareAdvice({ installed: isInstalled(), iphone: isIPhone() });
 
   // Everything sits inside a root that is rebuilt on each render. Listeners go
   // on that root, not on the shared view container - otherwise every re-render
   // would stack another handler (saving an alert twice) and the handlers would
   // keep firing on whatever screen is shown next.
-  container.innerHTML = mixInbox(params, ready, advice);
+  container.innerHTML = mixInbox(params, advice);
 
   container.querySelectorAll('.al-direction').forEach(slidingPill);
   wire(container.querySelector('.inbox-root'), container);
@@ -131,15 +131,22 @@ function editsFromDraft(d) {
 
 // 9.14 B1 + 9.15 P1: one big paste button first, the alerts to check as rows (a plain one opens in Add, the rest unfold their card),
 // typing by hand and sharing from Messages behind a line each.
-function mixInbox(params, ready, advice) {
+function mixInbox(params, advice) {
   const day = (iso) => (iso === isoLocal(new Date()) ? 'today' : iso === isoLocal(new Date(Date.now() - 864e5)) ? 'yesterday' : formatDateNice(iso));
   const rowSmall = (d) => [d.account ? escapeHtml(d.account.label) : '', d.parsed.ok && d.parsed.date ? day(d.parsed.date) : '', !d.parsed.ok || partlyRead(d) ? '<span class="mxq-warn">partly read</span>' : '', d.existing ? '<span class="mxq-warn">may be saved already</span>' : ''].filter(Boolean).join(' · ');
   const amount = (d) => (d.parsed.ok && d.parsed.amount ? `<span class="mx-num">${d.parsed.direction === 'credit' ? '+' : ''}${formatCurrency(d.parsed.amount)}</span>` : '');
   const chev = '<i class="mxq-chev" aria-hidden="true"></i>';
+  // 9.2 S1 (mockups/9.18-add-several): a plain message is a row with a tick and its category, saved with the others by one Save; its
+  // name still opens it in Add to change anything. A move between your accounts or a card bill stays a row that opens its question.
+  const cats = (d) => `<option value="">Category</option>${az(context.categories, 'name')
+    .filter((c) => fitsDirection(c, d.parsed.direction))
+    .map((c) => `<option value="${c.id}"${c.id === d.categoryId ? ' selected' : ''}>${escapeHtml(c.name)}</option>`)
+    .join('')}`;
   const row = (d) =>
     opensInAdd(d)
-      ? `<li role="button" tabindex="0" data-open-alert="${escapeAttr(d.item.id)}"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span><span class="mxq-r">${amount(d)}${chev}</span></li>`
+      ? `<li class="sv-arow" data-id="${escapeAttr(d.item.id)}"><input type="checkbox" class="sv-tick"${isReady(d) ? ' checked' : ''} aria-label="${escapeAttr(`Save ${alertName(d)}`)}"><button type="button" class="sv-open" data-open-alert="${escapeAttr(d.item.id)}"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span></button>${amount(d)}<select class="mxq-sel sv-acat" aria-label="${escapeAttr(`Category, ${alertName(d)}`)}">${cats(d)}</select></li>`
       : `<li class="mxq-fli"><details class="inbox-fold"><summary class="mxq-frow"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span><span class="mxq-r">${amount(d)}${chev}</span></summary><div class="mxq-fbody">${draftTemplate(d)}</div></details></li>`;
+  const plain = drafts.filter(opensInAdd);
   return `<div class="inbox-root mxq inbox-mx">
     ${params.fromShare === 0 ? '<p class="mxq-sm" id="share-empty">Nothing new came through Share. It may already be in the list, or the message had no text. Copy the message and tap Paste a copied message.</p>' : ''}
     <button type="button" class="mxr-paste" id="inbox-paste">${icon('inbox')}${isDemo() ? 'Try an example message' : 'Paste a copied message'}</button>
@@ -147,8 +154,9 @@ function mixInbox(params, ready, advice) {
     ${
       drafts.length
         ? `<h4 class="mx-sh">To check<small>${drafts.length} alert${drafts.length === 1 ? '' : 's'}</small></h4>
+           ${plain.length ? '<p class="mxq-sm sv-asay">Read from your SMS. Untick any you do not want.</p>' : ''}
            <ul class="mxq-list">${drafts.map(row).join('')}</ul>
-           ${ready.length > 1 ? `<button type="button" class="mx-step mxq-wide" id="inbox-save-all">Save ${ready.length} ready</button>` : ''}`
+           ${plain.length ? '<button type="button" class="mx-step mxq-fill mxq-wide sv-save" id="inbox-save-ticked"></button>' : ''}`
         : '<p class="mxq-sm">No alerts waiting. Nothing counts until you save it.</p>'
     }
     <div>
@@ -163,7 +171,7 @@ function mixInbox(params, ready, advice) {
   </div>`;
 }
 
-// Safe to save in one tap: fully read, account known, not already in the app.
+// Safe to save in one tap: fully read, account known, not already in the app. A plain row starts ticked only then (9.2 S1).
 function isReady(d) {
   return d.parsed.ok && (d.parsed.confidence === 'exact' || d.parsed.confidence === 'learned') && d.account && !d.existing && d.parsed.direction && !needsOtherEnd(d.parsed);
 }
@@ -427,6 +435,22 @@ function wire(root, container) {
     if (e.target.matches('.al-commitment') && !c.dataset.catByHand) followCommitment(c);
   });
   root.querySelectorAll('.alert-card').forEach(syncOther);
+  // S1: the Save under the list saves the ticked rows, and says how many and how much
+  const tickedSave = root.querySelector('#inbox-save-ticked');
+  const ticked = () => [...root.querySelectorAll('.sv-arow')]
+    .filter((li) => li.querySelector('.sv-tick').checked)
+    .map((li) => ({ li, d: drafts.find((x) => x.item.id === li.dataset.id) }))
+    .filter((x) => x.d);
+  const allSpent = (list) => list.every((x) => x.d.parsed.direction === 'debit');
+  const tally = () => {
+    if (!tickedSave) return;
+    root.querySelectorAll('.sv-arow').forEach((li) => li.classList.toggle('is-off', !li.querySelector('.sv-tick').checked));
+    const t = ticked();
+    tickedSave.disabled = !t.length;
+    tickedSave.textContent = !t.length ? 'Save' : allSpent(t) ? `Save ${t.length} · ${formatRupees(t.reduce((s, x) => s + x.d.parsed.amount, 0))}` : `Save ${t.length}`;
+  };
+  root.addEventListener('change', (e) => { if (e.target.matches('.sv-tick')) tally(); });
+  tally();
   // Mix: a plain alert's row opens it in Add, filled in (9.15 F1)
   const openInAdd = (id) => {
     const d = drafts.find((x) => x.item.id === id);
@@ -499,24 +523,29 @@ function wire(root, container) {
         return;
       }
 
-      if (e.target.closest('#inbox-save-all')) {
-        let saved = 0;
+      // S1: every ticked row, as the message gave it with the category on its row. Moves and card bills are never in it: each asks
+      // its own question when tapped. Nothing left to check: Summary says what was added (as Add, 9.2); else the list, shorter.
+      if (e.target.closest('#inbox-save-ticked')) {
+        const done = [];
         const keysThisPass = new Set();
-        for (const d of drafts.filter(isReady)) {
-          const key = alertFingerprint(d.parsed);
+        for (const x of ticked()) {
+          const key = alertFingerprint(x.d.parsed);
           if (keysThisPass.has(key)) continue;
-          const cardEl = root.querySelector(`.alert-card[data-id="${d.item.id}"]`);
-          // a row in Mix has no card: what the card would have read, as the alert gave it
-          const edits = cardEl ? readEdits(cardEl, d) : opensInAdd(d) ? editsFromDraft(d) : null;
-          if (!edits || edits.error) continue;
-          // saveAlert re-checks the database itself, so even an alert saved on
-          // another device a moment ago is caught.
-          if (await saveAlert(d.item, edits)) {
-            saved++;
+          const edits = { ...editsFromDraft(x.d), categoryId: x.li.querySelector('.sv-acat').value || null };
+          // saveAlert re-checks the database itself, so an alert saved on another device a moment ago is caught, never saved twice
+          if (await saveAlert(x.d.item, edits)) {
+            done.push(x);
             keysThisPass.add(key);
           }
         }
-        showToast(`Saved ${saved} alert${saved === 1 ? '' : 's'}`);
+        if (done.length && !(await pendingCount())) {
+          const words = allSpent(done) ? `Added ${done.length} · ${formatRupees(done.reduce((s, x) => s + x.d.parsed.amount, 0))}.` : `Added ${done.length}.`;
+          await sayAdded(words);
+          window.dispatchEvent(new Event('hv-saved'));
+          window.dispatchEvent(new CustomEvent('hv-added', { detail: { from: 'inbox' } }));
+          return;
+        }
+        showToast(done.length ? `Saved ${done.length} alert${done.length === 1 ? '' : 's'}` : 'Already saved - nothing added');
         await refresh();
         return;
       }

@@ -14,6 +14,27 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.2',
+    items: [
+      {
+        icon: 'summary',
+        title: "After Save, you are back on Summary",
+        text: "Save a payment and Add closes. Summary says it was added and what is left to spend.",
+      },
+      {
+        icon: 'wallet',
+        title: "Several to add? Add them as a list",
+        text: "Under Next on Add. One row for each payment: amount, where and category, with its cost behind a tap. The account and day are set once. Save all adds them together.",
+        guide: [{ view: 'add', target: '#add-several', text: "More than one payment to add? Put them in one list here." }],
+      },
+      {
+        icon: 'inbox',
+        title: "Bank messages as one list",
+        text: "Each message you paste is a row with a tick and its category. One Save adds the ticked ones. A card bill or money moved between your accounts still asks its question first.",
+      },
+    ],
+  },
+  {
     version: '9.1',
     items: [
       {

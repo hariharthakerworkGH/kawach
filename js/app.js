@@ -2,7 +2,7 @@ import { openDB, getAll, put, onLocalChange, forgetCachedReads, damagedRecords, 
 import { wireExplain } from './explain.js';
 import { havenHeader } from './haven-ui.js';
 import { initMotion, stretchMark } from './haven-motion.js';
-import { openAddSheet, closeAddSheet } from './haven-sheet.js';
+import { openAddSheet, closeAddSheet, addSheetOpen } from './haven-sheet.js';
 import { guardApp } from './lock.js';
 import { isDemo } from './demo-flag.js';
 import { getSyncConfig, getSyncPassphrase, syncNow } from './sync.js';
@@ -59,6 +59,7 @@ const views = {
   policies: { title: 'Policies', module: null, load: () => import('./views/policies.js') },
   bills: { title: 'One-time bills', module: null, load: () => import('./views/bills.js') },
   workreport: { title: 'Work costs', module: null, load: () => import('./views/workreport.js') },
+  several: { title: 'Add several', module: null, load: () => import('./views/several.js') },
   categories: { title: 'Categories', module: null, load: () => import('./views/categories.js') },
   import: { title: 'Import Statement', module: null, load: () => import('./views/import.js') },
   settings: { title: 'Backup & Settings', module: null, load: () => import('./views/settings.js') },
@@ -129,7 +130,7 @@ window.addEventListener('resize', () => {
 
 // fromHistory: shown because of the back button (or on start-up). scrollY: where to put you on it, and folds: the sections that
 // were open when you left it. (Screens do not slide: you change screen by the tab bar only.)
-// A redraw of the screen under the Add sheet (hv-refresh) leaves the sheet open: in Mix it stays after a save (js/haven-sheet.js).
+// A redraw of the screen under the Add sheet (hv-refresh) leaves the sheet open; a save closes it and lands on Summary (hv-added).
 let underSheet = false;
 async function showView(name, params = {}, fromHistory = false, scrollY = 0, folds = null) {
   if (!underSheet) closeAddSheet();
@@ -806,6 +807,18 @@ async function init() {
       underSheet = true;
       showView(currentView, here(), true, window.scrollY, foldsNow());
     }
+  });
+  // 9.2 (owner, 14 Dec 2026): a payment saved in the Add sheet is done. The sheet goes and Summary shows what it did; adding
+  // several is the Bank alerts list's job, not a sheet left open. Already on Summary: drawn again where you were.
+  // Only from where the save was made: a tab tapped, back pressed or the sheet closed during the tick means the person moved on, and
+  // Summary must not pull them back (detail.from: 'sheet', or the screen that saved: 'several', 'inbox').
+  window.addEventListener('hv-added', (e) => {
+    const from = e.detail?.from;
+    if (from === 'sheet' ? !addSheetOpen() : from && currentView !== from) return;
+    closeAddSheet();
+    drillBack.length = 0;
+    if (currentView === 'summary') showView('summary', here(), true, window.scrollY, foldsNow());
+    else showView('summary');
   });
   wireExplain();
   // iPhone Safari ignores the page setting for a pinch; it announces the gesture first, and that is stopped here.
