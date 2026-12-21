@@ -14,6 +14,16 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.2.2',
+    items: [
+      {
+        icon: 'inbox',
+        title: "Same amount twice in a day",
+        text: "Pay the same person the same amount in the morning and again at night, and both bank messages save. Kawach tells them apart by the bank's reference number or time.",
+      },
+    ],
+  },
+  {
     version: '9.2.1',
     items: [
       {

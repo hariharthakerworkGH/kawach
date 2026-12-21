@@ -491,7 +491,8 @@ export function resolveAccount(p, accounts, transactions) {
 export function findExisting(p, accountId, transactions) {
   const key = alertFingerprint(p);
   const sameAlert = transactions.find((t) => t.alertKey === key);
-  if (sameAlert) return { kind: 'same-alert', transaction: sameAlert };
+  // With no time, reference or balance in it, a message cannot say it is "this exact alert": two alike payments read the same, so it asks.
+  if (sameAlert) return { kind: p.time || p.ref || p.balanceAfter != null ? 'same-alert' : 'likely', transaction: sameAlert };
   if (!accountId) return null;
 
   const onAccount = transactions.filter((t) => t.accountId === accountId && t.direction === p.direction && t.amount === p.amount);
@@ -503,8 +504,20 @@ export function findExisting(p, accountId, transactions) {
 
   if (!p.date) return null;
   // Two payments of the same amount on the same day (two EMIs) are different when the balance each alert printed afterwards is.
-  const near = onAccount.filter((t) => t.date === p.date && !(p.balanceAfter != null && t.alertBalance != null && t.alertBalance !== p.balanceAfter));
+  const near = onAccount.filter((t) => t.date === p.date && !saysAnother(p, t) && !(p.balanceAfter != null && t.alertBalance != null && t.alertBalance !== p.balanceAfter));
   return near.length ? { kind: 'likely', transaction: near[0] } : null;
+}
+
+// 9.2.2 (owner, 21 Dec 2026: the same fare in the morning and at night was called a repeat). Both messages carry the bank's own mark
+// and the marks differ, so they are two payments: the reference number, or the time printed in the message. The saved row's `time` is
+// not used, it may be when the message was pasted; the bank's own is the seventh part of its alertKey (alertFingerprint above).
+// Up to 5 minutes apart is still asked about: a bank's SMS and email for one spend can print slightly different times.
+function saysAnother(p, t) {
+  if (p.ref && t.alertRef) return p.ref !== t.alertRef;
+  const minutes = (hm) => (/^\d{2}:\d{2}$/.test(hm || '') ? Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)) : null);
+  const a = minutes(p.time);
+  const b = minutes(String(t.alertKey || '').split('|')[6]);
+  return a != null && b != null && Math.abs(a - b) > 5;
 }
 
 // --- Helpers -------------------------------------------------------------
