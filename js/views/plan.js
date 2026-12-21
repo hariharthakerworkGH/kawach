@@ -24,6 +24,7 @@ import { RENEWAL_MONTHS, renews, nextRenewal, renewalsAhead } from '../calendar.
 import { renewalPlan } from '../renewal-plan.js';
 import { monthlySlice, shownSlices, activeKeep, getKeep, chooseAccount, chooseSelf, tickMonth, renewalMonths, renewalNudge, nudgeWords, monthShort } from '../renewal-moves.js';
 import { openMoveSheet } from './renewal-move.js';
+import { policyPot, withPot, INSURANCE } from '../put-away.js';
 import { getGoals, saveGoals, goalProgress, GOAL_IDEAS, countsInCushion } from '../goals.js';
 import { committedBar, radialMeter } from '../charts.js';
 import { categoryIcon } from '../category-icons.js';
@@ -129,6 +130,8 @@ export async function render(container) {
     keepName: keepSaved && !keepSaved.self ? (accounts.find((a) => a.id === keepSaved.accountId) || {}).label : '',
     months: keepMonths,
     nudge: renewalNudge({ keep: keepSaved, months: keepMonths, accounts }),
+    // 9.3 S1: what is saved for them all, once a move has said it was for them (js/put-away.js)
+    pot: inBusiness ? null : policyPot({ transactions, accounts, items: renewalItems, today: todayIso }),
     // where it can be kept: your savings accounts, A to Z
     places: az(laneAccounts.filter((a) => a.type === 'savings' || (a.type === 'bank' && a.spending === false)), 'label'),
   };
@@ -192,6 +195,7 @@ export async function render(container) {
     try {
       figures = await computeFreeToSpend();
       tracker = figures.tracker || [];
+      moves.away = figures.putAway?.policies || null;
     } catch {
       tracker = [];
     }
@@ -1193,8 +1197,8 @@ function loanRow(item, paidFrom) {
 
 // 8.5: the plan for a yearly cost, in the budget's own terms (js/renewal-plan.js): the slice, what is kept back so far, and what is short.
 // A policy shows these on its own page (js/views/policies.js).
-function planLines(item, today, slice) {
-    const p = renewalPlan(item, today);
+function planLines(item, today, slice, pot) {
+    const p = withPot(renewalPlan(item, today), item, pot);
     if (!p) return '';
     // Non-breaking spaces keep "so far" and "added 20 Nov" whole, so a wrap never leaves half of either on its own line.
     // Short on purpose (owner, 30 Nov 2026: "too much text"): one line of figures, and one more only when a cost added late is short.
@@ -1211,11 +1215,14 @@ function renewalKeep({ keep, months, places, keepName }) {
   const select = `<label class="renewal-keep"${keep ? ' hidden' : ''}><span>Where do you keep it?</span><select id="renewal-keep" aria-label="Where renewal money is kept">${keep ? '' : '<option value="">Choose one</option>'}${az(places, 'label').map((a) => `<option value="${a.id}"${val === a.id ? ' selected' : ''}>${escapeHtml(a.label)}</option>`).join('')}<option value="self"${val === 'self' ? ' selected' : ''}>Somewhere else: I tick it myself</option></select></label>`;
   if (!keep) return `<div class="renewal-keepbox">${select}<p class="renewal-hint">Your savings accounts, A to Z. Or "Somewhere else" for a chit fund, gold or cash.</p></div>`;
   const when = (m) => (m.date ? ` on ${formatDateNice(m.date)}` : '');
-  // This month is a sentence under "Kept in"; earlier months are the short record behind "All months".
+  // This month is in the box above (savedBoxes) unless it is ticked by hand; earlier months are the short record behind "All months".
   const row = (m, now) => {
     let sub;
     let st = '';
-    if (keep.self) {
+    if (m.byMove) {
+      sub = now ? 'moved' : `${formatRupees(m.moved)} moved`;
+      st = '<span class="st y">moved ✓</span>';
+    } else if (keep.self) {
       sub = m.status === 'moved' ? (now ? 'moved' : 'ticked') : now ? 'not ticked yet' : 'not ticked';
       st = m.status === 'moved'
         ? `<button type="button" class="renewal-tick st y" data-key="${m.key}" data-on="0" aria-label="Untick ${monthShort(m.key)}">done ✓</button>`
@@ -1237,7 +1244,31 @@ function renewalKeep({ keep, months, places, keepName }) {
       : `<div class="renewal-month"><div>${monthShort(m.key)}<small>${sub}</small></div>${st}</div>`;
   };
   const [current, ...older] = months;
-  return `<div class="renewal-keepbox"><p class="renewal-where">Kept ${keep.self ? 'somewhere else' : `in ${escapeHtml(keepName || '')}`} · <button type="button" class="renewal-change" aria-expanded="false">change</button></p>${select}${current ? row(current, true) : ''}${older.length ? `<details class="renewal-older"><summary>All months</summary>${older.map((m) => row(m)).join('')}</details>` : ''}</div>`;
+  return `<div class="renewal-keepbox"><p class="renewal-where">Kept ${keep.self ? 'somewhere else' : `in ${escapeHtml(keepName || '')}`} · <button type="button" class="renewal-change" aria-expanded="false">change</button></p>${select}${current && keep.self ? row(current, true) : ''}${older.length ? `<details class="renewal-older"><summary>All months</summary>${older.map((m) => row(m)).join('')}</details>` : ''}</div>`;
+}
+
+/* 9.3 (the owner's pick S1, mockups/9.19-moved-and-saved): how much is saved for the yearly costs and how much is left, this month and for
+ * all of them. The month reads the same sum Left to spend uses (figures.putAway); until a move has said it was for them, what reached the
+ * account they are kept in, never beyond the share. The year waits for the first such move: before it there is nothing to add up. */
+function savedBoxes(saving, today, { away, pot, months }) {
+  const need = away ? away.held : monthlySlice(saving);
+  // the record below can know more than the moves do: a month ticked by hand, or moved by "Move it" before 9.3
+  const put = Math.max(pot && away ? away.put : 0, Math.min(need, months[0]?.moved || 0));
+  const left = Math.max(0, need - put);
+  const extra = pot && away ? away.extra : 0;
+  const over = Math.max(0, put - need);
+  const bar = (got, more, all) => `<div class="pv-bar" aria-hidden="true"><i style="width:${((got / Math.max(1, all)) * 100).toFixed(1)}%"></i>${more > 0 ? `<i class="x" style="width:${((more / Math.max(1, all)) * 100).toFixed(1)}%"></i>` : ''}</div>`;
+  const cell = (word, value, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${word}<b class="mx-num">${value}</b></span>`;
+  // More than the month's share is extra, unless it makes up for months that moved less (js/put-away.js).
+  const third = extra > 0 ? cell('Extra', formatRupees(extra), 'ok') : over > 0 ? cell('Caught up', formatRupees(over), 'ok') : '';
+  const ahead = pot && away && away.ahead >= 100 && pot.next?.due ? `<p class="mv-say">${formatRupees(Math.min(away.ahead, pot.saved))} ahead. It fills the ${INSURANCE.test(pot.next.item.label || '') || pot.next.item.policy ? 'policy' : 'one'} due first, ${formatDateNice(pot.next.due).replace(/ /g, ' ')}.</p>` : '';
+  const all = saving.every((i) => i.policy || INSURANCE.test(i.label || '')) ? 'All policies' : 'All of them';
+  return `<div class="pv pv-month"><div class="pv-big"><span>${monthWord(today.slice(0, 7))}</span><b class="mx-num">${formatRupees(put)}</b></div>${bar(put - over, over, Math.max(put, need))}
+      <div class="pv-three">${cell('Needed', formatRupees(need))}${cell('Left', formatRupees(left))}${third}</div>${ahead}</div>
+    ${pot
+      ? `<div class="pv pv-year"><div class="pv-big"><span>Saved for the year</span><b class="mx-num">${formatRupees(pot.saved)}</b></div>${bar(Math.min(pot.saved, pot.all), 0, pot.all)}
+      <div class="pv-three">${cell(all, formatRupees(pot.all))}${cell('Left to save', formatRupees(pot.left))}${pot.next?.due ? cell('Next due', formatDateNice(pot.next.due)) : ''}</div></div>`
+      : ''}`;
 }
 
 /* 8.8 (the owner's pick, 4 Dec 2026): insurance and renewals are ONE list - the same policies sat in two, one for what to save and one
@@ -1263,7 +1294,7 @@ function moreLines(items, unpaidBills, today, moves, moveInRow, inBusiness = fal
       const part = !policy ? '' : renews(item) ? ` · ${formatRupees(slices.get(item.id))} a month` : ' · paid every month';
       return `<button type="button" class="k-row renewal-row ${policy ? 'policy-open' : 'fixed-edit'}${due && days <= 7 ? ' is-soon' : ''}" data-id="${item.id}">
           <span class="lg-ico t4">${categoryStyle(policy ? 'insurance' : item.label).icon}</span>
-          <span class="k-row__body"><span class="k-row__title">${escapeHtml(item.label)}</span><span class="k-row__meta">${escapeHtml(first + part)}</span>${policy ? '' : planLines(item, today, slices.get(item.id))}</span>
+          <span class="k-row__body"><span class="k-row__title">${escapeHtml(item.label)}</span><span class="k-row__meta">${escapeHtml(first + part)}</span>${policy ? '' : planLines(item, today, slices.get(item.id), moves?.pot)}</span>
           <span class="k-row__value">${formatRupees(item.amount)}</span>
         </button>`;
     })
@@ -1274,9 +1305,9 @@ function moreLines(items, unpaidBills, today, moves, moveInRow, inBusiness = fal
   return `<div class="plan-ins">${sectionHead('Insurance and renewals', `<button type="button" id="plan-policies" class="lg-addlink">Add ${icon('add')}</button>`)}
     ${
       listed.length
-        ? `${moves && moves.nudge && !moveInRow ? `<div class="renewal-nudge"><span>${escapeHtml(nudgeWords(moves.nudge))}</span><button type="button" class="renewal-move-btn">Move it</button></div>` : ''}
+        ? `${saving.length && moves && !inBusiness ? savedBoxes(saving, today, moves) : ''}${moves && moves.nudge && !moveInRow ? `<div class="renewal-nudge"><span>${escapeHtml(nudgeWords(moves.nudge))}</span><button type="button" class="renewal-move-btn">Move it</button></div>` : ''}
       <div class="lg-card renewals plan-policies-card">${
-        saving.length ? `<div class="renewal-total"><span>Save each month</span><strong>${formatRupees(monthlySlice(saving))}</strong></div>${moves ? renewalKeep(moves) : ''}` : ''
+        !saving.length ? '' : inBusiness ? `<div class="renewal-total"><span>Save each month</span><strong>${formatRupees(monthlySlice(saving))}</strong></div>${renewalKeep(moves)}` : renewalKeep(moves)
       }${rows}</div>`
         : '<p class="muted-note ps-none">No policies yet. Add one to see when its premium is due.</p>'
     }

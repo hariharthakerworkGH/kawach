@@ -15,6 +15,7 @@ import { icon } from '../icons.js';
 import { categoryStyle } from '../category-style.js';
 import { lgIco, keptBack } from './summary-looks.js';
 import { asShown } from '../renewal-moves.js';
+import { INSURANCE } from '../put-away.js';
 
 const share = (v, of) => (of > 0 ? Math.max(0, Math.min(1, v / of)) : 0);
 
@@ -55,9 +56,6 @@ export function planTop(f) {
 // A skipped set-aside has left 0 and nothing used, so as a "progress" row it read "Used up" with a full bar; it belongs with the skipped bills.
 const isProgress = (t) => !t.skipped && (t.setAside || ['ok', 'heading-over', 'over'].includes(t.status));
 const UNPAID = new Set(['late', 'due', 'part']);
-
-// Names that make a yearly cost an insurance premium. "Premium" is not one: YouTube Premium is not insurance.
-const INSURANCE = /\b(insurance|lic|mediclaim|jeevan|policy)\b/i;
 
 /* One amount, one payment (8.7): every cost that comes once, twice or four times a year, in one row under "Set aside this month",
  * with the one move that puts all of them by. `premiums` is { items: those costs, move: what can be done about this month, open }.

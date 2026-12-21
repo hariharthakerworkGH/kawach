@@ -28,6 +28,7 @@ import { getRecord, bioAvailable, enableLock, disableLock, setFingerprint, setAw
 import { showSecret } from '../secret-sheet.js';
 import { setAutoBackup, runAutoBackup } from '../auto-backup.js';
 import { listLocalCopies, readLocalCopy } from '../local-copies.js';
+import { removeWithHalf } from '../move-money.js';
 
 // Loaded each time the screen is drawn: the copy kept before the last restore, if any (js/backup.js).
 let undoCopy = null;
@@ -69,7 +70,7 @@ export async function render(container, params = {}) {
   const backupOpen = !backup.passphraseSet || changingPass || restoreOpen || Boolean(params.drive);
   const syncOpen = params.drive === 'sync-on' || Boolean(clockNote(sync));
   const categories = await getAll('categories');
-  container.innerHTML = mixPage({ safety, damaged, profile, backup, sync, syncPass, backupValue, syncValue, backupOpen, syncOpen, cycleAware, enabled, permission, daysBefore, lockRecord, canBio, categoryCount: categories.length });
+  container.innerHTML = mixPage({ safety, damaged, profile, backup, sync, syncPass, backupValue, syncValue, backupOpen, syncOpen, cycleAware, enabled, permission, daysBefore, lockRecord, canBio, categoryCount: categories.length, importCount: (await getAll('importBatches')).length });
 
   enhancePasswords(container);
   wireBackup(container, params);
@@ -368,6 +369,9 @@ const KIND_SUB = { salary: 'A fixed amount on a set day', household: 'Given to y
 const mxChev = '<i class="mxq-chev" aria-hidden="true"></i>';
 const mxGo = (id, name, value = '', small = '') => `<li role="button" tabindex="0" id="${id}"><span class="mx-lnm">${name}${small ? `<small>${small}</small>` : ''}</span><span class="mxq-r">${value}${mxChev}</span></li>`;
 const mxFold = (id, name, value, body, open = false) => `<li class="mxq-fli"><details id="${id}"${open ? ' open' : ''}><summary class="mxq-frow"><span class="mx-lnm">${name}</span><span class="mxq-r">${value}${mxChev}</span></summary><div class="mxq-fbody">${body}</div></details></li>`;
+// 9.3 M1 (mockups/9.19-moved-and-saved): what is not about your money waits in three folds that say what is inside. One name, so opening one
+// closes the last (a phone too old for that leaves both open).
+const stCard = (id, ico, name, small, body) => `<details class="st-fold" id="${id}" name="settings-more"><summary class="st-h"><span class="st-ic" aria-hidden="true">${icon(ico)}</span><span class="mx-lnm">${name}<small>${small}</small></span><i class="mxq-chev" aria-hidden="true"></i></summary><div class="st-b">${body}</div></details>`;
 const mxSwitch = (id, name, small, on, disabled = false) => `<li><span class="mx-lnm" id="${id}-label">${name}${small ? `<small id="${id}-sub">${small}</small>` : ''}</span><button type="button" class="mxq-tog" id="${id}" role="switch" aria-checked="${Boolean(on)}" aria-labelledby="${id}-label"${disabled ? ' disabled' : ''}></button></li>`;
 
 function mixPage(o) {
@@ -390,14 +394,13 @@ function mixPage(o) {
       ${o.canBio ? mxSwitch('lock-bio', 'Fingerprint', 'Opens Kawach without typing the PIN', lockRecord.bio) : ''}
       <li><span class="mx-lnm" id="lock-key-label">Recovery key<small>${lockRecord.rk ? `Made ${formatDateNice(isoLocal(new Date(lockRecord.rkAt || Date.now())))}. Opens Kawach if you forget the PIN` : 'None yet. Without one, a forgotten PIN means erasing this phone'}</small></span><button type="button" class="mx-step mxq-mini${lockRecord.rk ? '' : ' mxq-fill'}" id="lock-newkey" aria-labelledby="lock-key-label">${lockRecord.rk ? 'New key' : 'Make one'}</button></li>`
     : '';
-  const acctBody = `<ul class="mxq-list">${mxGo('open-workreport', 'Work costs', '', 'What you paid for work, what came back, what is owed')}
-      <li class="mxq-stack"><span class="mx-lnm" id="ca-label">A file for your CA<small>Income, deductions, tax paid, every payment</small></span><select id="ca-period" class="mxq-sel" aria-labelledby="ca-label">${caPeriods(isoLocal(new Date()))
+  const acctBody = `<ul class="mxq-list"><li class="mxq-stack"><span class="mx-lnm"><small>Income, deductions, tax paid, every payment</small></span><select id="ca-period" class="mxq-sel" aria-label="The months the file covers">${caPeriods(isoLocal(new Date()))
         .map((p, i) => `<option value="${p.id}" ${i === 1 && [3, 4, 5, 6].includes(new Date().getMonth()) ? 'selected' : ''}>${p.label}</option>`)
         .join('')}</select></li></ul>
     <div class="mxq-row2"><button type="button" class="mx-step" id="ca-xlsx">Excel</button><button type="button" class="mx-step" id="ca-pdf">PDF</button></div>
     <p class="mxq-sm">Not locked with your passphrase: share it only with your CA.</p>`;
-  const helpBody = `<ul class="mxq-list">${mxGo('watch-tour', 'Watch the tour')}${mxGo('run-setup', 'Run setup again')}${mxGo('diagnostic-btn', 'Report a problem', '', 'Names and numbers hidden')}${mxGo('diagnostic-full-btn', 'Report a problem, with real names', '', 'Send it only to whoever is helping you')}</ul><p id="diagnostic-status" class="status" hidden></p>`;
   const privacyBody = `<ul class="mxq-list"><li><span class="mx-lnm">Your data stays on this phone</span><span></span></li><li><span class="mx-lnm">Statements are read, never saved</span><span></span></li><li><span class="mx-lnm">Backups are locked with your passphrase</span><span></span></li><li><span class="mx-lnm">No ads, no tracking, no bank logins</span><span></span></li></ul><p class="mxq-sm">Not financial advice.</p><div class="mxq-foot"><a href="./privacy.html">Privacy policy</a></div>`;
+  const helpBody = `<ul class="mxq-list">${mxGo('watch-tour', 'Watch the tour')}${mxGo('run-setup', 'Run setup again')}${mxGo('start-demo', 'Show Kawach to someone', '', 'Made-up data. Nothing of yours.')}${mxGo('diagnostic-btn', 'Report a problem', '', 'Names and numbers hidden')}${mxGo('diagnostic-full-btn', 'Report a problem, with real names', '', 'Send it only to whoever is helping you')}<li><span class="mx-lnm">Record a run<small>For fixing: taps only, no money</small></span><button type="button" class="mx-step mxq-mini" id="mx-record">Start</button></li>${mxFold('fold-privacy', 'Privacy', '', privacyBody)}</ul><p id="diagnostic-status" class="status" hidden></p>`;
   return `<div class="mxq settings-mx">
     <div class="mx-hero" role="status"><small>Your data</small><span class="mx-hf mxq-mid">${safety.ok ? 'Safe' : 'On this phone only'}</span><p>Backup ${escapeHtml(String(safety.backupText).toLowerCase())} · sync ${escapeHtml(String(safety.syncText).toLowerCase())}</p><button type="button" class="mxq-onink" id="safe-backup">Back up now</button></div>
     ${damaged.length ? `<div id="damaged-card"><p class="mxq-sm"><span class="mxq-warn">${damaged.length} ${damaged.length === 1 ? 'record' : 'records'} could not be read.</span> Left out of every screen so nothing else breaks; a backup still has ${damaged.length === 1 ? 'it' : 'them'}. Removing cannot be undone.</p><button type="button" class="mx-step mxq-wide" id="damaged-remove">Remove ${damaged.length === 1 ? 'it' : 'them'}</button></div>` : ''}
@@ -418,21 +421,13 @@ function mixPage(o) {
         ? `<li><span class="mx-lnm" id="reminder-toggle-label">Bill reminders<small id="reminder-state">${reminderSub}</small></span><span class="mxq-r"><select id="reminder-days" class="mxq-sel" aria-label="How many days before">${[1, 2, 3, 5, 7].map((d) => `<option value="${d}" ${d === o.daysBefore ? 'selected' : ''}>${d}d</option>`).join('')}</select><button type="button" class="mxq-tog" id="reminder-toggle" role="switch" aria-checked="true" aria-labelledby="reminder-toggle-label"></button></span></li>`
         : mxSwitch('reminder-toggle', 'Bill reminders', reminderSub, o.enabled, o.permission === 'unsupported' || o.permission === 'denied')}
     </ul>
-    <h4 class="mx-sh">More</h4>
-    <ul class="mxq-list">
-      ${mxGo('go-appearance', 'How it looks', `${escapeHtml(textLabel)} text`)}
-      ${mxGo('go-categories', 'Categories', String(o.categoryCount))}
-      ${mxFold('fold-acct', 'For your accountant', '', acctBody)}
-      ${mxFold('import-fold', 'Import history', '<span id="import-count"></span>', '<div id="import-history"></div>')}
-      ${mxFold('fold-help', 'Help and the tour', '', helpBody)}
-      ${mxFold('fold-privacy', 'Privacy', '', privacyBody)}
-      ${mxGo('start-demo', 'Show Kawach to someone', '', 'Made-up data. Nothing of yours.')}
-    </ul>
-    <ul class="mxq-list">
-      <li id="version-line"><span class="mx-lnm"><span id="version-text">Version ${APP_VERSION}</span><small id="version-note" class="version-note"></small></span><button type="button" class="mx-step mxq-mini" id="version-check" data-label="Check">Check</button></li>
-      <li><span class="mx-lnm">Record a run<small>for fixing: taps only, no money</small></span><button type="button" class="mx-step mxq-mini" id="mx-record">Start</button></li>
-    </ul>
-    <p class="mxq-foot"><button type="button" id="whats-new-btn">What's new</button><button type="button" id="share-app-btn">Share with a friend</button><a href="./terms.html">Terms of use</a></p>
+    <div class="st-more">
+      ${stCard('fold-look', 'palette', 'Look and categories', `${escapeHtml(textLabel)} text · ${o.categoryCount} categories`, `<ul class="mxq-list">${mxGo('go-appearance', 'How it looks', `${escapeHtml(textLabel)} text`)}${mxGo('go-categories', 'Categories', String(o.categoryCount))}</ul>`)}
+      ${stCard('fold-records', 'records', 'Records', `${o.importCount ? `${o.importCount} import${o.importCount === 1 ? '' : 's'}` : 'No imports yet'} · file for your CA`, `<ul class="mxq-list">${mxFold('import-fold', 'Import history', '<span id="import-count"></span>', '<div id="import-history"></div>')}${mxGo('open-workreport', 'Work costs')}${mxFold('fold-acct', 'A file for your CA', '', acctBody)}</ul>`)}
+      ${stCard('fold-help', 'help', 'Help and privacy', 'Tour, report a problem, demo', helpBody)}
+    </div>
+    <p class="st-ver" id="version-line"><span id="version-text">Version ${APP_VERSION}</span> · <button type="button" id="version-check">Check</button></p>
+    <p class="mxq-foot st-foot"><button type="button" id="whats-new-btn">What's new</button><button type="button" id="share-app-btn">Share Kawach</button><a href="./terms.html">Terms</a></p>
   </div>`;
 }
 
@@ -1031,7 +1026,8 @@ export async function renderImportHistory(container) {
       });
       if (!ok) return;
 
-      for (const t of affected) await remove('transactions', t.id);
+      // Money moved goes from both accounts: the half the app wrote for it has nothing left to be the other half of.
+      for (const t of affected) await (t.isTransfer ? removeWithHalf(t) : remove('transactions', t.id));
       await remove('importBatches', batchId);
       await renderImportHistory(container);
     });
@@ -1049,13 +1045,10 @@ function showStatus(el, message, isError) {
 
 // The version, and whether a newer one is ready, in as few words as will do.
 async function renderVersionLine(container) {
-  const note = container.querySelector('#version-note');
   const btn = container.querySelector('#version-check');
-  if (!note || !btn) return;
+  if (!btn) return;
   const paint = (status) => {
-    note.textContent = status.stale ? 'New version ready' : status.cached != null ? 'Up to date' : '';
-    note.classList.toggle('stale', status.stale);
-    btn.textContent = status.stale ? 'Reload' : btn.dataset.label || 'Check for updates';
+    btn.textContent = status.stale ? 'New version ready, reload' : status.cached != null ? 'Up to date' : 'Check for updates';
     // behind: the browser has not fetched the new copy, so a plain reload would show the old one again.
     btn.onclick = status.stale ? (status.behind ? () => startFresh() : () => window.location.reload()) : null;
   };

@@ -14,6 +14,38 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.3',
+    items: [
+      {
+        icon: 'wallet',
+        title: "Moved money: say where it went",
+        text: "On Add, a pasted bank message or an old payment in History, tap Moved. Pick the account it went to and what it was for. Both accounts change, and only what is beyond Plan's share comes off Left to spend.",
+        guide: [{ view: 'add', target: '#hv-next', text: "Type the amount, tap Next, then tap Moved." }],
+      },
+      {
+        icon: 'plan',
+        title: "All policies as one choice",
+        text: "The Cost list is grouped now. All policies sits on top with what is left this month, then what must be paid, then what is set aside.",
+      },
+      {
+        icon: 'check',
+        title: "Saved, left and extra",
+        text: "Plan shows what you saved for your yearly policies this month and for the whole year. Extra fills the policy due first.",
+        guide: [{ view: 'plan', target: '.pv-month, .renewals', text: "This month: needed, left and extra." }],
+      },
+      {
+        icon: 'settings',
+        title: "Settings in three folds",
+        text: "Look and categories, Records, Help and privacy. Each one says what is inside.",
+      },
+      {
+        icon: 'inbox',
+        title: "Two payments that look the same",
+        text: "When the bank's message cannot tell them apart, Kawach asks one question: is it a second one?",
+      },
+    ],
+  },
+  {
     version: '9.2.2',
     items: [
       {

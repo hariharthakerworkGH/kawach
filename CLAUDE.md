@@ -110,6 +110,15 @@ month. A payment found for it (tagged to it, its words, or about its amount, fro
 when Summary, Plan or the bills screen opens, so it is not held out of next
 month as well. It never shows among the repeating commitments on Plan.
 
+**Money moved** (9.3, `js/move-money.js`, `js/put-away.js`, `js/views/move-fields.js`). Add, a pasted
+bank message and an old payment in History ask the same two things of a move: which account it went to,
+and what for. Both accounts change: the bank's own row on the other side is linked when it is there, and
+written (`otherHalf`) when it is not. What it was for sits on the debit half (`putFor`): the yearly
+policies together, savings, a goal, or one cost. Each rupee counts once: Plan already holds back the
+policies' monthly share and the monthly saving, so a move that covers them changes nothing and only what
+goes beyond comes off Left to spend. A move that never said what it was for counts nowhere, as before.
+`policyPot` says how much is saved for the policies and fills the one due first.
+
 Periods:
 - **Spending is the calendar month**, 1st to last day, for cards and bank alike.
   Nothing before the 1st counts, with one exception: a commitment with a set day
@@ -212,7 +221,8 @@ Periods:
   loan. A loan is set up on its own account (amount, rate, EMI, day, the account
   it leaves from) and its EMI becomes a commitment by itself, so it is never also
   typed in on Plan. Money moved between two of your own accounts is a transfer,
-  never spending (js/transfers.js), and js/loans.js works out what is still owed.
+  never spending (js/transfers.js), unless it was put away beyond what Plan
+  holds back ("Money moved" above); js/loans.js works out what is still owed.
 - js/loans.js also splits each EMI into interest and principal and answers
   "what if I pay more"; js/pf.js holds the EPF rules (12% employee, 12%
   employer less the ₹1,250 pension share, interest on the running balance at

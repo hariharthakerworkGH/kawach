@@ -1,15 +1,16 @@
 // "Move it": a small sheet that writes one move of renewal money from a bank account you spend from into the account it is kept in (8.6).
-// It uses the same sheet look as Plan's add sheet. A move is two ends and both are written (settleOtherSide in js/transfers.js: the kept account
-// shows the money arriving, and a later statement row for the same money is recognised as the same, never counted twice). It is a move between
-// your own accounts, so it is never spending and never changes Left to spend.
-import { put, newId } from '../db.js';
+// It uses the same sheet look as Plan's add sheet. A move is two ends and both are written (js/move-money.js: the kept account shows the money
+// arriving, and a later statement row for the same money is recognised as the same, never counted twice). It says it is for the yearly costs
+// (9.3), whose share the budget holds back already, so only what goes beyond that share comes off Left to spend (js/put-away.js).
+import { newId } from '../db.js';
 import { holdFocus } from '../overlay.js';
 import { dragToClose } from '../sheet-drag.js';
 import { showToast } from '../toast.js';
 import { escapeHtml } from '../ui.js';
 import { formatRupees } from '../format.js';
 import { paiseFrom } from '../records.js';
-import { spendsFrom, settleOtherSide } from '../transfers.js';
+import { spendsFrom } from '../transfers.js';
+import { setMove } from '../move-money.js';
 import { az } from '../list-order.js';
 
 export function openMoveSheet({ accounts, toId, amount, today, done }) {
@@ -78,14 +79,12 @@ export function openMoveSheet({ accounts, toId, amount, today, done }) {
         importBatchId: null,
         isTransfer: true,
         transferManual: true,
-        movedTo: toId,
         notes: 'Renewal money',
         createdAt: Date.now(),
         addedVia: 'renewal-move', // how it was made, so a report can say where a row came from
         addedAt: Date.now(),
       };
-      await put('transactions', tx);
-      await settleOtherSide(tx, toId);
+      await setMove(tx, { otherId: toId, putFor: 'policies' });
       close();
       showToast(`${formatRupees(paise)} moved to ${to.label}`);
       done?.();

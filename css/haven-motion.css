@@ -223,8 +223,6 @@ svg.waves:focus-visible:not(.by-pointer) { outline: 2px solid var(--hv-link, cur
 /* The version and the update check: one line at the very top. */
 :root[data-style] .version-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 4px 8px; padding: 0; border: 0; font-size: 13px; color: var(--hv-ink-2); }
 :root[data-style] .version-line b, :root[data-style] #version-text { font-weight: 650; color: var(--hv-ink); }
-:root[data-style] .version-note { margin-left: 6px; color: var(--hv-ink-3); }
-:root[data-style] .version-note.stale { color: var(--hv-warn); font-weight: 650; }
 :root[data-style] .version-line .icon-btn { height: 34px; padding: 0 12px; border-radius: 999px; background: var(--hv-well); box-shadow: inset 0 0 0 1px var(--hv-hair); color: var(--hv-ink); font-size: 12.5px; font-weight: 600; width: auto; min-height: 44px; }
 
 /* ================================================================== Accounts (5.64) */

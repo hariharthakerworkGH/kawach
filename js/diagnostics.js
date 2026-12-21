@@ -227,6 +227,13 @@ export async function buildDiagnosticReport(now = new Date(), describe = null, f
       transferManual: t.transferManual === true,
       commitmentId: t.commitmentId ? idFor('r', t.commitmentId) : undefined,
       paysCardId: t.paysCardId ? idFor('a', t.paysCardId) : undefined,
+      // Money moved (9.3): where it went, what for, and its other half. A goal is only "goal": its name is the person's own.
+      movedTo: t.movedTo ? idFor('a', t.movedTo) : undefined,
+      movedFrom: t.movedFrom ? idFor('a', t.movedFrom) : undefined,
+      settledWith: t.settledWith ? idFor('t', t.settledWith) : undefined,
+      otherHalf: t.otherHalf === true ? true : undefined,
+      putFor: t.putFor ? String(t.putFor).split(':')[0] : undefined,
+      putItem: t.putItem ? idFor('r', t.putItem) : undefined,
       notCommitmentIds: Array.isArray(t.notCommitmentIds) ? t.notCommitmentIds.map((id) => idFor('r', id)) : undefined,
       // Yes/no flags and times only - what a report needs to check the work
       // costs (4.16), a bill paid for next month, a card bill paid from

@@ -700,7 +700,7 @@ the answer, it is wrong.
 | Import | did it read my statement right? | Choose, Check, Done | the check table as one row group |
 | Recap | how was the month? | the figure on each card | the category ranking behind the biggest one |
 | Inbox | what did this bank message say? | the waiting messages | paste a new one |
-| Settings | is my data safe? | your money, then backup | sync, privacy, the rest |
+| Settings | is my data safe? | your money, then backup | three folds, one open at a time: Look and categories, Records, Help and privacy |
 | Setup | how do I start? | one question per step | nothing else on the screen |
 
 ### Summary's shape

@@ -328,7 +328,9 @@ export function namesCommitment(item, t) {
 // but only for the month on screen). A payment you tagged belongs to that commitment alone; otherwise the first commitment whose words,
 // amount or category fit it and whose account fits where it was paid. null: it counts as ordinary spending.
 export function commitmentFor(t, commitments, accounts = []) {
-  if (t.direction !== 'debit' || t.isTransfer || t.personId || t.isReimbursable) return null;
+  // Money moved for one cost (9.3, js/put-away.js) is that cost's payment; any other move is nobody's.
+  if (t.isTransfer && !(t.direction === 'debit' && t.putFor === 'cost' && t.commitmentId)) return null;
+  if (t.direction !== 'debit' || t.personId || t.isReimbursable) return null;
   if (t.commitmentId) return commitments.find((c) => c.id === t.commitmentId) || null;
   const kind = (id) => accounts.find((a) => a.id === id)?.type;
   const paidOn = kind(t.accountId);

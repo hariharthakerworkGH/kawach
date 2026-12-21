@@ -48,6 +48,8 @@
 .k .hist-edit .direction-toggle { align-self: stretch; }
 .k .hist-edit .dir-btn {  padding: 0 var(--k-3); }
 .k .hist-edit__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--k-2); }
+/* on the narrowest phones the date needs more than half, or its year is cut */
+@media (max-width: 350px) { .k .hist-edit__pair { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
 .k .hist-edit .rv-field,
 .k .hist-edit select.hist-catsel { width: 100%; min-height: var(--k-ctl-md); margin: 0; padding: 0 var(--k-3); font-size: 15px; }
 .k .hist-edit .rv-field[type="checkbox"] { width: 22px; min-height: 22px; padding: 0; }

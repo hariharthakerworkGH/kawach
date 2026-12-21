@@ -23,6 +23,11 @@ import { bestCardFor } from '../rewards.js';
 import { mixAdd } from '../mix-money.js';
 import { saveAlert, pendingCount, pendingAlerts, addToInbox, dismissAlert, alreadySaved } from '../alert-inbox.js';
 import { isDemo } from '../demo-flag.js';
+import { moveContext, mountMove } from './move-fields.js';
+import { openCostSheet } from './cost-sheet.js';
+import { setMove } from '../move-money.js';
+import { spendsFrom } from '../transfers.js';
+import { isLoanAccount, loanCommitment } from '../loans.js';
 
 export async function render(container, params = {}) {
   const [categories, allAccounts, recurring, space, transactions, people] = await Promise.all([
@@ -40,7 +45,8 @@ export async function render(container, params = {}) {
   const peopleOrder = [...standing].sort((a, b) => Number(b.owed !== 0) - Number(a.owed !== 0) || (b.entries[0]?.date || '').localeCompare(a.entries[0]?.date || ''));
   // The accounts of the lane on screen: Home's, or one business's.
   const accounts = allAccounts.filter(accountInSpace(space));
-  const commitments = sortCommitments(recurring.filter((r) => isLiveCommitment(r)));
+  // A loan's EMI is a cost too, though it is set up on its account and not on Plan (js/loans.js).
+  const commitments = sortCommitments([...recurring.filter((r) => isLiveCommitment(r)), ...accounts.filter(isLoanAccount).map(loanCommitment).filter(Boolean)]);
   // The phone's own date. toISOString() is UTC, which in India is still
   // yesterday until 5:30am - so late-night spends were being dated the day
   // before, and on the 1st of the month, filed under the previous month.
@@ -183,6 +189,8 @@ export async function render(container, params = {}) {
       <!-- CHANGED (5.23): work costs are on the form itself, not under More. One
            row for money out, one for money in; only the one that fits the
            Spent/Received choice is shown. -->
+      ${reimbursableSwitch('add-moved', 'Moved', 'To or from another of your accounts')}
+      <div id="add-move"></div>
       ${reimbursableSwitch('add-reimb', 'Work cost', 'Your employer will pay this back')}
       ${reimbursableSwitch('add-settle', 'Pays back a work cost', 'Money your employer paid back', true)}
       <div class="add-pick" id="add-pick" hidden></div>
@@ -265,9 +273,46 @@ export async function render(container, params = {}) {
         other.checked = false;
         container.querySelector(`#${other.id}-toggle`).setAttribute('aria-checked', 'false');
       }
+      if (box.checked) setMoved(false); // money moved is never a work cost, nor anyone paying you back
       paintPick();
     });
   });
+  // 9.3 T1: "Moved" - the money went to another of your accounts. Cost, Category and Where give way to "Moved to" and "What for"
+  // (js/views/move-fields.js), and saving writes both accounts (js/move-money.js).
+  const movedEl = container.querySelector('#add-moved');
+  const movedToggle = container.querySelector('#add-moved-toggle');
+  let moveCtx = await moveContext();
+  let moveForm = null;
+  const readMove = () => ({
+    id: '',
+    accountId: container.querySelector('#add-account').value,
+    direction: direction === 'credit' ? 'credit' : 'debit',
+    amount: paiseFrom(container.querySelector('#add-amount').value) || 0,
+    date: container.querySelector('#add-date').value || today,
+  });
+  function setMoved(on, answer = null) {
+    if (movedEl.checked === on && !answer) return;
+    movedEl.checked = on;
+    movedToggle.setAttribute('aria-checked', String(on));
+    container.classList.toggle('is-moved', on);
+    if (on) {
+      for (const box of [reimbEl, settleEl, shareEl]) {
+        box.checked = false;
+        container.querySelector(`#${box.id}-toggle`).setAttribute('aria-checked', 'false');
+      }
+      moveForm ||= mountMove(container.querySelector('#add-move'), { ctx: moveCtx, read: readMove });
+      if (answer) moveForm.set(answer);
+      else moveForm.refresh();
+      paintPick();
+    }
+    container.querySelector('#add-amount').dispatchEvent(new Event('hv-moved'));
+  }
+  const freshMove = async () => {
+    // What was just saved counts in the next line this screen says.
+    moveCtx = await moveContext();
+    moveForm = null;
+  };
+  movedToggle.addEventListener('click', () => setMoved(!movedEl.checked));
   // 9.12 P1: which work costs this payback is for. The costs still owed are listed oldest first; the one owed exactly the
   // amount typed is ticked for you until you tick something yourself. Saved as `settles` (js/reimbursable.js): what is
   // left of the payback after the ticked costs still goes on the oldest, as before.
@@ -365,6 +410,11 @@ export async function render(container, params = {}) {
         container.querySelector(`#${box.id}-toggle`).setAttribute('aria-checked', 'false');
       }
     }
+    // Money moved is out of an account, or into one; never between you and a person, and a business keeps its own way (js/business.js).
+    const canMove = direction !== 'person' && !business;
+    movedEl.closest('.k-switch-row').hidden = !canMove;
+    if (!canMove) setMoved(false);
+    else if (movedEl.checked) moveForm.refresh();
     paintPick();
   };
 
@@ -666,7 +716,11 @@ export async function render(container, params = {}) {
     // 9.17 M1: no shop typed, so it is named after what it was for - its cost, else its category - and History lists it like any other.
     const chosenCost = commitments.find((r) => r.id === container.querySelector('#add-commitment').value);
     const chosenCat = categories.find((c) => c.id === categoryId);
-    const name = descInput.value.trim() || (chosenCost && chosenCost.label) || (chosenCat && chosenCat.name) || (direction === 'credit' ? 'Money in' : 'Payment');
+    // 9.3: moved money says where; nothing is saved until it does.
+    const move = movedEl.checked ? moveForm.value() : null;
+    if (movedEl.checked && !move) return;
+    const said = move ? moveForm.words() : null;
+    const name = descInput.value.trim() || (move && `Moved ${direction === 'credit' ? 'from' : 'to'} ${said.to}`) || (chosenCost && chosenCost.label) || (chosenCat && chosenCat.name) || (direction === 'credit' ? 'Money in' : 'Payment');
 
     const transaction = {
       id: newId(),
@@ -700,13 +754,18 @@ export async function render(container, params = {}) {
     // NEW: only with a commitment to apply it to (the switch is disabled
     // without one, and this is the second lock).
     if (direction === 'debit' && nextEl.checked && transaction.commitmentId) transaction.forNextMonth = true;
+    if (move) {
+      for (const k of ['commitmentId', 'forNextMonth', 'isReimbursable', 'isSettlement', 'isShareBack', 'settles']) delete transaction[k];
+      transaction.categoryId = null;
+      transaction.isTransfer = true;
+    }
     let moreAlerts = 0;
     if (alertItem) {
       // A bank alert opened here (9.15 F1) is filed as the alert: its reference, the bank's time and the balance it printed are kept,
       // so the statement later knows it and the same message pasted again is caught (js/alert-inbox.js saveAlert).
       const item = alertItem;
       leaveAlert();
-      const saved = await saveAlert(item, { ...transaction, description: transaction.rawDescription, isTransfer: false, transferDecided: false });
+      const saved = await saveAlert(item, { ...transaction, description: transaction.rawDescription, isTransfer: Boolean(move), transferDecided: Boolean(move), move });
       if (!saved) {
         showToast('Already saved - nothing added');
         return;
@@ -715,14 +774,17 @@ export async function render(container, params = {}) {
       markFresh(saved.id);
       moreAlerts = await pendingCount();
     } else {
-      await put('transactions', transaction);
+      if (move) await setMove(transaction, move);
+      else await put('transactions', transaction);
       // Kept in this screen's list too, so the next payback typed here sees this one's costs as paid.
       transactions.push(transaction);
       markFresh(transaction.id);
     }
     picked = null;
 
-    if (repeatsEl.checked) {
+    if (move) {
+      showToast(`${formatRupees(amount)} ${move.putFor ? 'put away' : direction === 'credit' ? 'moved from' : 'moved to'} ${move.putFor ? `· ${said.what}` : said.to}`);
+    } else if (repeatsEl.checked) {
       const frequency = frequencyEl.value;
       await put('recurring', {
         id: `fixed-${newId()}`,
@@ -751,6 +813,8 @@ export async function render(container, params = {}) {
     form.reset();
     // reset() clears the checkboxes but not the switches drawn for them: a Work cost left lit would say the next payment is one when it is not
     container.querySelectorAll('.k-switch-row input[type="checkbox"]').forEach((b) => container.querySelector(`#${b.id}-toggle`)?.setAttribute('aria-checked', String(b.checked)));
+    container.classList.remove('is-moved');
+    await freshMove();
     repeatOptions.hidden = true;
     freqPreview.hidden = true;
     direction = 'debit';
@@ -842,9 +906,10 @@ export async function render(container, params = {}) {
   function leaveAlert() {
     alertItem = null;
     container.classList.remove('is-alert');
+    setMoved(false);
     container.querySelectorAll('.mxr-src, .mxr-skip').forEach((el) => el.remove());
   }
-  const toAlerts = () => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'inbox' } }));
+  const toAlerts = (open = null) => container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'inbox', ...(open ? { open } : {}) } }));
   const takeAlert = async (item) => {
     const { alertDraft, opensInAdd, partlyRead } = await import('./inbox.js');
     const d = await alertDraft(item);
@@ -911,17 +976,19 @@ export async function render(container, params = {}) {
   const changeBox = container.querySelector('#add-change');
   const looksLine = container.querySelector('#add-looks');
   const costMark = container.querySelector('#add-cost-mark');
+  const costName = container.querySelector('#add-cost-name');
+  const costBtn = container.querySelector('#add-cost-open');
   // The cost put in the box for you because the amount is the same as its own (L1), until you choose another.
   let guessed = null;
   const rupees = (v) => `₹${(Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
   const paintTop = () => {
     if (!sumBtn) return;
     const acc = accounts.find((a) => a.id === accountSelect.value);
-    const word = direction === 'person' ? (way === 'gave' ? 'Gave' : 'Got') : direction === 'credit' ? 'Received' : 'Spent';
+    const word = movedEl.checked ? 'Moved' : direction === 'person' ? (way === 'gave' ? 'Gave' : 'Got') : direction === 'credit' ? 'Received' : 'Spent';
     const d = dateInput.value || today;
     sumBtn.querySelector('.add-sum__amt').textContent = rupees(amountInput.value);
     // An alert's card says where it came from on its own line, so its line is only the account and the day
-    sumBtn.querySelector('.add-sum__line').textContent = `${alertItem ? '' : `${word} · `}${acc ? acc.label : 'Cash'} · ${d === today ? 'Today' : formatDateNice(d)}`;
+    sumBtn.querySelector('.add-sum__line').textContent = `${alertItem && !movedEl.checked ? '' : `${word} · `}${acc ? acc.label : 'Cash'} · ${d === today ? 'Today' : formatDateNice(d)}`;
     const go = nextBtn && nextBtn.querySelector('.go');
     if (go) go.textContent = parseFloat(amountInput.value) > 0 ? `Next · ${rupees(amountInput.value)}` : 'Next';
     // the list is for spends typed in: not for money in, a person, or a bank message being checked
@@ -932,7 +999,23 @@ export async function render(container, params = {}) {
     const cat = c && categories.find((x) => x.id === c.categoryId);
     if (costMark) costMark.innerHTML = c ? brandMark(cat ? cat.name : c.label, { category: cat ? cat.name : c.label, size: 'sm' }) : '';
     if (looksLine) looksLine.hidden = !(c && guessed === c.id);
+    if (costName) {
+      costName.textContent = c ? c.label : 'App decides';
+      costName.classList.toggle('is-empty', !c);
+    }
   };
+  // 9.3 P1: the Cost box opens the app's own list. The policies together are money put by, so choosing them says "Moved" for you.
+  costBtn?.addEventListener('click', async () => {
+    const from = accounts.find((a) => a.id === accountSelect.value);
+    const picked = await openCostSheet({ commitments, figures: moveCtx.figures(), value: commitmentPick.value ? `cost:${commitmentPick.value}` : '', policies: spendsFrom(from) });
+    if (picked === null || !container.isConnected) return;
+    if (picked === 'policies') {
+      setMoved(true, { choice: 'policies' });
+      return;
+    }
+    commitmentPick.value = picked.replace(/^cost:/, '');
+    commitmentPick.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   // L1: a spend for exactly what one cost is put in that cost's box, chosen, with "Looks like it" under it. Only when one cost alone has
   // that amount and nothing was chosen yet; you can change it, and nothing is saved until Save.
   const guessCost = () => {
@@ -962,6 +1045,7 @@ export async function render(container, params = {}) {
       guessCost();
       paintCost();
       paintTop();
+      if (movedEl.checked) moveForm.refresh(); // the amount may have been changed on step one
     }
     // each step starts at its top: the sheet scrolls, not the page under it
     for (let el = container; el; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0;
@@ -994,8 +1078,10 @@ export async function render(container, params = {}) {
       sumBtn.setAttribute('aria-expanded', String(open));
     });
     amountInput.addEventListener('input', paintTop);
+    amountInput.addEventListener('hv-moved', paintTop);
     accountSelect.addEventListener('change', paintTop);
     dateInput.addEventListener('change', paintTop);
+    dateInput.addEventListener('change', () => movedEl.checked && moveForm.refresh());
     container.querySelectorAll('.dir-btn, .way-btn').forEach((b) => b.addEventListener('click', paintTop));
     if (commitmentPick) {
       commitmentPick.addEventListener('change', () => {
@@ -1034,8 +1120,8 @@ export async function render(container, params = {}) {
       const n = await addToInbox(text, 'paste');
       const fresh = (await pendingAlerts()).filter((a) => !before.has(a.id));
       if (fresh.length === 1 && (await takeAlert(fresh[0]))) return;
-      showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
-      toAlerts();
+      if (fresh.length !== 1) showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
+      toAlerts(fresh.length === 1 ? fresh[0].id : null);
     }, true);
   }
   if (params.alert && !(await takeAlert(params.alert))) toAlerts();
@@ -1190,19 +1276,28 @@ function havenArrangeAdd(container) {
   // Cost: the commitment list, out from under More. Left empty the app still works it out from the words or the amount, as it always has.
   cost.querySelector('span').textContent = 'Cost';
   const costSel = cost.querySelector('select');
-  costSel.classList.add('k-select');
   costSel.options[0].textContent = 'App decides';
-  const costBox = document.createElement('div');
-  costBox.className = 'k-picker k-picker--select';
-  costBox.innerHTML = '<span class="k-picker__mark" id="add-cost-mark"></span>';
-  costSel.replaceWith(costBox);
-  costBox.append(costSel);
+  // 9.3 P1: what you tap opens the app's own grouped list (js/views/cost-sheet.js); the drop-down stays behind it as what the form reads.
+  costSel.classList.add('k-vis-hidden');
+  costSel.tabIndex = -1;
+  costSel.setAttribute('aria-hidden', 'true');
+  const costBox = document.createElement('button');
+  costBox.type = 'button';
+  costBox.id = 'add-cost-open';
+  costBox.className = 'k-picker';
+  costBox.setAttribute('aria-haspopup', 'dialog');
+  costBox.innerHTML = '<span class="k-picker__mark" id="add-cost-mark"></span><span class="k-picker__name is-empty" id="add-cost-name">App decides</span>';
+  costSel.before(costBox);
+  cost.classList.add('add-cost');
+  catField.classList.add('add-catf');
+  desc.classList.add('add-where');
+  const move = container.querySelector('#add-move');
   cost.insertAdjacentHTML('beforeend', '<small class="add-looks" id="add-looks" hidden>Looks like it: same amount</small>');
   // Category: the one row that opens every category, A to Z, drawn as a drop-down; the chips used lately are not on screen any more.
   quick.hidden = true;
   // The switches (work cost, paid back, next month, repeats) as small buttons in one row. Each presses its own switch and follows it:
   // shown only when its switch is, lit when it is on.
-  const FLAGS = { 'add-reimb': 'Work cost', 'add-settle': 'Employer paid back', 'add-shareback': 'Someone paid back', 'add-nextmonth': 'For next month', 'add-repeats': 'Repeats' };
+  const FLAGS = { 'add-moved': 'Moved', 'add-reimb': 'Work cost', 'add-settle': 'Employer paid back', 'add-shareback': 'Someone paid back', 'add-nextmonth': 'For next month', 'add-repeats': 'Repeats' };
   const flags = document.createElement('div');
   flags.className = 'add-flags';
   const flagRows = Object.entries(FLAGS).map(([id, label]) => {
@@ -1226,7 +1321,7 @@ function havenArrangeAdd(container) {
     return row;
   });
   const moreFlags = container.querySelector('#add-more-flags');
-  const rest = [...form.children].filter((n) => ![hero, person, submit, toggle, moreFlags].includes(n) && ![desc, acct, date, catField, cost, ...flagRows].some((f) => n === f || n.contains(f)));
+  const rest = [...form.children].filter((n) => ![hero, person, submit, toggle, moreFlags, move].includes(n) && ![desc, acct, date, catField, cost, ...flagRows].some((f) => n === f || n.contains(f)));
   moreFlags.remove();
   const top = document.createElement('div');
   top.className = 'add-top';
@@ -1286,7 +1381,7 @@ function havenArrangeAdd(container) {
   two.className = 'hv-addstep hv-addstep2 hv-stack';
   two.dataset.step = '2';
   two.hidden = true;
-  two.append(top, change, ...(person ? [person] : []), desc, cost, catField, reward, flags, ...flagRows, ...rest, bar);
+  two.append(top, change, ...(person ? [person] : []), desc, cost, catField, reward, move, flags, ...flagRows, ...rest, bar);
   markWaiting(ways);
   hero.replaceWith(one);
   one.after(two);

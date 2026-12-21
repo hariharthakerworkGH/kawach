@@ -32,6 +32,12 @@ import { sortCommitments, sortCategories, usageCounts, az } from '../list-order.
 import { tidyFlags } from '../reimbursable.js';
 import { inOutBars, cashRiver } from '../charts.js';
 import { escapeHtml, escapeAttr, emptyState, monthSwap, unfold, foldAway, takeFresh, washRow, slidingPill } from '../ui.js';
+import { putWord } from '../put-away.js';
+import { setMove, clearMove, followHalf, removeWithHalf, otherEnd, debitHalf, otherHalfOf, isWrittenHalf } from '../move-money.js';
+import { moveContext, mountMove, NOWHERE } from './move-fields.js';
+import { choiceOf } from './cost-sheet.js';
+import { getGoals } from '../goals.js';
+import { openSheet } from '../mix-sheet.js';
 import { refundPairs } from '../card-refunds.js';
 import { upiShape, upiPeopleRows, groupGuess, oneTap } from '../upi-people.js';
 
@@ -61,6 +67,10 @@ let inflight = Promise.resolve();
 // Draft splits for the row being split, kept out of the database until saved
 // so a half-finished split never affects any total.
 let splitDraft = null;
+// The payment being told it was moved (9.3): its two questions are open, and nothing is saved until where it went is answered.
+let moveDraft = null;
+let moveForm = null; // the two questions of the open payment (js/views/move-fields.js)
+let moveSaving = Promise.resolve(); // their last answer still being written, so Save can wait for it
 let shownIn = null;
 
 // The phone's back button closes what is open here first: a payment, then
@@ -81,6 +91,7 @@ export function onBack() {
   if (expanded || splitDraft) {
     expanded = null;
     splitDraft = null;
+    moveDraft = null;
   } else if (selecting) {
     selecting = false;
     selected.clear();
@@ -93,7 +104,8 @@ export function onBack() {
 
 export async function render(container, params = {}) {
   shownIn = container;
-  const [allTransactions, categories, allAccounts, recurring, space, people] = await Promise.all([getAll('transactions'), getAll('categories'), getAll('accounts'), getAll('recurring'), activeSpace(), getSetting('people', [])]);
+  const [allTransactions, categories, allAccounts, recurring, space, people, goals] = await Promise.all([getAll('transactions'), getAll('categories'), getAll('accounts'), getAll('recurring'), activeSpace(), getSetting('people', []), getGoals()]);
+  moveDraft = null;
   // Only the lane on screen: Home's payments, or one business's.
   const accounts = allAccounts.filter(accountInSpace(space));
   const inLane = new Set(accounts.map((a) => a.id));
@@ -105,6 +117,7 @@ export async function render(container, params = {}) {
     commitments: sortCommitments(recurring.filter((r) => isLiveCommitment(r))),
     quick: quickCategories(transactions),
     people,
+    goals,
   };
   selected = new Set();
   selecting = false;
@@ -281,14 +294,14 @@ export async function render(container, params = {}) {
   });
 
   container.querySelector('#bulk-delete').addEventListener('click', async () => {
-    const sure = await askConfirm({ title: `Delete ${selected.size} transaction${selected.size === 1 ? '' : 's'}?`, message: "This can't be undone.", confirmLabel: 'Delete', danger: true });
+    const rows = [...selected].map((id) => cache.transactions.find((x) => x.id === id)).filter(Boolean);
+    const halves = rows.some((t) => isWrittenHalf(otherHalfOf(t, cache.transactions)));
+    const sure = await askConfirm({ title: `Delete ${selected.size} transaction${selected.size === 1 ? '' : 's'}?`, message: `${halves ? 'Money moved goes from both accounts. ' : ''}This can't be undone.`, confirmLabel: 'Delete', danger: true });
     if (!sure) return;
-    for (const id of selected) {
-      await remove('transactions', id);
-      cache.transactions = cache.transactions.filter((x) => x.id !== id);
-      cache.moves = null;
-    }
+    // Both halves of a move ticked: the first takes the other with it, which is then nothing left to do.
+    for (const t of rows) await removeWithHalf(t);
     selected.clear();
+    await reread();
     renderList(container);
   });
 
@@ -430,6 +443,103 @@ function save(t) {
   if (!t.createdAt && t.updatedAt) t.createdAt = t.updatedAt;
   return put('transactions', t);
 }
+// After a move is written, changed or taken back, two rows are different and one may be new or gone: read them again.
+async function reread() {
+  const inLane = new Set(cache.accounts.map((a) => a.id));
+  cache.transactions = (await getAll('transactions')).filter((t) => inLane.has(t.accountId));
+  cache.moves = null;
+}
+
+// Money moved between your accounts, or about to be said so. A card bill keeps its own question (which card), and a cash withdrawal its own
+// rule (js/cash.js); a payment that arrived on a card is that card's bill.
+const isAtm = (t) => /\b(ATW|NWD|ATM)\b/i.test(t.rawDescription || '');
+function canMove(t) {
+  const account = cache.accounts.find((a) => a.id === t.accountId);
+  return Boolean(account) && account.type !== 'card' && !cardBill(t) && !isAtm(t) && !isBusinessAccount(account);
+}
+const showsMove = (t) => canMove(t) && (t.isTransfer || moveDraft === t.id);
+
+// Puts the two questions into the open payment, filled in with what is saved.
+async function wireMove(container) {
+  const host = container.querySelector('.hist-row.open .hist-move');
+  moveForm = null;
+  if (!host || host.dataset.on) return;
+  host.dataset.on = '1';
+  const id = host.closest('.hist-row').dataset.id;
+  const ctx = await moveContext();
+  const t = cache.transactions.find((x) => x.id === id);
+  if (!t || !host.isConnected) return;
+  const saved = t.isTransfer ? debitHalf(t, ctx.transactions) || t : null;
+  const other = saved && (otherEnd(t, ctx.transactions) || (saved.putFor ? NOWHERE : ''));
+  moveForm = mountMove(host, {
+    ctx,
+    read: () => ({ id: t.id, settledWith: t.settledWith, accountId: t.accountId, direction: t.direction, amount: t.amount, date: t.date }),
+    start: saved ? { otherId: other, choice: choiceOf(saved) } : null,
+    // Like every other field of the panel, an answer keeps itself as it is given.
+    onPick: () => { moveSaving = moveSaving.catch(() => {}).then(() => keepMove(t.id, container)); },
+  });
+}
+
+// Writes the answer of the open payment. `quiet`: not answered yet is not a mistake.
+async function keepMove(id, container, quiet = true) {
+  const t = cache.transactions.find((x) => x.id === id);
+  const answer = t && moveForm && moveForm.value(quiet);
+  if (!answer) return !moveForm;
+  await setMove(t, answer);
+  moveDraft = null;
+  await reread();
+  const row = container.querySelector(`.hist-row[data-id="${id}"]`);
+  const now = cache.transactions.find((x) => x.id === id);
+  if (row && now) {
+    refreshRowLines(row, now);
+    row.querySelector('.txn-amount')?.classList.replace(now.direction === 'credit' ? 'in' : 'out', 'muted');
+  }
+  return true;
+}
+
+// The two questions for payments that are not open (press and hold, or several ticked), in a sheet of their own.
+async function askMove(rows, container) {
+  const ctx = await moveContext();
+  const first = rows[0];
+  const same = rows.every((t) => t.accountId === first.accountId);
+  const total = rows.reduce((s, t) => s + t.amount, 0);
+  const saved = rows.length === 1 && first.isTransfer ? debitHalf(first, ctx.transactions) || first : null;
+  const answer = await openSheet({
+    title: rows.length === 1 ? 'Where did it go?' : `Where did these ${rows.length} go?`,
+    headLabel: 'Cancel',
+    body: '<div class="hist-movesheet"></div><button type="button" class="mx-step mxq-fill mxq-wide hist-movego">Save</button>',
+    onOpen: (box, close) => {
+      const form = mountMove(box.querySelector('.hist-movesheet'), {
+        ctx,
+        read: () => ({ id: first.id, settledWith: first.settledWith, accountId: same ? first.accountId : '', direction: first.direction, amount: total, date: first.date }),
+        start: saved && otherEnd(first, ctx.transactions) ? { otherId: otherEnd(first, ctx.transactions), choice: choiceOf(saved) } : null,
+      });
+      if (first.direction === 'credit') box.querySelector('.mxq-shead b').textContent = rows.length === 1 ? 'Where did it come from?' : `Where did these ${rows.length} come from?`;
+      box.querySelector('.hist-movego').addEventListener('click', () => {
+        const v = form.value();
+        if (v) close({ ...v, said: form.words() });
+      });
+    },
+  });
+  if (!answer) return;
+  const undos = [];
+  // One that is already in the account named has not moved there.
+  for (const t of rows.filter((x) => x.accountId !== answer.otherId)) undos.push(await setMove(t, answer));
+  selected.clear();
+  await reread();
+  renderList(container);
+  showToast(`${undos.length > 1 ? `${undos.length} payments` : formatRupees(first.amount)} ${answer.putFor ? `put away · ${answer.said.what}` : `moved to ${answer.said.to}`}`, {
+    ms: 6000,
+    action: { label: 'Undo', run: () => takeBack(undos, container) },
+  });
+}
+
+async function takeBack(undos, container) {
+  for (const undo of undos.slice().reverse()) await undo();
+  await reread();
+  renderList(container);
+}
+
 function matching() {
   const needle = filters.search.trim().toLowerCase();
   const month = acrossMonths() ? null : filters.month;
@@ -555,6 +665,8 @@ function ringName(t) {
   if (cardBill(t)) return 'Card bill';
   if (/\b(ATW|NWD|ATM)\b/i.test(t.rawDescription || '')) return 'Cash withdrawal';
   if (t.isTransfer) {
+    const why = putWord(t, { commitments: towardsList(), goals: cache.goals });
+    if (why) return why;
     const to = cache.accounts.find((a) => a.id === t.movedTo);
     return to && to.type === 'savings' ? 'Moved to savings' : to && isLoanAccount(to) ? 'Loan payment' : 'Moved elsewhere';
   }
@@ -684,6 +796,7 @@ function renderList(container) {
       });
 
   container.querySelectorAll('.hist-row.open .direction-toggle').forEach(slidingPill);
+  wireMove(container);
   // A payment just saved: shown in place with a soft wash, once.
   const fresh = takeFresh();
   if (fresh) {
@@ -892,7 +1005,7 @@ function openChangeSheet(container) {
   const cats = [...sortCategories(usedFirst, 'name'), ...sortCategories(fitCats.filter((c) => !usedFirst.includes(c)), 'name')];
   const catsAZ = sortCategories(fitCats, 'name');
   const movable = rows.filter((t) => !cardBill(t));
-  const forCost = rows.filter((t) => t.direction === 'debit' && !paysCardLike(t) && !t.personId);
+  const forCost = rows.filter((t) => t.direction === 'debit' && !t.isTransfer && !paysCardLike(t) && !t.personId);
   const costs = cache.commitments;
   const open = { cat: false, cost: false };
   const wrap = document.createElement('div');
@@ -903,8 +1016,8 @@ function openChangeSheet(container) {
       <h3 class="k-sheet__head">Change ${some(rows.length)}<small>A choice applies at once, and Undo is offered after it</small></h3>
       <div class="chg-body">
         ${forCat.length && cats.length ? '<section class="chg-sec"><h4>Category</h4><div class="upi-chips" data-sec="cat"></div></section>' : ''}
-        ${movable.length ? '<section class="chg-sec"><h4>Counts as</h4><div class="chg-seg" data-sec="moved"><button type="button" data-v="0">Spending</button><button type="button" data-v="1">Moved, not spent</button></div><p class="chg-hint">Moved is cash taken out, or money between your own accounts.</p></section>' : ''}
-        ${forCost.length && costs.length ? '<section class="chg-sec"><h4>Pays a fixed cost</h4><div class="upi-chips" data-sec="cost"></div></section>' : costs.length && rows.some((t) => t.direction === 'debit' && t.isTransfer && !cardBill(t)) ? '<section class="chg-sec"><h4>Pays a fixed cost</h4><p class="chg-hint">Moved payments cannot pay a fixed cost. Choose Spending above first.</p></section>' : ''}
+        ${movable.length ? '<section class="chg-sec"><h4>Counts as</h4><div class="chg-seg" data-sec="moved"><button type="button" data-v="0">Spending</button><button type="button" data-v="1">Moved</button></div><p class="chg-hint">Moved asks which account it went to, and what for.</p></section>' : ''}
+        ${forCost.length && costs.length ? '<section class="chg-sec"><h4>Pays a fixed cost</h4><div class="upi-chips" data-sec="cost"></div></section>' : costs.length && rows.some((t) => t.direction === 'debit' && t.isTransfer && !cardBill(t)) ? '<section class="chg-sec"><h4>Pays a fixed cost</h4><p class="chg-hint">Moved for a cost? Choose Moved above and say which.</p></section>' : ''}
       </div>
       <button type="button" class="upi-pick chg-done" data-close>Done</button>
     </div>`;
@@ -954,12 +1067,21 @@ function openChangeSheet(container) {
       const want = b.dataset.v === '1';
       const todo = movable.filter((t) => Boolean(t.isTransfer) !== want);
       close();
-      if (!todo.length) return showToast(want ? 'Already counted as moved' : 'Already counted as spending');
-      // Said by the person, so no later import or app start overrules it (the same flag the single-payment switch sets).
-      await applyBulk(todo, (t) => {
-        t.isTransfer = want;
-        t.transferManual = true;
-      }, want ? `${some(todo.length)} marked as moved, not spent` : `${some(todo.length)} count as spending again`, container);
+      if (!want) {
+        if (!todo.length) return showToast('Already counted as spending');
+        const undos = [];
+        for (const t of todo) undos.push(await clearMove(t));
+        selected.clear();
+        await reread();
+        renderList(container);
+        showToast(`${some(todo.length)} count as spending again`, { ms: 6000, action: { label: 'Undo', run: () => takeBack(undos, container) } });
+        return;
+      }
+      // Asked for all of them at once. Money out and money in ticked together have two different answers, so those are asked apart.
+      const list = movable.filter(canMove);
+      if (!list.length) return showToast('Cash and card payments are already kept apart from spending');
+      if (new Set(list.map((t) => t.direction)).size > 1) return showToast('Tick money out and money in separately');
+      await askMove(list, container);
     } else if (sec === 'cost') {
       const id = b.dataset.id;
       close();
@@ -1089,6 +1211,7 @@ function swapRows(container, ...ids) {
     el.replaceWith(next);
     next.querySelectorAll('.direction-toggle').forEach(slidingPill);
   }
+  wireMove(container);
 }
 
 function groupBy(rows, keyOf) {
@@ -1186,9 +1309,12 @@ function towardsList() {
 }
 
 function towardsHtml(t) {
-  if (t.direction !== 'debit' || t.isTransfer || cardBill(t) || (cache.cancelled && cache.cancelled.has(t.id))) return '';
-  const c = commitmentFor(t, towardsList(), cache.accounts);
-  return c ? `<span class="hist-towards">${icon('bill')}<span class="hist-towards-name">${escapeHtml(c.label || 'A commitment')}</span></span>` : '';
+  if (t.direction !== 'debit' || cardBill(t) || (cache.cancelled && cache.cancelled.has(t.id))) return '';
+  // Money put away says what for (9.3); a move with no reason has nothing to say here.
+  const name = t.isTransfer
+    ? putWord(t, { commitments: towardsList(), goals: cache.goals })
+    : (commitmentFor(t, towardsList(), cache.accounts) || { label: '' }).label ?? 'A commitment';
+  return name ? `<span class="hist-towards">${icon('bill')}<span class="hist-towards-name">${escapeHtml(name)}</span></span>` : '';
 }
 
 // Redraws the two small lines of a row in place after an edit, so an open Edit panel keeps the finger's place.
@@ -1211,9 +1337,10 @@ function expandedTemplate(t) {
   const split = isSplit(t);
   const fits = fitting(t);
   const timeValue = /^\d{2}:\d{2}/.test(t.time || '') ? t.time.slice(0, 5) : '';
-  const commitment = t.direction === 'debit' && !paysCardLike(t) && !t.personId ? commitmentField(cache.commitments, t.commitmentId, `commitment-${t.id}`, 'class="rv-field" data-field="commitmentId"') : '';
-  const card = paysCardLike(t) ? cardPaymentField(cache.accounts.filter((a) => a.type === 'card'), t.paysCardId, `pays-card-${t.id}`, 'class="rv-field" data-field="paysCardId"') : '';
-  const more = [card, commitment, workFlagField(t), nextMonthField(t), salaryMonthField(t), personField(t), reportField(t)].filter(Boolean).join('');
+  const moving = showsMove(t);
+  const commitment = t.direction === 'debit' && !moving && !paysCardLike(t) && !t.personId ? commitmentField(cache.commitments, t.commitmentId, `commitment-${t.id}`, 'class="rv-field" data-field="commitmentId"') : '';
+  const card = !moving && paysCardLike(t) ? cardPaymentField(cache.accounts.filter((a) => a.type === 'card'), t.paysCardId, `pays-card-${t.id}`, 'class="rv-field" data-field="paysCardId"') : '';
+  const more = (moving ? [reportField(t)] : [card, commitment, workFlagField(t), nextMonthField(t), salaryMonthField(t), personField(t), reportField(t)]).filter(Boolean).join('');
   // What you came to change comes first and is open: the amount, what it was for, the day. One Save at the end
   // says it is kept (every field also keeps itself as it is changed, so nothing is lost if you walk away).
   return `
@@ -1224,18 +1351,18 @@ function expandedTemplate(t) {
           <label class="hist-amount"><span aria-hidden="true">₹</span>
             <input type="number" step="0.01" inputmode="decimal" class="rv-field rv-amount-input" data-field="amount" value="${(t.amount / 100).toFixed(2)}" aria-label="Amount">
           </label>
-          <div class="direction-toggle small">
+          ${moving ? '' : `<div class="direction-toggle small">
             <button type="button" class="dir-btn rv-dir ${t.direction === 'debit' ? 'active' : ''}" data-dir="debit">Spent</button>
             <button type="button" class="dir-btn rv-dir ${t.direction === 'credit' ? 'active' : ''}" data-dir="credit">Received</button>
-          </div>
+          </div>`}
         </div>
         ${
           split
             ? `<p class="muted-note">${t.splits
                 .map((x) => `${categoryStyle(catName(x.categoryId)).icon} ${escapeHtml(catName(x.categoryId) || 'Needs a category')} ${formatRupees(x.amount)}`)
                 .join(' · ')}</p>`
-            : t.personId
-              ? '' // a person's money is under them, not in a category
+            : t.personId || moving
+              ? '' // a person's money is under them, not in a category; money moved has a place and a reason instead
               : `<select class="txn-cat hist-catsel ${t.categoryId ? '' : 'needs-category'}" data-field="categoryId" aria-label="Category">
                   <option value="">${t.categoryId ? 'No category' : 'Needs a category'}</option>
                   ${categoryOptions(t.categoryId, fits)}
@@ -1243,7 +1370,9 @@ function expandedTemplate(t) {
         }
         ${
           // A move between your own accounts has two ends: its account is not changed from here.
-          t.isTransfer
+          moving
+            ? '<div class="hist-move"></div>'
+            : t.isTransfer
             ? ''
             : `<select class="hist-catsel" data-field="accountId" aria-label="Paid from or into">
                 ${az(cache.accounts.filter((a) => a.type !== 'loan' && a.type !== 'pf' || a.id === t.accountId)).map((a) => `<option value="${a.id}" ${a.id === t.accountId ? 'selected' : ''}>${escapeHtml(a.label)}</option>`).join('')}
@@ -1258,9 +1387,9 @@ function expandedTemplate(t) {
       </div>
       <div class="hist-actions">
         <div class="hist-actions__more">
-          <button type="button" class="link-btn txn-split-btn">${split ? 'Edit split' : 'Split'}</button>
-          ${canSplitWithFriends(t) ? `<button type="button" class="link-btn txn-friends-btn">${friendShareEvents([t]).length ? 'Edit friends split' : 'Split with friends'}</button>` : ''}
-          ${cardBill(t) ? '' : `<button type="button" class="link-btn review-transfer-toggle">${t.isTransfer ? 'Counts as spending' : 'Moved, not spent'}</button>`}
+          ${moving ? '' : `<button type="button" class="link-btn txn-split-btn">${split ? 'Edit split' : 'Split'}</button>`}
+          ${!moving && canSplitWithFriends(t) ? `<button type="button" class="link-btn txn-friends-btn">${friendShareEvents([t]).length ? 'Edit friends split' : 'Split with friends'}</button>` : ''}
+          ${cardBill(t) ? '' : `<button type="button" class="link-btn review-transfer-toggle">${t.isTransfer || moving ? 'Counts as spending' : 'Moved'}</button>`}
           <button type="button" class="link-btn danger txn-delete">Delete</button>
         </div>
         <button type="button" class="k-btn k-btn--primary hist-save">Save</button>
@@ -1305,7 +1434,7 @@ function workFlagField(t) {
 }
 
 // A card bill paid from the bank: out the day it is paid (cashSide), so
-// "Moved, not spent" has nothing to change on it.
+// "Moved" has nothing to change on it.
 function cardBill(t) {
   const account = cache.accounts.find((a) => a.id === t.accountId);
   return Boolean(account && account.type !== 'card' && t.direction === 'debit' && (t.paysCardId || looksLikeCardPayment(t, 'bank')));
@@ -1650,6 +1779,7 @@ async function handleChange(e, container) {
     if (/^\d{2}:\d{2}$/.test(e.target.value)) t.time = e.target.value;
     else delete t.time;
     await save(t);
+    await followEdit(t);
     renderList(container);
     return;
   }
@@ -1723,9 +1853,20 @@ async function handleChange(e, container) {
     if (nameEl) nameEl.textContent = displayName(t.rawDescription);
   }
   await save(t);
+  if (t.isTransfer && field !== 'rawDescription') await followEdit(t);
+  // The line under "What for" goes by the amount and the day.
+  if (field !== 'rawDescription') moveForm?.refresh();
   // A new amount, day or wording can change which commitment the payment fits.
   const towardsEl = rowEl.querySelector('.hist-towards-slot');
   if (towardsEl) towardsEl.innerHTML = towardsHtml(t);
+}
+
+// The other half of a move follows a change to this one, on screen as well.
+async function followEdit(t) {
+  const half = await followHalf(t);
+  if (!half) return;
+  const at = cache.transactions.findIndex((x) => x.id === half.id);
+  if (at >= 0) cache.transactions[at] = half;
 }
 
 // Live feedback while typing split amounts, without re-rendering the row and
@@ -1747,14 +1888,17 @@ function updateRemainder(container, t) {
 }
 
 async function deletePayment(t, container) {
-  const sure = await askConfirm({ title: 'Delete this payment?', message: `${t.rawDescription.slice(0, 80)}. This can't be undone.`, confirmLabel: 'Delete', danger: true });
+  // The half this app wrote for a move goes with it, so the two accounts never disagree.
+  const pair = otherHalfOf(t, cache.transactions);
+  const both = isWrittenHalf(pair) || isWrittenHalf(t) ? cache.accounts.find((a) => a.id === pair?.accountId)?.label : '';
+  const sure = await askConfirm({ title: 'Delete this payment?', message: `${t.rawDescription.slice(0, 80)}. ${isWrittenHalf(pair) && both ? `It goes from ${both} too. ` : ''}This can't be undone.`, confirmLabel: 'Delete', danger: true });
   if (!sure) return false;
-  const copy = { ...t };
   await foldAway(container.querySelector(`.hist-row[data-id="${t.id}"]`));
-  await remove('transactions', t.id);
-  cache.transactions = cache.transactions.filter((x) => x.id !== t.id);
+  const { undo } = await removeWithHalf(t);
+  await reread();
   selected.delete(t.id);
   expanded = null;
+  moveDraft = null;
   renderList(container);
   // Held for five seconds, so a slip can be taken back: the payment returns whole and the deletion
   // note it left for the other device goes with it.
@@ -1763,10 +1907,7 @@ async function deletePayment(t, container) {
     action: {
       label: 'Undo',
       run: async () => {
-        await put('transactions', copy);
-        await remove('deletions', `transactions:${copy.id}`, { tombstone: false });
-        cache.transactions = [...cache.transactions, copy];
-        renderList(container);
+        await takeBack([undo], container);
         showToast('Payment back');
       },
     },
@@ -1774,13 +1915,29 @@ async function deletePayment(t, container) {
   return true;
 }
 
+// "Moved" on an open payment opens the two questions in it; "Counts as spending" takes a move back, both halves (js/move-money.js).
 async function toggleMoved(t, container) {
-  t.isTransfer = !t.isTransfer;
-  // Remember that this was a human decision so auto-detection never
-  // overrules it on a later import or app start.
-  t.transferManual = true;
-  await save(t);
-  renderList(container);
+  if (moveDraft === t.id) {
+    moveDraft = null;
+    return swapRows(container, t.id);
+  }
+  if (t.isTransfer) {
+    const undo = await clearMove(t);
+    await reread();
+    renderList(container);
+    showToast('Counts as spending', { ms: 6000, action: { label: 'Undo', run: () => takeBack([undo], container) } });
+    return;
+  }
+  if (!canMove(t)) {
+    // A cash withdrawal, or money in on a card: there is no other account to ask for.
+    t.isTransfer = true;
+    t.transferManual = true;
+    await save(t);
+    return renderList(container);
+  }
+  moveDraft = t.id;
+  splitDraft = null;
+  swapRows(container, t.id);
 }
 
 // Press and hold a payment (5.36) for what is most often wanted of it, without opening it: a work
@@ -1863,7 +2020,7 @@ function openQuick(id, container) {
       <p class="month-sheet__line"><b>${formatCurrency(t.amount)}</b> · ${formatDateNice(t.date)}</p>
       <div class="k-rows">
         ${canFlag ? row('q-flag', t[flag] ? (debit ? 'Not a work cost' : 'Not a payback') : debit ? 'Work cost' : 'Pays back a work cost', debit ? 'Your employer pays this back' : 'Counts as that money coming back') : ''}
-        ${cardBill(t) ? '' : row('q-moved', t.isTransfer ? 'Counts as spending' : 'Moved, not spent', t.isTransfer ? 'Put it back in your spending' : 'Cash taken out, or money between your own accounts')}
+        ${cardBill(t) ? '' : row('q-moved', t.isTransfer ? 'Counts as spending' : 'Moved', t.isTransfer ? 'Put it back in your spending' : 'To another of your accounts: say which, and what for')}
         ${row('q-edit', 'Open and edit', 'Category, date, time, amount, split')}
         ${row('q-delete', 'Delete', 'Hold the button to confirm')}
       </div>
@@ -1889,8 +2046,11 @@ function openQuick(id, container) {
   });
   on('.q-moved', async () => {
     close();
-    await toggleMoved(t, container);
-    showToast(t.isTransfer ? 'Moved, not counted as spending' : 'Counts as spending');
+    if (t.isTransfer || !canMove(t)) {
+      const was = t.isTransfer;
+      await toggleMoved(t, container);
+      if (!was) showToast('Moved');
+    } else await askMove([t], container);
   });
   on('.q-edit', () => {
     close();
@@ -1924,6 +2084,7 @@ async function handleClick(e, container) {
     const was = expanded;
     expanded = expanded === t.id ? null : t.id;
     splitDraft = null;
+    moveDraft = null;
     swapRows(container, was, expanded);
     if (expanded) unfold(container.querySelector(`.hist-row[data-id="${t.id}"] .txn-expanded`));
     return;
@@ -1933,8 +2094,12 @@ async function handleClick(e, container) {
     // A field still being typed in is taken first (blurring fires its change), then everything in flight is waited for.
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     await inflight;
+    await moveSaving;
+    // Told it was moved and not where: the box says so and the payment stays open.
+    if (moveDraft === t.id && !(await keepMove(t.id, container, false))) return;
     expanded = null;
     splitDraft = null;
+    moveDraft = null;
     renderList(container);
     const row = container.querySelector(`.hist-row[data-id="${t.id}"]`);
     if (row) {
@@ -2058,6 +2223,8 @@ const NOISE = /^(upi|neft|imps|rtgs|pos|ach|ecs|nach|mb|ib|inb|ft|trf|tfr|to|by|
 export function displayName(raw) {
   const text = String(raw || '').trim();
   if (!text) return 'Payment';
+  // The app's own words for the other half of a move (js/transfers.js) are read as they are: cleaned, "Moved from Test Bank" lost its "from".
+  if (/^(Moved (to|from) |Payment received · |Credit card payment · )/.test(text)) return text;
   const words = text
     // A UPI id ("swiggy@icici"), but not the words hyphenated before it.
     .replace(/[a-z0-9._]+@[a-z]+/gi, ' ')

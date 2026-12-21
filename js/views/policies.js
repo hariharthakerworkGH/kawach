@@ -12,6 +12,7 @@ import { escapeHtml, escapeAttr, sectionHead } from '../ui.js';
 import { KINDS, PREMIUM_EVERY, isPolicy, kindOf, kindLabel, policyDue, policyState, stateLine, stateParts, stateNote, markPaid, fyOf, paidInYear, yearlyPremium, maturitiesAhead, buildPolicy, familySummary, graceDays } from '../policies.js';
 import { shownSlices } from '../renewal-moves.js';
 import { renews } from '../calendar.js';
+import { policyPot, withPot } from '../put-away.js';
 
 // Policies (5.84): health, life, term and vehicle insurance, typed in once. Each is a fixed cost on Plan (so the
 // budget, the months ahead and the reminders already know it) with the details you need at a hospital or after a
@@ -29,7 +30,7 @@ let cameFor = false;
 const todayIso = () => isoLocal(new Date());
 
 // A policy's details, one line each, only the ones that were typed.
-function facts(r, today, slice) {
+function facts(r, today, slice, pot) {
   const p = r.policy;
   const s = policyState(r, today);
   const stands = stateParts(s, r);
@@ -37,7 +38,7 @@ function facts(r, today, slice) {
   const freq = r.frequency;
   const call = p.helpline ? `<a href="tel:${escapeAttr(p.helpline.replace(/[^\d+]/g, ''))}">${escapeHtml(p.helpline)}</a>` : '';
   // What Plan's list had under each name before 8.8, from the same sum (js/renewal-plan.js).
-  const plan = renewalPlan(r, today);
+  const plan = withPot(renewalPlan(r, today), r, pot);
   const rows = [
     // The date has its own row below (Next due), so this one says only how long is left.
     ['Where it stands', escapeHtml(stands.wait ? `Due ${stands.wait}` : stands.main), stateLine(s, r).tone],
@@ -91,9 +92,9 @@ function mixList(policies, today) {
   </div>`;
 }
 
-function detailHtml(r, today, slice) {
+function detailHtml(r, today, slice, pot) {
   return `${sectionHead(escapeHtml(r.label))}
-    <div class="totals-card pol-card">${facts(r, today, slice)}</div>
+    <div class="totals-card pol-card">${facts(r, today, slice, pot)}</div>
     ${stateNote(policyState(r, today), r) ? `<p class="muted-note pol-note">${escapeHtml(stateNote(policyState(r, today), r))}</p>` : ''}
     <button type="button" class="btn-primary" id="pol-paid">Premium paid</button>
     <button type="button" class="btn-tiny btn-block" id="pol-edit" style="margin-top:var(--space-xs)">Edit</button>`;
@@ -202,8 +203,10 @@ export async function render(container, params) {
   }
 
   // The month's lines as Plan shows them, worked out over the same renewals, so one policy never reads two figures.
-  const slices = shownSlices(recurring.filter((r) => isLiveCommitment(r) && inLane(r) && renews(r)));
-  container.innerHTML = `<div class="pol">${mode === 'detail' ? detailHtml(item, today, slices.get(item.id)) :mode === 'form' ? formHtml(item, accounts, space === 'home') : mixList(policies, today)}</div>`;
+  const yearly = recurring.filter((r) => isLiveCommitment(r) && inLane(r) && renews(r));
+  const slices = shownSlices(yearly);
+  const pot = item && space === 'home' ? policyPot({ transactions: await getAll('transactions'), accounts, items: yearly, today }) : null;
+  container.innerHTML = `<div class="pol">${mode === 'detail' ? detailHtml(item, today, slices.get(item.id), pot) :mode === 'form' ? formHtml(item, accounts, space === 'home') : mixList(policies, today)}</div>`;
 
   container.querySelectorAll('.pol-row').forEach((btn) => {
     const open = () => {

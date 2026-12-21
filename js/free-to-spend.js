@@ -14,6 +14,8 @@ import { refundPairs } from './card-refunds.js';
 import { cashPocket, CASH_GRACE_DAYS, addDaysIso } from './cash.js';
 import { formatRupees } from './format.js';
 import { MIN_DAYS_FOR_PACE, addDays, dateOf, daysBetweenInclusive, trackCommitments, spendSeries } from './free-to-spend-parts.js';
+import { putAway, isPutAwayMove } from './put-away.js';
+import { renews } from './calendar.js';
 
 // THE RULE - how much you can spend this month (the 1st to the last day).
 //
@@ -25,7 +27,13 @@ import { MIN_DAYS_FOR_PACE, addDays, dateOf, daysBetweenInclusive, trackCommitme
 //   Spent this month  = card spends this month (refunds and cashback taken
 //                       off) + bank spends (UPI and the rest)
 //                     − payments that are one of the fixed commitments
+//                     + money put away beyond what the budget already holds back
 //   Left to spend     = budget − spent
+//
+// Money put away (9.3, js/put-away.js): moved to an account you do not spend from, with what it is for. The yearly costs' monthly share and
+// the monthly saving are out of the budget already, so a move that covers them changes nothing; only what goes beyond them is spent. A
+// move for one cost on Plan is that cost's payment, and when the cost is then paid out of the account it was moved to, it is the same
+// money. A move between two accounts you spend from, and any move that never said what it was for, counts nowhere.
 //
 // A payment out dated later in the same month (a bill logged before the day it is
 // taken) comes off "Left to spend" from the day it is recorded, as of today. Money in
@@ -420,7 +428,7 @@ export async function computeFreeToSpend(now) {
       : transactions.filter((t) => cardIds.has(t.accountId) && t.direction === 'debit' && !t.isTransfer && !isWorkCost(t) && !isPersonMoney(t) && notCancelled(t) && namesCommitment(item, t));
   // Your commitments, plus one for each loan's EMI (set up on the loan itself).
   const live = [...recurring.filter((item) => isLiveCommitment(item, today)), ...loanAccounts.map(loanCommitment).filter(Boolean)];
-  const bankEntries = transactions.filter((t) => bankIds.has(t.accountId) && t.direction === 'debit');
+  const bankEntries = transactions.filter((t) => bankIds.has(t.accountId) && t.direction === 'debit' && !isPutAwayMove(t));
   const keep = Math.max(0, Number(keepInBank) || 0);
   const firstSalary = salary.setUp ? salary.dates[0] || salary.nextUnreceived : null;
   // No card with a statement day yet (a new user, or cash and bank only):
@@ -609,7 +617,7 @@ export async function computeFreeToSpend(now) {
     const matcher = commitmentMatcher(item);
     // Under the cash rule an ATM withdrawal is cash moved to the pocket, never a payment towards the ATM plan: the cash that
     // counts draws the plan down below. Letting a tagged withdrawal in as well counted the same money twice.
-    const tagged = transactions.filter((t) => t.commitmentId === item.id && t.direction === 'debit' && !isWorkCost(t) && notCancelled(t) && !(b === atmPlan && takenOutIds.has(t.id)));
+    const tagged = transactions.filter((t) => t.commitmentId === item.id && t.direction === 'debit' && !isWorkCost(t) && notCancelled(t) && !isPutAwayMove(t) && !(b === atmPlan && takenOutIds.has(t.id)));
     // A commitment paid from one named bank account only looks at that one.
     // (A card payment that names the bill is let through: the pool only holds one when it does.)
     const onItsAccount = holdingIds.has(item.accountId) ? accountPool.filter((t) => t.accountId === item.accountId || (!isSetAside(item) && cardIds.has(t.accountId))) : accountPool;
@@ -666,8 +674,20 @@ export async function computeFreeToSpend(now) {
       entries = [...pool.filter(inRange(previousMonthStart, previousMonthEnd)).filter(leaves(p.carriedIn, previousMonthEnd)), ...entries];
     }
     let counted = 0;
+    // Money moved for this cost to the account it is paid from (an EMI's account): what each such account was sent. The payment that then
+    // leaves it is the same money, so it is not used a second time.
+    const sent = new Map();
+    for (const t of entries) {
+      if (t.putFor === 'cost' && t.isTransfer && t.commitmentId === item.id && t.movedTo) sent.set(t.movedTo, (sent.get(t.movedTo) || 0) + t.amount);
+    }
     for (const t of entries.sort((x, y) => (x.date < y.date ? -1 : 1))) {
       if (claimed.has(t.id) || !mine(t)) continue;
+      if (sent.get(t.accountId) > 0 && !(t.notCommitmentIds || []).includes(item.id)) {
+        sent.set(t.accountId, sent.get(t.accountId) - t.amount);
+        claimed.add(t.id);
+        claimedBy.set(t.id, b.label);
+        continue;
+      }
       // You said this payment isn't this commitment ("Not this" on Summary).
       if ((t.notCommitmentIds || []).includes(item.id)) {
         b.notThis.push({ id: t.id, date: t.date, description: t.rawDescription, amount: t.amount });
@@ -676,7 +696,17 @@ export async function computeFreeToSpend(now) {
       const onSalaryDay = t.date < p.start;
       b.used += t.amount;
       b.matches.push({ id: t.id, date: t.date, description: t.rawDescription, amount: t.amount, onSalaryDay, tagged: t.commitmentId === item.id });
-      if (counted >= item.amount) continue;
+      if (counted >= item.amount) {
+        // The cost is full, and this is a second move for it: money put away beyond what the budget holds, so it is spent. (A second
+        // payment that is not a move is already ordinary spending; a move would otherwise count nowhere.)
+        if (t.putFor === 'cost' && t.isTransfer && bankIds.has(t.accountId) && !onSalaryDay && t.date >= windowStart && t.date <= spendEnd) {
+          claimed.add(t.id);
+          claimedBy.set(t.id, b.label);
+          b.charges.bankBeyond += t.amount;
+          b.beyond.push({ date: t.date, amount: t.amount });
+        }
+        continue;
+      }
       const portion = Math.min(t.amount, item.amount - counted);
       counted += portion;
       claimed.add(t.id);
@@ -774,7 +804,7 @@ export async function computeFreeToSpend(now) {
   const cashExpired = pocket.expired.filter((e) => e.date >= windowStart && e.date <= spendEnd);
   // What counts this month: cash written down (less what came out of cash already counted) and cash never written down.
   const cashCounted = cashSpends.reduce((n, t) => n + t.counts, 0) + sum(cashExpired);
-  const bankPool = transactions.filter((t) => holdingIds.has(t.accountId) && !looksLikeCardPayment(t, 'bank') && !t.paysCardId && !isWorkCost(t) && !isPersonMoney(t) && !takenOutIds.has(t.id));
+  const bankPool = transactions.filter((t) => holdingIds.has(t.accountId) && !looksLikeCardPayment(t, 'bank') && !t.paysCardId && !isWorkCost(t) && !isPersonMoney(t) && !takenOutIds.has(t.id) && !isPutAwayMove(t));
   for (const b of budgetItems) {
     // Same rule as above for what has already been paid: an allowance is
     // drawn down by any card, a named bill only by its own.
@@ -871,7 +901,9 @@ export async function computeFreeToSpend(now) {
     .filter((t) => t.isShareBack && t.direction === 'credit' && !t.isTransfer && !isPersonMoney(t) && t.date >= windowStart && t.date <= spendEnd && t.date <= today)
     .map((t) => ({ date: t.date, amount: -t.amount }));
   const shareBackTotal = -shareBackSpends.reduce((s, e) => s + e.amount, 0);
-  const spentThisCycle = cardSpent + bankSpent + personSpent + cashSpent - shareBackTotal;
+  // Money put away for the policies, savings or a goal: only what goes beyond what the budget already holds back is spent.
+  const away = putAway({ transactions, accounts, held: { policies: sum(budgetItems.filter((b) => renews(b.item))), saved: keep }, today });
+  const spentThisCycle = cardSpent + bankSpent + personSpent + cashSpent + away.extra - shareBackTotal;
 
   // Work costs: shown and followed, never spent. Every account of the house,
   // cards included, since the hotel was swiped on one.
@@ -962,6 +994,7 @@ export async function computeFreeToSpend(now) {
         .map((t) => ({ date: t.date, amount: t.direction === 'debit' ? t.amount : -t.amount }))
     ),
     ...budgetItems.flatMap((b) => b.beyond || []),
+    ...away.days,
     ...personSpends,
     ...shareBackSpends,
     ...(atmPlan ? [] : cashSpends.filter((t) => t.counts > 0).map((t) => ({ date: t.date, amount: t.counts }))),
@@ -1215,6 +1248,8 @@ export async function computeFreeToSpend(now) {
     // What the day list could not date (the chart starts from it). Near zero for a real household; the gate watches it.
     spendPlug: undated,
     shareBackThisCycle: shareBackTotal,
+    // Money put away this month: for the policies, and for savings and goals (js/put-away.js). `extra` is the part inside spentThisCycle.
+    putAway: away,
     // The cash pocket (js/cash.js): what was taken out and written down this month, what is still in it, and what
     // was counted as spent because it was never written down.
     cash: {

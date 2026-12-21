@@ -76,7 +76,19 @@ export function renewalMonths({ keep, transactions, slice, today }) {
   const now = keyOf(today);
   const out = [];
   const byMonth = new Map();
-  if (!keep.self) {
+  // 9.3: once a move says it was for the policies (js/put-away.js), only such moves count, and one written by "Move it" before that. Until
+  // then every credit to the account counts, as before: an EMI passing through it cannot be told apart.
+  const said = transactions.some((t) => t.putFor === 'policies');
+  if (said) {
+    for (const t of transactions) {
+      if (!t.isTransfer || t.direction !== 'debit' || t.date > today || !(t.putFor === 'policies' || (t.addedVia === 'renewal-move' && !t.putFor))) continue;
+      const k = keyOf(t.date);
+      const cur = byMonth.get(k) || { sum: 0, date: t.date };
+      cur.sum += t.accountId === keep.accountId ? -t.amount : t.amount; // brought back out of it
+      if (t.date > cur.date) cur.date = t.date;
+      byMonth.set(k, cur);
+    }
+  } else if (!keep.self) {
     for (const t of transactions) {
       if (t.accountId !== keep.accountId || t.direction !== 'credit' || INTEREST.test(t.rawDescription || '')) continue;
       const k = keyOf(t.date);
@@ -89,11 +101,14 @@ export function renewalMonths({ keep, transactions, slice, today }) {
   for (let k = now, guard = 0; k >= keep.since && guard < 240; k = stepMonth(k, -1), guard++) {
     const here = k === now;
     if (keep.self) {
-      const ticked = keep.ticks.includes(k);
-      out.push({ key: k, slice, moved: ticked ? slice : 0, date: null, status: ticked ? 'moved' : here ? 'notyet' : 'unticked' });
+      // byMove: a move said it, so there is no tick to take back
+      const byMove = (byMonth.get(k)?.sum || 0) >= slice;
+      const ticked = byMove || keep.ticks.includes(k);
+      out.push({ key: k, slice, moved: ticked ? slice : 0, date: null, byMove, status: ticked ? 'moved' : here ? 'notyet' : 'unticked' });
       continue;
     }
-    const got = byMonth.get(k) || { sum: 0, date: null };
+    const found = byMonth.get(k);
+    const got = found && found.sum > 0 ? found : { sum: 0, date: null };
     out.push({ key: k, slice, moved: got.sum, date: got.date, status: got.sum >= slice ? 'moved' : got.sum > 0 ? 'part' : here ? 'notyet' : 'missed' });
   }
   return out;

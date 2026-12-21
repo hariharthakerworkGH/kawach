@@ -18,6 +18,8 @@ import { redraw } from '../redraw.js';
 import { escapeHtml, escapeAttr, invalidField, slidingPill } from '../ui.js';
 import { MAX_PAISE } from '../records.js';
 import { icon } from '../icons.js';
+import { moveContext, mountMove } from './move-fields.js';
+import { displayName } from './transactions.js';
 
 // Bank alerts you've shared or pasted, each shown as a draft to check and
 // save. Nothing here counts towards any total until you tap Save.
@@ -58,8 +60,9 @@ export async function render(container, params = {}) {
       built.push({ item, parsed });
       continue;
     }
-    const account = resolveAccount(parsed, accounts, transactions);
-    let existing = findExisting(parsed, account ? account.id : null, transactions);
+    const placed = placeAlert(parsed, accounts, transactions);
+    const { account } = placed;
+    let { existing } = placed;
     // The same alert can reach the inbox twice by different routes (shared as
     // an SMS, then pasted from the email). The later copy is marked, so it is
     // never "ready" and can't be swept up by Save-all alongside the first.
@@ -75,10 +78,11 @@ export async function render(container, params = {}) {
     });
   }
 
+  const moves = built.some((d) => d.parsed.ok && !opensInAdd(d)) ? await moveContext() : null;
   // A newer render started while this one was reading; it will paint instead.
   if (mine !== generation) return;
   drafts = built;
-  context = { accounts, categories, transactions, importBatches, commitments: recurring.filter((r) => isLiveCommitment(r)).sort(byYourOrder) };
+  context = { moves, accounts, categories, transactions, importBatches, commitments: recurring.filter((r) => isLiveCommitment(r)).sort(byYourOrder) };
 
   // Everything sits inside a root that is rebuilt on each render. Listeners go
   // on that root, not on the shared view container - otherwise every re-render
@@ -88,19 +92,35 @@ export async function render(container, params = {}) {
 
   container.querySelectorAll('.al-direction').forEach(slidingPill);
   wire(container.querySelector('.inbox-root'), container);
+  if (params.open) openFold(container, params.open);
+}
+
+// The message just pasted opens on its question, not as one more row to find and tap.
+function openFold(scope, id) {
+  const fold = scope.querySelector(`.alert-card[data-id="${CSS.escape(id)}"]`)?.closest('.inbox-fold');
+  if (fold) fold.open = true;
 }
 
 // 9.0 (the owner's 9.15 F1): an alert that is a plain spend or money in opens in Add, filled in from the message, and is saved from
 // there. One waiting alert worked out the way the list works them out (alertDraft), and whether it is that kind (opensInAdd): read,
 // its account known, not saved already, and not money moved between two accounts or a card bill - those keep this screen's checking
 // card, which asks where the other end is.
+// Which account a message is about, and whether that payment looks saved already. When the account is not known but the payment it looks
+// like was saved from a message naming the same account, that is the answer: "Yes, save it too" is then one tap (9.3).
+function placeAlert(parsed, accounts, transactions) {
+  const known = resolveAccount(parsed, accounts, transactions);
+  const existing = findExisting(parsed, known ? known.id : null, transactions);
+  const twin = !known && parsed.last4 && existing ? existing.transaction : null;
+  const its = twin && accounts.find((a) => a.id === twin.accountId);
+  const same = its && (its.last4 === parsed.last4 || String(twin.alertKey || '').includes(`|${parsed.last4}|`));
+  return { account: known || (same ? its : null), existing };
+}
 export async function alertDraft(item) {
   await loadLearned();
   const [accounts, transactions] = await Promise.all([getAll('accounts'), getAll('transactions')]);
   const parsed = parseAlert(item.rawText);
   if (!parsed.ok) return { item, parsed };
-  const account = resolveAccount(parsed, accounts, transactions);
-  const existing = findExisting(parsed, account ? account.id : null, transactions);
+  const { account, existing } = placeAlert(parsed, accounts, transactions);
   return { item, parsed, account, existing, categoryId: await matchCategoryForDescription(parsed.description, parsed.direction) };
 }
 export function opensInAdd(d) {
@@ -212,7 +232,31 @@ function otherField(d) {
       <label class="field al-what-wrap" hidden>
         <span>What did it pay?</span>
         <select class="al-what"><option value="bill" ${what === 'bill' ? 'selected' : ''}>The last statement's bill</option><option value="current" ${what === 'current' ? 'selected' : ''}>Paying ahead (spending since)</option></select>
-      </label>`;
+      </label>
+      <div class="al-move" hidden></div>`;
+}
+
+// 9.3: money moved out of a bank account, or into one, is asked where and what for, as in Add (js/views/move-fields.js). Money arriving on
+// a card is that card's bill and keeps its own two questions above.
+const moveForms = new WeakMap();
+function moveFormOf(card) {
+  const host = card.querySelector('.al-move');
+  if (!host || !context.moves) return null;
+  if (!moveForms.has(host)) {
+    const draft = drafts.find((x) => x.item.id === card.dataset.id);
+    moveForms.set(host, mountMove(host, {
+      ctx: context.moves,
+      guess: guessOther(draft),
+      read: () => ({
+        id: '',
+        accountId: card.querySelector('.al-account').value,
+        direction: card.querySelector('.al-direction .dir-btn.active')?.dataset.dir || draft.parsed.direction,
+        amount: draft.parsed.amount,
+        date: card.querySelector('.al-date').value || localDay(),
+      }),
+    }));
+  }
+  return moveForms.get(host);
 }
 
 // Shows the "other end" question when the alert is a move of money, and says which way it ran.
@@ -225,6 +269,17 @@ function syncOther(card) {
   const paysCard = card.querySelector('.al-pays-card')?.value;
   const atm = draft?.parsed.kind === 'atm-withdrawal';
   const show = Boolean(card.querySelector('.al-transfer').checked && account && !(direction === 'debit' && paysCard) && !atm);
+  const host = card.querySelector('.al-move');
+  const ownMove = show && account.type !== 'card' && Boolean(context.moves);
+  host.hidden = !ownMove;
+  // A move has a place and a reason instead of a category and a cost.
+  card.classList.toggle('is-move', ownMove);
+  if (ownMove) {
+    wrap.hidden = true;
+    card.querySelector('.al-what-wrap').hidden = true;
+    moveFormOf(card).refresh();
+    return;
+  }
   wrap.hidden = !show;
   const what = card.querySelector('.al-what-wrap');
   if (!show) { if (what) what.hidden = true; return; }
@@ -253,15 +308,16 @@ function draftTemplate(d) {
   const sign = parsed.direction === 'credit' ? '+' : parsed.direction === 'debit' ? '-' : '';
   const tone = parsed.direction === 'credit' ? 'in' : 'out';
   const partial = parsed.confidence === 'partial';
-  const recommendSkip = Boolean(d.existing);
-
-  return `
-    <div class="alert-card" data-id="${item.id}">
-      <div class="alert-top">
+  const top = `<div class="alert-top">
         <span class="alert-kind">${KIND_LABEL[parsed.kind] || 'Bank alert'}${d.account ? ` · ${escapeHtml(d.account.label)}` : ''}</span>
         <span class="alert-amount ${tone}">${sign}${formatCurrency(parsed.amount)}</span>
-      </div>
-      ${existingNote(d.existing)}
+      </div>`;
+  // 9.3 D1 (mockups/9.19-moved-and-saved): one that looks saved already is one question with two buttons; the form waits behind a line.
+  return `
+    <div class="alert-card${d.existing ? ' al-twin' : ''}" data-id="${item.id}">
+      ${d.existing ? `${twinQuestion(d)}
+      <details class="al-more"><summary class="mxq-frow"><span class="mx-lnm">Check the details</span><i class="mxq-chev" aria-hidden="true"></i></summary>` : ''}
+      ${top}
       ${partial ? partialNote(parsed) : ''}
       ${!d.account ? `<p class="alert-note">${parsed.last4 ? `Which account is ••${parsed.last4}? It'll be remembered.` : 'Pick the account.'}</p>` : ''}
 
@@ -307,7 +363,7 @@ function draftTemplate(d) {
           : ''
       }
 
-      <label class="field">
+      <label class="field al-catf">
         <span>Category</span>
         <select class="al-category">
           <option value="">Needs a category</option>
@@ -338,7 +394,7 @@ function draftTemplate(d) {
 
       <label class="checkbox-row">
         <input type="checkbox" class="al-transfer" ${parsed.suggestTransfer ? 'checked' : ''}>
-        <span>Not spending - money moved (cash withdrawal, card bill payment)</span>
+        <span>Moved: to another account, cash out, or a card bill</span>
       </label>
       ${otherField(d)}
 
@@ -347,11 +403,39 @@ function draftTemplate(d) {
         <pre class="alert-raw-text">${escapeHtml(item.rawText)}</pre>
       </details>
 
-      <div class="alert-actions">
-        <button type="button" class="btn-tiny ${recommendSkip ? 'primary' : ''} alert-skip">${recommendSkip ? 'Already there - skip' : 'Skip'}</button>
-        <button type="button" class="btn-tiny ${recommendSkip ? '' : 'primary'} alert-save">${saveLabel(d.existing)}</button>
-      </div>
+      ${d.existing ? '</details>' : `<div class="alert-actions">
+        <button type="button" class="btn-tiny alert-skip">Skip</button>
+        <button type="button" class="btn-tiny primary alert-save">Save</button>
+      </div>`}
     </div>`;
+}
+
+const money = (paise) => (paise % 100 ? formatCurrency(paise) : formatRupees(paise));
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+// The two payments side by side, each with when it reached the app, and the one question they raise. Only a pair the app cannot tell apart
+// is asked as a second payment; one with the same reference or the very same message is asked the other way round.
+function twinQuestion(d) {
+  const { item, parsed, existing } = d;
+  const t = existing.transaction;
+  const today = localDay();
+  const at = /^\d{2}:\d{2}/.test(t.time || '') ? t.time.slice(0, 5) : t.createdAt && localDay(t.createdAt) === t.date ? clock(t.createdAt) : '';
+  const hour = Number(at.slice(0, 2));
+  const part = !at ? 'today' : hour < 12 ? 'this morning' : hour < 17 ? 'this afternoon' : 'this evening';
+  const saved = existing.kind === 'in-inbox' ? 'Also waiting here' : t.source === 'statement' ? 'From your statement' : t.date === today ? `Saved ${part}` : `Saved for ${formatDateNice(t.date)}`;
+  const asks = existing.kind === 'likely';
+  const day = t.date === today ? 'today' : `on ${formatDateNice(t.date)}`;
+  const line = (head, sub) => `<li><span class="mx-lnm">${escapeHtml(head)}<small>${escapeHtml(sub)}</small></span><b class="mx-num">${money(parsed.amount)}</b></li>`;
+  const got = item.receivedAt ? `${localDay(item.receivedAt) === today ? '' : `${formatDateNice(localDay(item.receivedAt))}, `}${clock(item.receivedAt)}` : '';
+  return `<h4 class="al-ask">${asks ? `A second ${money(parsed.amount)} ${day}?` : existing.kind === 'in-inbox' ? 'The same message twice?' : 'This one is saved already'}</h4>
+      <ul class="mxq-list al-two">
+        ${line(saved, [displayName(t.rawDescription), at].filter(Boolean).join(' · '))}
+        ${line('This message', [alertName(d), parsed.time ? `sent ${parsed.time}` : got ? `pasted ${got}` : ''].filter(Boolean).join(' · '))}
+      </ul>
+      <div class="al-yesno">
+        <button type="button" class="mx-step mxq-wide${asks ? ' mxq-fill' : ''} alert-save">${asks ? 'Yes, save it too' : 'Save it anyway'}</button>
+        <button type="button" class="mx-step mxq-wide${asks ? '' : ' mxq-fill'} alert-skip">${asks ? 'No, it is the same one' : 'Remove it'}</button>
+      </div>`;
 }
 
 // A wording nothing here knew: say what could not be read, so the fields to fix are plain, and
@@ -364,29 +448,6 @@ function partialNote(parsed) {
     !parsed.last4 ? 'the account' : '',
   ].filter(Boolean);
   return `<p class="alert-note">${gaps.length ? `I could not read ${gaps.join(', ')}: fill ${gaps.length === 1 ? 'it' : 'them'} in.` : 'Check what I read.'}</p>`;
-}
-
-function existingNote(existing) {
-  if (!existing) return '';
-  const t = existing.transaction;
-  const when = formatDateNice(t.date);
-  if (existing.kind === 'same-alert') {
-    return `<p class="alert-note warn">You've already added this exact alert (${when}).</p>`;
-  }
-  if (existing.kind === 'in-inbox') {
-    return `<p class="alert-note warn">This alert is already in the list above - probably the SMS and the email for the same spend.</p>`;
-  }
-  if (existing.kind === 'reference') {
-    return `<p class="alert-note warn">Already in the app${t.source === 'statement' ? ' from your statement' : ''} - the reference number matches (${when}).</p>`;
-  }
-  return `<p class="alert-note warn">Probably already in the app: “${escapeHtml((t.rawDescription || '').slice(0, 40))}” on ${when}, same amount and account${
-    t.source === 'statement' ? ', from your statement' : ''
-  }.</p>`;
-}
-
-function saveLabel(existing) {
-  if (!existing) return 'Save';
-  return existing.kind === 'likely' ? "It's a different one - save" : 'Save anyway';
 }
 
 // The date on this phone, not in UTC. toISOString() would give yesterday for
@@ -502,6 +563,9 @@ function wire(root, container) {
         if (!draft) return;
         const edits = readEdits(card, draft, true);
         if (edits.error) {
+          // What is wrong is in the form: open it if it is folded away.
+          const more = card.querySelector('.al-more');
+          if (more) more.open = true;
           if (!edits.inline) showToast(edits.error);
           return;
         }
@@ -587,7 +651,8 @@ async function ingest(text, refresh) {
     document.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'add', alert: fresh[0].item } }));
     return;
   }
-  showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
+  if (fresh.length === 1) openFold(document, fresh[0].item.id);
+  else showToast(n ? `${n} alert${n === 1 ? '' : 's'} added to check` : 'Already in the list');
   // The message just read fills its card in front of you: each field lights
   // in turn, so you see what was taken from where. Only the new card, once.
   if (!n || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
@@ -674,12 +739,19 @@ function readEdits(card, draft, inline = false) {
     if (!v) return refuse('.al-other', direction === 'credit' ? 'Say which account it came from' : 'Say which account it went to');
     otherId = v === '__none' ? null : v;
   }
+  const moveHost = card.querySelector('.al-move');
+  let move = null;
+  if (isTransfer && moveHost && !moveHost.hidden) {
+    move = moveFormOf(card).value(!inline);
+    if (!move) return { error: direction === 'credit' ? 'Say which account it came from' : 'Say which account it went to', inline };
+  }
   const whatWrap = card.querySelector('.al-what-wrap');
   const said = isTransfer && whatWrap && !whatWrap.hidden ? whatWrap.querySelector('.al-what').value : null;
   const paysCurrent = said === 'current';
   const paysBill = said === 'bill';
   return {
     otherId,
+    move,
     paysCurrent,
     paysBill,
     accountId,
@@ -688,7 +760,7 @@ function readEdits(card, draft, inline = false) {
     date,
     description: card.querySelector('.al-desc').value.trim() || parsed.description,
     // Never Income for money going out, whatever was picked or filled in.
-    categoryId: category && fitsDirection(category, direction) ? category.id : null,
+    categoryId: !move && category && fitsDirection(category, direction) ? category.id : null,
     // A work cost to be paid back, or a payment that is one being paid back.
     isReimbursable: direction === 'debit' && Boolean(card.querySelector('.al-reimb-out input')?.checked),
     isSettlement: direction === 'credit' && Boolean(card.querySelector('.al-reimb-in input')?.checked),

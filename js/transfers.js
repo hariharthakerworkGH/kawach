@@ -237,7 +237,8 @@ export async function settleOtherSide(tx, otherId) {
   );
   const card = me.type === 'card' ? me : other.type === 'card' ? other : null;
   if (twin) {
-    const linked = { ...twin, isTransfer: true, transferManual: true, settledWith: tx.id };
+    // wasPlain: it was an ordinary row until now, so taking the move back makes it one again (js/move-money.js).
+    const linked = { ...twin, isTransfer: true, transferManual: true, settledWith: tx.id, ...(twin.isTransfer ? {} : { wasPlain: true }) };
     if (card && opposite === 'debit') linked.paysCardId = card.id;
     await putMany('transactions', [linked, { ...tx, settledWith: twin.id }]);
     return { linked };
@@ -258,6 +259,7 @@ export async function settleOtherSide(tx, otherId) {
     isTransfer: true,
     transferManual: true,
     settledWith: tx.id,
+    otherHalf: true, // written here, not seen: it follows a change to the move, and goes with it (js/move-money.js)
     notes: null,
     createdAt: tx.createdAt || Date.now(),
   };

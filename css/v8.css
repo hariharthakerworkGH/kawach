@@ -308,7 +308,8 @@ html:root[data-style] #tabs .nav-btn[data-view="add"].active .nav-icon { color: 
 :root[data-style] .k .renewal-nudge { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 2px 6px; font-size: 13px; line-height: 1.35; color: var(--lg-ink2); }
 :root[data-style] .k .renewal-nudge span { min-width: 0; }
 :root[data-style] .k .renewal-nudge button { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--lg-tide); font: inherit; font-weight: 600; white-space: nowrap; }
-:root[data-style] .k .renewal-keepbox { padding: 0 12px 6px; border-bottom: 1px solid var(--lg-line2); }
+:root[data-style] .k .renewal-keepbox { padding: 8px 12px 6px; border-bottom: 1px solid var(--lg-line2); }
+:root[data-style] .k .renewal-total + .renewal-keepbox { padding-top: 0; }
 :root[data-style] .k .renewal-keep { display: block; }
 :root[data-style] .k .renewal-keep[hidden] { display: none; }
 :root[data-style] .k .renewal-where { margin: 0; font-size: 13px; line-height: 1.35; color: var(--lg-ink2); }
