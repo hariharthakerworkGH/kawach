@@ -2,8 +2,9 @@
 // checked against the bills handed in to the company.
 //
 // What counts is what is already marked "Work cost" (isReimbursable, js/reimbursable.js): a payment out the employer
-// will pay back. Nothing here changes what is owed back or Left to spend. The one thing it adds is a tick per payment,
-// `claimSubmitted`, for "I have handed this bill in" - the app cannot know that from a bank statement.
+// will pay back. Nothing here changes Left to spend. The one thing it adds is a tick per payment, `claimSubmitted`, for
+// "I have handed this bill in" - the app cannot know that from a bank statement. A payback only clears bills handed in
+// (unsettledCosts, js/reimbursable.js), so the tick does decide what is still owed back.
 //
 // Kinds are the payment's own category. A payment with no real category (none, or "Other") is sorted by its words
 // (a hotel's name, a taxi app, a food app) so a trip still reads as Hotel and Travel and Food; that is a guess for

@@ -38,6 +38,11 @@ export function reimbursableTally(transactions) {
 // A payback can also say which costs it is for (`settles`: the ids ticked in Add, or the claim "Got it" was tapped on).
 // Those are paid first, by every payback that names them, before any guessing; only what is left of a payback then goes
 // on the oldest costs as above. Otherwise "Got it" on the hotel would clear an older taxi and leave the hotel owed.
+//
+// A bill not handed in yet (no `claimSubmitted`, js/work-report.js) cannot have been paid back, so once bills are being
+// handed in, a payback that does not name it leaves it alone (9.4.1). Paybacks often cover older bills nobody logged: that
+// extra used to eat the next trip's bills, and "coming back to you" said less than was owed. Bills dated before the first
+// one handed in were never ticked either way, and for someone who ticks nothing every bill is: those clear as above.
 export function unsettledCosts(transactions) {
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id) < String(b.id) ? -1 : 1);
   const waiting = transactions
@@ -60,9 +65,12 @@ export function unsettledCosts(transactions) {
       if (w && x.back > 0 && w.amount > 0) take(x, w);
     }
   }
+  const firstIn = waiting.find((w) => w.transaction.claimSubmitted === true && w.transaction.date)?.transaction.date;
+  const notIn = ({ transaction: t }) => Boolean(firstIn) && t.claimSubmitted !== true && t.date >= firstIn;
   for (const x of refunds) {
     for (const w of waiting) {
       if (x.back <= 0) break;
+      if (notIn(w)) continue;
       if (w.amount <= 0 || (x.r.date && w.transaction.date && w.transaction.date > x.r.date)) continue;
       take(x, w);
     }

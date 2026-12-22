@@ -14,6 +14,16 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.4.1',
+    items: [
+      {
+        icon: 'plan',
+        title: "Coming back to you, put right",
+        text: "A payback now clears only the work bills you handed in. Bills not handed in stay owed in full.",
+      },
+    ],
+  },
+  {
     version: '9.4',
     items: [
       {
