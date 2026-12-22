@@ -45,7 +45,7 @@ export function keptParts(f) {
   const item = (line) => {
     const t = asShown(line, f.slices);
     const over = t.left < 0;
-    const pct = Math.round(Math.max(0, Math.min(1, t.used / t.amount)) * 100);
+    const pct = Math.round(Math.max(0, Math.min(1, (t.used + (t.carried || 0)) / t.amount)) * 100);
     const tone = over ? ' is-over' : t.status === 'heading-over' ? ' is-warn' : '';
     const words = over ? `<b class="hv-amt">${formatRupees(-t.left)}</b> over ${formatRupees(t.amount)}` : `<b class="hv-amt">${formatRupees(t.left)}</b> left of ${formatRupees(t.amount)}`;
     return `<div class="hv-kept__item${tone}"><div class="hv-kept__top"><span class="hv-kept__name">${escapeHtml(t.label)}</span><span class="hv-kept__left">${words}</span></div><div class="hv-kept__track"><i style="width:${pct}%"></i></div></div>`;

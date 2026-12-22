@@ -7,7 +7,7 @@
 export function flexReport(tracker) {
   const rows = (tracker || [])
     .filter((t) => t.setAside && !t.skipped && t.status !== 'untracked' && t.amount > 0)
-    .map((t) => ({ label: t.label, aside: t.amount, spent: t.used, left: t.amount - t.used }))
+    .map((t) => ({ label: t.label, aside: t.amount, spent: t.used, left: t.carried ? t.left : t.amount - t.used }))
     .sort((a, b) => b.left - a.left);
   if (!rows.length) return null;
   return {

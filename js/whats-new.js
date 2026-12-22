@@ -14,6 +14,17 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.4',
+    items: [
+      {
+        icon: 'plan',
+        title: "Extra spending carries over",
+        text: "Spend past a set-aside cost and it starts lower next month, once. Tap the cost to let it go.",
+        guide: [{ view: 'plan', target: '.hv-bill--aside .hv-bill__open, .hv-clist', text: "What is left, and what went last month." }],
+      },
+    ],
+  },
+  {
     version: '9.3',
     items: [
       {

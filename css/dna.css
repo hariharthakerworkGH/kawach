@@ -2812,6 +2812,12 @@ body:has(#view-container.k) .app-header {
 #month-sheet .k-sheet, #quick-sheet .k-sheet { z-index: 41; max-height: 78vh; display: flex; flex-direction: column; }
 .month-sheet__line { margin: var(--k-3) 0 var(--k-2); font-size: var(--k-label); color: var(--k-text-2); }
 .month-sheet__line b { color: var(--k-text); font-variant-numeric: tabular-nums; }
+/* A set-aside that starts lower (9.4): planned, what went last month, what is left, and the button that lets it go. */
+.month-carry { margin: var(--k-2) 0 var(--k-3); font-size: var(--k-label); color: var(--k-text-2); }
+.month-carry__row { display: flex; justify-content: space-between; gap: var(--k-3); padding: 9px 2px; border-bottom: 1px solid var(--k-border-subtle); }
+.month-carry__row b { white-space: nowrap; color: var(--k-text); font-variant-numeric: tabular-nums; }
+.month-carry__row.is-total { border-bottom: 0; font-weight: 700; color: var(--k-text); }
+.k .month-carry__go { width: 100%; min-height: 46px; margin-top: var(--k-2); background: none; border: 1.5px solid currentColor; color: var(--k-text); font-weight: 700; }
 .month-act { width: 100%; text-align: left; }
 /* On a short phone the sheet is capped at 78% of the screen; the actions scroll inside it instead of running off the bottom (7.17: the
    payment lines made it taller than a 320 x 568 screen allows). Title, amount and the last payments stay in place. */

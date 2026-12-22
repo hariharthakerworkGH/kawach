@@ -14,8 +14,22 @@ import { escapeHtml } from '../ui.js';
 import { icon } from '../icons.js';
 import { categoryStyle } from '../category-style.js';
 import { lgIco, keptBack } from './summary-looks.js';
-import { asShown } from '../renewal-moves.js';
+import { asShown, monthWord } from '../renewal-moves.js';
 import { INSURANCE } from '../put-away.js';
+
+// Where a set-aside stands, in one short line: on its row on Plan and at the top of its sheet.
+// Set-aside money is spent in full, in part or not at all, and spending more is just spending: no "over", no red. What is not used
+// stays set aside (the budget took the whole amount out at the start of the month); it is NOT handed back to Left, so never say it returns.
+// An untracked set-aside has nothing matched to it, so "left" would be a guess; Summary says the same ("Not tracked").
+export function asideText(t, money = formatRupees) {
+  if (t.left < 0) return `${money(t.used)} used · ${t.nextMonth ? `${money(t.extra)} comes off ${monthWord(t.nextMonth)}` : `${money(-t.left)} more than planned`}`;
+  if (t.status === 'untracked') return 'Not tracked';
+  if (t.carried) return `${t.left > 0 ? `${money(t.left)} left · ` : t.used > 0 ? 'Used up · ' : ''}${money(t.carried)} went in ${monthWord(t.carriedFrom)}`;
+  if (!(t.left > 0)) return 'Used up';
+  return t.used > 0 ? `${money(t.left)} left` : `${money(t.left)} still set aside`;
+}
+// How much of its plan is gone: used, and what the last period took.
+export const asideShare = (t) => (t.amount > 0 ? Math.max(0, Math.min(1, (t.used + (t.carried || 0)) / t.amount)) : 0);
 
 const share = (v, of) => (of > 0 ? Math.max(0, Math.min(1, v / of)) : 0);
 
@@ -126,14 +140,9 @@ export function havenCommitments(tracker, { order = new Map(), dayOf = () => nul
   };
   const aside = (t) => {
     if (editingId === t.id) return form(t.id);
-    const used = t.amount > 0 ? Math.max(0, Math.min(1, t.used / t.amount)) : 0;
-    const over = t.left < 0;
+    const used = asideShare(t);
     const extra = note(t.id);
-    // Set-aside money is spent in full, in part or not at all, and spending more is just spending: no "over", no red. What is not used
-    // stays set aside (the budget took the whole amount out at the start of the month); it is NOT handed back to Left, so never say it returns.
-    // An untracked set-aside has nothing matched to it, so "left" would be a guess; Summary says the same ("Not tracked").
-    const usedWord = t.used > 0 ? `${money(t.used)} used · ` : '';
-    const text = (over ? `${money(t.used)} used · ${money(t.left)} more than planned` : t.status === 'untracked' ? 'Not tracked' : t.left > 0 ? `${usedWord}${money(t.left)} still set aside` : 'Used up') + (extra ? ` · ${extra}` : '');
+    const text = asideText(t, money) + (extra ? ` · ${extra}` : '');
     return `<div class="hv-bill hv-bill--aside" data-kind="aside" data-step="${escapeHtml(t.id)}"${t.left > 0 && used >= 0.9 ? ' data-near' : ''}>
       <button type="button" class="hv-bill__open lg-row two" data-month-item="${escapeHtml(t.id)}" aria-label="${escapeHtml(`${t.label}, ${money(t.amount)} set aside, ${text}. Tap for more.`)}">${lgIco(t.label)}<span class="nm"><span class="n">${escapeHtml(t.label)}</span><span class="m">${text}</span></span><span class="amt hv-amt">${money(t.amount)}</span></button><span class="hv-paycheck-gap"></span>
       <div class="lg-edge hv-usedline${t.left <= 0 ? ' full' : ''}" aria-hidden="true"><i style="width:${(used * 100).toFixed(0)}%"></i></div></div>`;

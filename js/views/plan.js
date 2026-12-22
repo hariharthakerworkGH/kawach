@@ -1,6 +1,6 @@
 import { getAll, put, remove, newId, getSetting, setSetting } from '../db.js';
 import { holdFocus } from '../overlay.js';
-import { planTop, havenCommitments } from './plan-looks.js';
+import { planTop, havenCommitments, asideText } from './plan-looks.js';
 import { openAddSheet, moreFields, paidFromField, wirePeriod, validResetDay } from './plan-add.js';
 import { wireHaven } from '../haven-ui.js';
 import { paidOut, setDueDot } from '../haven-motion.js';
@@ -19,7 +19,7 @@ import { appearance, setAppearance } from '../appearance.js';
 import { sortCommitments, sortPicker, flipOrder, az } from '../list-order.js';
 import { isLoanAccount, loanCommitment } from '../loans.js';
 import { redraw, spotOf, backTo, showStart } from '../redraw.js';
-import { needsYou } from '../free-to-spend-parts.js';
+import { needsYou, shiftMonth } from '../free-to-spend-parts.js';
 import { RENEWAL_MONTHS, renews, nextRenewal, renewalsAhead } from '../calendar.js';
 import { renewalPlan } from '../renewal-plan.js';
 import { monthlySlice, shownSlices, activeKeep, getKeep, chooseAccount, chooseSelf, tickMonth, renewalMonths, renewalNudge, nudgeWords, monthShort } from '../renewal-moves.js';
@@ -610,6 +610,8 @@ export async function render(container) {
       ...(existing ? {} : inBusiness ? { space } : {}),
       // How a new one arrived, kept for the diagnostic report (never shown).
       ...(existing ? {} : { addedVia: 'plan-add', addedAt: new Date().toISOString() }),
+      // What a set-aside was planned at until today, so a month already finished is judged by its own plan (planOn, 9.4).
+      ...(existing && isSetAside(existing) && v.amount !== existing.amount ? { planWas: [...(existing.planWas || []), { on: todayIso, amount: existing.amount }].slice(-12) } : {}),
       // A statement re-import leaves figures you changed by hand alone.
       amountEdited: existing ? existing.amountEdited || v.amount !== existing.amount : undefined,
       dayEdited: existing ? existing.dayEdited || dayOfMonth !== existing.dayOfMonth : undefined,
@@ -701,10 +703,18 @@ export async function render(container) {
     const t = tracker.find((x) => x.id === id);
     if (!t) return;
     document.querySelector('#month-sheet')?.remove();
+    // A note still up from the last tap sat over this sheet's buttons at 320 wide.
+    document.getElementById('toast')?.classList.remove('visible');
     const sheet = document.createElement('div');
     sheet.id = 'month-sheet';
     sheet.className = 'k';
-    const state = t.status === 'skipped' ? 'Skipped this month: not in the budget' : t.status === 'late' ? 'Not seen yet. If it was paid another way, mark it paid' : t.status === 'paid' ? (t.marked ? 'Marked paid' : 'Paid') : t.status === 'part' ? `Part paid, ${formatRupees(t.left)} to go` : 'Still to pay';
+    const state = t.status === 'skipped' ? 'Skipped this month: not in the budget' : t.status === 'late' ? 'Not seen yet. If it was paid another way, mark it paid' : t.status === 'paid' ? (t.marked ? 'Marked paid' : 'Paid') : t.status === 'part' ? `Part paid, ${formatRupees(t.left)} to go` : t.setAside ? asideText(t) : 'Still to pay';
+    // A set-aside that starts lower because the period before went past its plan (9.4, page 9.20 K1): the sum, and one button that lets it go.
+    const into = t.carriedFrom ? monthWord(shiftMonth(t.carriedFrom, 1)) : '';
+    const sum = (label, value, total) => `<div class="month-carry__row${total ? ' is-total' : ''}"><span>${label}</span><b>${value}</b></div>`;
+    const carryHtml = t.carried && !t.marked && t.status !== 'skipped'
+      ? `<div class="month-carry">${sum('Planned each month', formatRupees(t.amount))}${sum(`Went in ${monthWord(t.carriedFrom)}`, `−${formatRupees(t.carried)}`)}${t.used > 0 ? sum('Used', `−${formatRupees(t.used)}`) : ''}${t.used + t.carried > t.amount ? sum('Off Left to spend', formatRupees(t.used + t.carried - t.amount), true) : sum(`Left for ${into}`, formatRupees(t.left), true)}<button type="button" class="k-btn month-carry__go">Start ${into} at ${formatRupees(t.amount)}</button></div>`
+      : '';
     const own = t.kind !== 'loan' && fixed.some((f) => f.id === t.id);
     const btn = (cls, text, hint) => `<button type="button" class="k-row month-act ${cls}"><span class="k-row__body"><span class="k-row__title">${text}</span><span class="k-row__meta">${hint}</span></span></button>`;
     // The last three payments counted towards it, newest first: a glance to see the latest ones are in. The rule is History's own
@@ -722,13 +732,14 @@ export async function render(container) {
       <div class="k-sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.label)}">
         <div class="k-sheet__grip"></div>
         <div class="k-sheet__head"><span class="k-sheet__title">${escapeHtml(t.label)}</span><button type="button" class="k-btn k-btn--ghost k-sheet__close" data-close>Done</button></div>
-        <p class="month-sheet__line"><b>${formatRupees(slices.get(t.id) ?? t.amount)}</b> · ${state}</p>
+        ${carryHtml || `<p class="month-sheet__line"><b>${formatRupees(slices.get(t.id) ?? t.amount)}</b> · ${state}</p>`}
         ${lastHtml}
         <div class="k-rows">
-          ${own && t.status !== 'skipped' ? (t.marked ? btn('month-unpaid', 'Back to unpaid', 'You had marked it paid') : t.status === 'paid' ? '' : btn('month-paid', 'Mark paid', 'Paid in cash or from somewhere Kawach cannot see')) : ''}
-          ${own ? (t.status === 'skipped' ? btn('month-unskip', 'Count it again', 'Put it back in this month') : btn('month-skip', 'Skip this month', 'Not paying it this month: it comes out of the budget')) : ''}
-          ${btn('month-see', 'See its payments', 'Find them in History')}
-          ${own ? btn('month-edit', 'Edit', 'Change the amount, the day or what it matches') : ''}
+          ${t.letGo && t.status !== 'skipped' ? btn('month-carry-back', `Take off ${monthWord(t.carriedFrom)}'s ${formatRupees(t.letGo)}`, `${into} started whole`) : ''}
+          ${own && t.status !== 'skipped' ? (t.marked ? btn('month-unpaid', 'Back to unpaid', 'You had marked it paid') : t.status === 'paid' ? '' : btn('month-paid', 'Mark paid', 'Paid in cash or elsewhere')) : ''}
+          ${own ? (t.status === 'skipped' ? btn('month-unskip', 'Count it again', 'Back in this month') : btn('month-skip', 'Skip this month', 'Out of this month’s budget')) : ''}
+          ${btn('month-see', 'See its payments', 'In History')}
+          ${own ? btn('month-edit', 'Edit', 'Amount, day or what it matches') : ''}
         </div>
       </div>`;
     // On the page itself, not the screen: the screen sits below the tab bar, and a
@@ -756,6 +767,23 @@ export async function render(container) {
       redraw(container, () => render(container));
     };
     const on = (cls, fn) => sheet.querySelector(cls)?.addEventListener('click', fn);
+    const carryGo = async (go) => {
+      const item = (await getAll('recurring')).find((r) => r.id === t.id);
+      if (!item) return;
+      const others = (item.carryLetGo || []).filter((k) => k < t.periodStart || k > t.cycleKey);
+      await put('recurring', { ...item, carryLetGo: (go ? [...others, t.cycleKey] : others).sort().slice(-12) });
+      redraw(container, () => render(container));
+    };
+    on('.month-carry__go', async () => {
+      close();
+      await carryGo(true);
+      showToast(`${into} starts at ${formatRupees(t.amount)}`, { ms: 5000, action: { label: 'Undo', run: () => carryGo(false) } });
+    });
+    on('.month-carry-back', async () => {
+      close();
+      await carryGo(false);
+      showToast(`${formatRupees(t.letGo)} comes off ${into}`, { ms: 5000, action: { label: 'Undo', run: () => carryGo(true) } });
+    });
     on('.month-paid', cycle('paidCycles', true, (l) => `${l} marked paid`));
     on('.month-unpaid', cycle('paidCycles', false, (l) => `${l}: back to unpaid`));
     on('.month-skip', cycle('skippedCycles', true, (l) => `${l} skipped this month`));

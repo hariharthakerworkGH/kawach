@@ -1168,6 +1168,7 @@ function renderCardsHero(f, opts = {}) {
             .join('')}
           ${f.cardCommitmentCharges.map((c) => line(escapeHtml(c.label), c.amount, '+', 'commitment, already in the budget')).join('')}
           ${line('Bank spending', f.bankSpent, '-', `UPI and more, ${formatDateNice(f.bankMonthStart)} to ${formatDateNice(f.bankMonthEnd)}`)}
+          ${f.carriedRest ? line('Extra from last month', f.carriedRest, '-', 'more than its cost could take') : ''}
           ${
             // Shown so you can see they were left out, never counted: money you
             // will be paid back is not money you spent.
@@ -1461,7 +1462,7 @@ function commitmentRow(t) {
       ? `The remaining ${formatRupees(t.left)} isn't there - you're over budget.`
       : `Only ${formatRupees(t.stop.safe)} of the remaining ${formatRupees(t.left)} is safe while you're over budget.`
     : t.status === 'heading-over'
-      ? `At this pace ${formatRupees(t.projected)} by the end - ${formatRupees(t.projected - t.amount)} over.`
+      ? `At this pace ${formatRupees(t.projected)} by the end - ${formatRupees(t.projected - t.room)} over.`
       : t.status === 'untracked'
         ? 'Add its statement words on Plan, or mark it paid.'
         : '';

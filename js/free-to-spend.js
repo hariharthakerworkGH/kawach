@@ -13,7 +13,7 @@ import { isPersonMoney, personSpendEffects, peopleStanding } from './people.js';
 import { refundPairs } from './card-refunds.js';
 import { cashPocket, CASH_GRACE_DAYS, addDaysIso } from './cash.js';
 import { formatRupees } from './format.js';
-import { MIN_DAYS_FOR_PACE, addDays, dateOf, daysBetweenInclusive, trackCommitments, spendSeries } from './free-to-spend-parts.js';
+import { MIN_DAYS_FOR_PACE, CARRY_SINCE, carries, periodMonth, addDays, dateOf, daysBetweenInclusive, trackCommitments, spendSeries } from './free-to-spend-parts.js';
 import { putAway, isPutAwayMove } from './put-away.js';
 import { renews } from './calendar.js';
 
@@ -38,6 +38,11 @@ import { renews } from './calendar.js';
 // A payment out dated later in the same month (a bill logged before the day it is
 // taken) comes off "Left to spend" from the day it is recorded, as of today. Money in
 // is never counted ahead, and a payment dated in a later month waits for that month.
+//
+// Extra on a set-aside carries once (9.4). Groceries planned at 5,000 that took 6,200 start their next period with 3,800: the budget still
+// holds back 5,000, so Left to spend moves only when use goes past the 3,800. The month it was spent in keeps its own lower figure. More
+// extra than the whole plan starts the cost at zero, and the rest is spent. Bills never carry, money not used is never added, one period's
+// extra reaches the very next period only, and it can be let go (carryLetGo). It starts with periods ending on or after CARRY_SINCE.
 //
 // Work costs you front (isReimbursable) are NOT spending. Money you will be
 // paid back is not money you spent, so a hotel for work that goes on your card
@@ -188,7 +193,9 @@ function paidBack(debits, transactions, today) {
 
 // The month is the calendar month, to its last day. A salary that lands early (30 Oct 2026: payday the 31st was a Saturday) or a
 // bill paid early changes what is counted inside the month (see salaryDayWindow), never which month it is.
-export async function computeFreeToSpend(now) {
+// `carry: false` is the same calculation asked only what each cost used in its period, for the extra the next one starts with; it
+// stops at the tracker, and does not look at the period before, so an extra is carried once.
+export async function computeFreeToSpend(now, { carry = true } = {}) {
   now = now || new Date();
   const [allAccounts, allTransactions, importBatches, allRecurring, incomeSetting, salaryDay, keepInBank, incomeKind, categories, sideSetting, cashRuleFrom] = await Promise.all([
     getAll('accounts'),
@@ -220,9 +227,10 @@ export async function computeFreeToSpend(now) {
   // A payment out that is dated later in this month than today (a bill logged the day before it is taken, an autopay
   // the bank has announced) is money already spoken for: it comes off "Left to spend" from the moment it is recorded,
   // as of today, while the payment keeps its own date everywhere else. Money in is never counted ahead, and a
-  // payment dated in a later month waits for that month.
+  // payment dated in a later month waits for that month. Looking back at a period that has closed (carry: false), a later
+  // payment is the next period's own, never pulled into the closed one.
   const month = today.slice(0, 7);
-  const transactions = deduped.map((t) => (t.direction === 'debit' && t.date > today && t.date.slice(0, 7) === month ? { ...t, date: today } : t));
+  const transactions = deduped.map((t) => (carry && t.direction === 'debit' && t.date > today && t.date.slice(0, 7) === month ? { ...t, date: today } : t));
   // Cash as a pocket (js/cash.js): on from the day it first ran on this phone, so no month already worked out changes.
   const cashOn = Boolean(cashRuleFrom) && cashRuleFrom <= today;
   // A cost you will be refunded for (a hotel for work), and that refund
@@ -518,13 +526,52 @@ export async function computeFreeToSpend(now) {
     choseFor(item.skippedCycles, item) ||
     ((paidBy(item) === 'card' || periodOf(item).kind === 'reset') && (item.skippedCycles || []).some((k) => k < periodOf(item).start && k.slice(0, 7) === today.slice(0, 7)));
 
+  // --- Extra carried from the period before (9.4) ---------------------------
+  // A set-aside that went past its plan starts its next period lower by the extra: Eating out used 6,200 of 5,000 in December, so
+  // January has 3,800. The budget still holds back the whole 5,000, so Left to spend moves only when January goes past the 3,800.
+  // Where the period that just closed began: it is walked again when the new one starts in the middle of a month (see matchedTo).
+  const closedStart = (p) => (p.kind === 'reset' ? p.closedFrom : addDays(paydayOnOrBefore(Math.max(...statementDays), addDays(p.start, -2)), 1));
+  const lastDays = new Map();
+  const broughtInto = async (item, start, end) => {
+    const last = addDays(start, -1);
+    if (last < CARRY_SINCE || (item.addedAt && isoLocal(new Date(item.addedAt)) > last)) return { carried: 0, letGo: 0 };
+    if (!lastDays.has(last)) lastDays.set(last, computeFreeToSpend(dateOf(last), { carry: false }));
+    const was = (await lastDays.get(last)).tracker.find((t) => t.id === item.id);
+    const extra = was && was.tracked ? was.extra : 0;
+    // "Start January at ₹5,000" on Plan: this period only.
+    const letGo = (item.carryLetGo || []).some((k) => k >= start && k <= end);
+    return { carried: letGo ? 0 : extra, letGo: letGo ? extra : 0 };
+  };
+  const brought = new Map();
+  for (const item of carry ? live.filter((i) => paidBy(i) !== 'cash' && carries(i)) : []) {
+    const p = periodOf(item);
+    const closes = p.kind !== 'bank' && p.start > monthStart;
+    const from = closes ? closedStart(p) : null;
+    const closed = closes ? (await broughtInto(item, from, addDays(p.start, -1))).carried : 0;
+    const open = await broughtInto(item, p.start, p.end);
+    brought.set(item.id, {
+      ...open,
+      closedCarried: closed,
+      // The part of it that comes off this calendar month, which holds the cost back once.
+      closedHere: closes && periodMonth(from) === monthStart.slice(0, 7) ? closed : 0,
+      // An extra bigger than the whole cost: the cost starts at nothing and the rest is spent, on the first day of the month the
+      // period is known by.
+      rest: [[p.start, open.carried], [from, closed]]
+        .filter(([, carried]) => carried > item.amount)
+        .map(([start, carried]) => ({ date: [start, `${periodMonth(start)}-01`].sort()[1], amount: carried - item.amount }))
+        .filter((r) => r.date >= monthStart && r.date <= today),
+    });
+  }
+  const carriedInto = (item) => brought.get(item.id)?.carried || 0;
+
   // Before the next salary lands, from the bank.
   const beforeSalaryEnd = firstSalary ? addDays(firstSalary, -1) : windowEnd;
   const bankBeforeSalary = [];
   for (const item of live.filter((i) => paidBy(i) === 'bank' && !markedPaid(i) && !skipped(i))) {
     if (beforeSalaryEnd < today) break;
     const { amount, detail } = commitmentDueInWindow(item, { today, windowEnd: beforeSalaryEnd, bankEntries: [...bankEntries, ...cardNamedFor(item)] });
-    if (amount > 0) bankBeforeSalary.push({ label: item.label, amount, detail });
+    const toHold = amount - carriedInto(item);
+    if (toHold > 0) bankBeforeSalary.push({ label: item.label, amount: toHold, detail });
   }
 
   // Each salary still to come, and the month of commitments it pays for.
@@ -550,7 +597,8 @@ export async function computeFreeToSpend(now) {
     );
     const { amount, detail } = commitmentDueInWindow(item, { today, windowEnd: cardPeriod.end, bankEntries: entries });
     const card = cardAccounts.find((a) => a.id === item.accountId);
-    if (amount > 0) cardUpcoming.push({ label: item.label, amount, accountId: item.accountId, detail: `${card ? card.label : 'card'} · ${detail}` });
+    const toHold = amount - carriedInto(item);
+    if (toHold > 0) cardUpcoming.push({ label: item.label, amount: toHold, accountId: item.accountId, detail: `${card ? card.label : 'card'} · ${detail}` });
   }
 
   // Card bills: a billed statement due before the salary has to be paid from
@@ -582,7 +630,7 @@ export async function computeFreeToSpend(now) {
   const budgetItems = live
     .filter((item) => paidBy(item) !== 'cash') // cash comes out of the ATM commitment
     .filter((item) => !skipped(item))
-    .map((item) => ({ item, label: item.label, amount: monthlyAmountOf(item, today), paidBy: paidBy(item) }));
+    .map((item) => ({ item, label: item.label, amount: monthlyAmountOf(item, today), paidBy: paidBy(item), carried: 0, letGo: 0, closedCarried: 0, closedHere: 0, rest: [], ...brought.get(item.id) }));
   const skippedItems = live.filter((item) => paidBy(item) !== 'cash' && skipped(item));
   const noCommitments = budgetItems.length === 0 && skippedItems.length === 0;
   const limit = monthlyIncome ? monthlyIncome + businessExtra - sum(budgetItems) - keep : null;
@@ -674,6 +722,8 @@ export async function computeFreeToSpend(now) {
       entries = [...pool.filter(inRange(previousMonthStart, previousMonthEnd)).filter(leaves(p.carriedIn, previousMonthEnd)), ...entries];
     }
     let counted = 0;
+    // What it can hold this period: the plan, less the last period's extra.
+    const holds = Math.max(0, item.amount - b.carried);
     // Money moved for this cost to the account it is paid from (an EMI's account): what each such account was sent. The payment that then
     // leaves it is the same money, so it is not used a second time.
     const sent = new Map();
@@ -696,7 +746,7 @@ export async function computeFreeToSpend(now) {
       const onSalaryDay = t.date < p.start;
       b.used += t.amount;
       b.matches.push({ id: t.id, date: t.date, description: t.rawDescription, amount: t.amount, onSalaryDay, tagged: t.commitmentId === item.id });
-      if (counted >= item.amount) {
+      if (counted >= holds) {
         // The cost is full, and this is a second move for it: money put away beyond what the budget holds, so it is spent. (A second
         // payment that is not a move is already ordinary spending; a move would otherwise count nowhere.)
         if (t.putFor === 'cost' && t.isTransfer && bankIds.has(t.accountId) && !onSalaryDay && t.date >= windowStart && t.date <= spendEnd) {
@@ -707,7 +757,7 @@ export async function computeFreeToSpend(now) {
         }
         continue;
       }
-      const portion = Math.min(t.amount, item.amount - counted);
+      const portion = Math.min(t.amount, holds - counted);
       counted += portion;
       claimed.add(t.id);
       claimedBy.set(t.id, b.label);
@@ -744,13 +794,14 @@ export async function computeFreeToSpend(now) {
     // the month before use up the allowance first and the figure does not move when the cycle rolls.
     // The same holds for an allowance with a reset day, which rolls in the middle of the month just as a card's cycle does.
     if ((p.kind === 'card' || p.kind === 'reset') && p.start > monthStart) {
-      let room = Math.max(0, item.amount - counted);
+      // (9.4) It held its plan less the extra carried into it, on both sides of the turn.
+      let room = Math.max(0, item.amount - counted - b.closedHere);
       let used = 0;
-      const closedFrom = p.kind === 'reset' ? p.closedFrom : addDays(paydayOnOrBefore(Math.max(...statementDays), addDays(p.start, -2)), 1);
-      for (const t of pool.filter(inRange(closedFrom, addDays(p.start, -1))).sort((x, y) => (x.date < y.date ? -1 : 1))) {
-        if (used >= item.amount) break;
+      const held = Math.max(0, item.amount - b.closedCarried);
+      for (const t of pool.filter(inRange(closedStart(p), addDays(p.start, -1))).sort((x, y) => (x.date < y.date ? -1 : 1))) {
+        if (used >= held) break;
         if (claimed.has(t.id) || !mine(t) || (t.notCommitmentIds || []).includes(item.id)) continue;
-        const portion = Math.min(t.amount, item.amount - used);
+        const portion = Math.min(t.amount, held - used);
         used += portion;
         claimed.add(t.id);
         claimedBy.set(t.id, b.label);
@@ -820,7 +871,7 @@ export async function computeFreeToSpend(now) {
   // The ATM plan is used up by cash that counts, not by cash taken out; whatever goes past it is spending, like any
   // other plan.
   if (atmPlan && cashCounted > 0) {
-    const room = Math.max(0, atmPlan.amount - atmPlan.charges.bank);
+    const room = Math.max(0, atmPlan.amount - atmPlan.carried - atmPlan.charges.bank);
     const inside = Math.min(room, cashCounted);
     atmPlan.charges.bank += inside;
     atmPlan.charges.bankBeyond += cashCounted - inside;
@@ -903,7 +954,9 @@ export async function computeFreeToSpend(now) {
   const shareBackTotal = -shareBackSpends.reduce((s, e) => s + e.amount, 0);
   // Money put away for the policies, savings or a goal: only what goes beyond what the budget already holds back is spent.
   const away = putAway({ transactions, accounts, held: { policies: sum(budgetItems.filter((b) => renews(b.item))), saved: keep }, today });
-  const spentThisCycle = cardSpent + bankSpent + personSpent + cashSpent + away.extra - shareBackTotal;
+  // The part of a carried extra its cost was too small to take (9.4).
+  const carriedRests = budgetItems.flatMap((b) => b.rest);
+  const spentThisCycle = cardSpent + bankSpent + personSpent + cashSpent + away.extra + sum(carriedRests) - shareBackTotal;
 
   // Work costs: shown and followed, never spent. Every account of the house,
   // cards included, since the hotel was swiped on one.
@@ -994,6 +1047,7 @@ export async function computeFreeToSpend(now) {
         .map((t) => ({ date: t.date, amount: t.direction === 'debit' ? t.amount : -t.amount }))
     ),
     ...budgetItems.flatMap((b) => b.beyond || []),
+    ...carriedRests,
     ...away.days,
     ...personSpends,
     ...shareBackSpends,
@@ -1059,7 +1113,12 @@ export async function computeFreeToSpend(now) {
   // Paid in one go (EMI, rent): paid or still due. Spread through the cycle
   // (Tiffin, Rapido, ATM cash): how much of it is used, and whether the pace
   // so far takes it over the planned amount by the statement day.
+  // Past its plan, a payment another cost took, or that came back, is not this cost's extra to carry.
+  for (const b of budgetItems) {
+    b.elsewhere = sum((b.matches || []).filter((m) => returnedIds.has(m.id) || (claimedBy.has(m.id) && claimedBy.get(m.id) !== b.label)));
+  }
   const tracker = trackCommitments(budgetItems, { periodOf, today, markedPaid });
+  if (!carry) return { tracker };
   // --- Why a commitment found nothing ------------------------------------
   // "₹0 used" on its own leaves you guessing. Look for the words (or amount)
   // everywhere, and say what stood in the way.
@@ -1250,6 +1309,8 @@ export async function computeFreeToSpend(now) {
     shareBackThisCycle: shareBackTotal,
     // Money put away this month: for the policies, and for savings and goals (js/put-away.js). `extra` is the part inside spentThisCycle.
     putAway: away,
+    // The part of last period's extra bigger than its whole cost, inside spentThisCycle (9.4).
+    carriedRest: sum(carriedRests),
     // The cash pocket (js/cash.js): what was taken out and written down this month, what is still in it, and what
     // was counted as spent because it was never written down.
     cash: {

@@ -217,6 +217,11 @@ Periods:
   month either way, which is what keeps "Left to spend" steady; what is left
   of a set-aside is shown on Summary as "Still set aside" rather than
   disappearing.
+- Extra on a set-aside carries once (9.4): what one period used past its plan
+  comes off the same cost in the very next period, never off Left to spend
+  unless that is used up too. Bills never carry, unused money is never added,
+  and one tap lets an extra go (`carryLetGo`). `planWas` keeps what a cost was
+  planned at before a change, so a finished month is judged by its own plan.
 - Account types: bank, card, cash, savings (FDs - a balance, never spendable) and
   loan. A loan is set up on its own account (amount, rate, EMI, day, the account
   it leaves from) and its EMI becomes a commitment by itself, so it is never also

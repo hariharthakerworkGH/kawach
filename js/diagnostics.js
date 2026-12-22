@@ -283,6 +283,10 @@ export async function buildDiagnosticReport(now = new Date(), describe = null, f
         // once the month is over budget (the "Stop" amounts on Summary).
         setAside: t.setAside === true,
         period: t.period,
+        // Extra carried in from the period before, let go, and handed on to the next (9.4).
+        carried: t.carried || undefined,
+        letGo: t.letGo || undefined,
+        extra: t.extra || undefined,
         left: t.left,
         stop: t.stop ? { safe: t.stop.safe, holdBack: t.stop.holdBack } : undefined,
       })),

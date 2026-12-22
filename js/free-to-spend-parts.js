@@ -5,6 +5,7 @@ import { frequencyOf, nextOccurrence, addDays, dateOf } from './frequency.js';
 
 export { addDays, dateOf };
 import { isSetAside } from './commitments.js';
+import { renews } from './calendar.js';
 
 export const DAY_MS = 86400000;
 // Fewer days than this into a period and a pace says nothing yet.
@@ -16,6 +17,24 @@ export function daysBetweenInclusive(fromIso, toIso) {
   return Math.round((new Date(ty, tm - 1, td) - new Date(fy, fm - 1, fd)) / DAY_MS) + 1;
 }
 
+// Extra spending carried to the next period (9.4) --------------------------------------------------------------
+// The rule goes by the date a period ended, not by when the app was updated, so every device agrees and no finished month changes.
+export const CARRY_SINCE = '2026-12-22';
+// Only money set aside carries. A bill that cost more came off the month it was paid in, and there is nothing to make up.
+export const carries = (item) => isSetAside(item) && !renews(item) && !item.once && frequencyOf(item) === 'monthly';
+// The month a period is known by: the one most of it falls in. 26 Dec to 25 Jan is January, 6 Dec to 5 Jan is December.
+export const periodMonth = (start) => (Number(start.slice(8)) <= 16 ? start.slice(0, 7) : shiftMonth(start.slice(0, 7), 1));
+export function shiftMonth(key, n) {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1, 12);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+// What the plan was on a day. Raising or lowering it later must not make or lose an extra in a month already finished.
+export function planOn(item, iso) {
+  const then = (item.planWas || []).filter((w) => w.on > iso).sort((a, b) => (a.on < b.on ? -1 : 1))[0];
+  return then ? then.amount : item.amount;
+}
+
 // Each commitment this cycle ----------------------------------------------------------------------------------
 // Paid in one go (EMI, rent): paid or still due. Spread through the cycle (Tiffin, Rapido, ATM cash): how much of it
 // is used, and whether the pace so far takes it over the planned amount by the statement day.
@@ -25,6 +44,11 @@ export function trackCommitments(budgetItems, { periodOf, today, markedPaid }) {
     const p = periodOf(b.item);
     const daysInto = Math.max(1, daysBetweenInclusive(p.start, today));
     const length = Math.max(daysInto, daysBetweenInclusive(p.start, p.end));
+    const carried = b.carried || 0;
+    const room = Math.max(0, b.amount - carried);
+    // Past the plan, less what another cost took or came back: what the next period starts lower by. Under a rupee is rounding.
+    const past = carries(b.item) ? b.used - (b.elsewhere || 0) - planOn(b.item, today) : 0;
+    const extra = past >= 100 ? past : 0;
     const row = {
       id: b.item.id,
       label: b.label,
@@ -41,7 +65,14 @@ export function trackCommitments(budgetItems, { periodOf, today, markedPaid }) {
       // Money kept back rather than owed. It has no day, so it is never
       // late, and whatever is not spent of it is still there.
       setAside: isSetAside(b.item),
-      left: b.amount - b.used,
+      left: b.used > b.amount ? b.amount - b.used : Math.max(0, room - b.used),
+      // The last period's extra, taken off this one; what there is to use after it; and what this one hands on.
+      carried,
+      carriedFrom: carried || b.letGo ? shiftMonth(periodMonth(p.start), -1) : null,
+      letGo: b.letGo || 0,
+      room,
+      extra,
+      nextMonth: extra && p.end >= CARRY_SINCE ? shiftMonth(periodMonth(p.start), 1) : null,
       marked: markedPaid(b.item),
       // A loan's EMI is set up on the loan account, not on Plan.
       kind: b.item.source === 'loan' ? 'loan' : 'fixed',
@@ -61,7 +92,7 @@ export function trackCommitments(budgetItems, { periodOf, today, markedPaid }) {
       return { ...row, status: due < today ? 'late' : 'due', due };
     }
     const projected = Math.round((b.used / daysInto) * length);
-    if (daysInto >= MIN_DAYS_FOR_PACE && projected > b.amount * 1.02) return { ...row, status: 'heading-over', projected };
+    if (daysInto >= MIN_DAYS_FOR_PACE && projected > room * 1.02) return { ...row, status: 'heading-over', projected };
     return { ...row, status: 'ok', projected };
   });
 }
