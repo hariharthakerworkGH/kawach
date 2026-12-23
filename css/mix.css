@@ -492,13 +492,13 @@ html:root[data-skin="mix"] .mv:empty { display: none; }
 html:root[data-skin="mix"] .mv-f { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 4px 8px; margin: 0; }
 html:root[data-skin="mix"] .mv-f[hidden], html:root[data-skin="mix"] .mv-say[hidden] { display: none; }
 html:root[data-skin="mix"] .mv-l { margin: 0; font-size: 14px; font-weight: 600; color: var(--lg-ink2); }
-html:root[data-skin="mix"] .mv .k-picker { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 12px; border: 1.5px solid var(--mx-rule); border-radius: 12px; background: var(--lg-s1); color: var(--lg-ink); font: 600 15px Geist, sans-serif; text-align: left; box-shadow: none; }
+html:root[data-skin="mix"] :is(.mv, .cs-field) .k-picker { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 12px; border: 1.5px solid var(--mx-rule); border-radius: 12px; background: var(--lg-s1); color: var(--lg-ink); font: 600 15px Geist, sans-serif; text-align: left; box-shadow: none; }
 html:root[data-skin="mix"] .mv .k-picker--select { padding: 0; }
-html:root[data-skin="mix"] .mv .k-picker::before { display: none; }
-html:root[data-skin="mix"] .mv .k-picker::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin: 0; border: solid var(--lg-ink2); border-width: 0 1.8px 1.8px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+html:root[data-skin="mix"] :is(.mv, .cs-field) .k-picker::before { display: none; }
+html:root[data-skin="mix"] :is(.mv, .cs-field) .k-picker::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin: 0; border: solid var(--lg-ink2); border-width: 0 1.8px 1.8px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 html:root[data-skin="mix"] .mv .k-picker select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 32px 0 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-overflow: ellipsis; box-shadow: none; }
-html:root[data-skin="mix"] .mv .k-picker__name { flex: 1; min-width: 0; padding-right: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html:root[data-skin="mix"] .mv .k-picker__name.is-empty { color: var(--lg-ink2); font-weight: 500; }
+html:root[data-skin="mix"] :is(.mv, .cs-field) .k-picker__name { flex: 1; min-width: 0; padding-right: 20px; color: inherit; font-size: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root[data-skin="mix"] :is(.mv, .cs-field) .k-picker__name.is-empty { color: var(--lg-ink2); font-weight: 500; }
 html:root[data-skin="mix"] .mv-say { margin: 2px 0 0; padding: 9px 12px; border-radius: 12px; background: var(--lg-ok-soft); color: var(--lg-ok); font-size: 14px; font-weight: 600; line-height: 1.35; }
 /* a box left unanswered says so under its own words, inside the box, never over them */
 html:root[data-skin="mix"] .mv .k-picker--select:has(> .field-error) { flex-wrap: wrap; }
@@ -559,7 +559,34 @@ html:root[data-skin="mix"] .al-yesno { display: grid; gap: 8px; margin-top: 12px
 html:root[data-skin="mix"] .al-yesno > button { min-height: 46px; }
 html:root[data-skin="mix"] .al-more { margin-top: 6px; }
 html:root[data-skin="mix"] .cs-one { margin-top: 6px; }
-html:root[data-skin="mix"] .cs-app { margin-top: 6px; }
+/* 9.5 (mockups/9.21-cost-list, L2 and F1): a payment's cost. Search, the choice now, most used first with what is left after it, the rest behind a row */
+html:root[data-skin="mix"] .mxq-sheet:has(> .cs) > .mxq-shead { position: sticky; top: 0; z-index: 1; margin-top: 0; background: var(--lg-s1); box-shadow: 0 -10px 0 var(--lg-s1); } /* the shadow covers the sheet's own top padding, where rows showed while scrolling */
+/* History, a payment open on a narrow phone: the year and AM or PM both have room (css/compact.css sets the two side by side) */
+@media (max-width: 350px) {
+  html:root[data-skin="mix"] .hist-edit__pair { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px; }
+  html:root[data-skin="mix"] .hist-edit__pair > input { padding-left: 9px; padding-right: 9px; }
+  html:root[data-skin="mix"] .hist-edit__pair > input::-webkit-calendar-picker-indicator { margin-left: 2px; }
+}
+/* Bank alerts: the date has the whole line when it is alone, and never shares one too narrow to show the year */
+html:root[data-skin="mix"] .alert-grid { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
+html:root[data-skin="mix"] .cl-find { box-sizing: border-box; display: block; width: 100%; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--mx-rule); border-radius: 14px; background: var(--lg-s2); color: var(--lg-ink); font: 400 15px Geist, sans-serif; box-shadow: none; appearance: none; -webkit-appearance: none; }
+html:root[data-skin="mix"] .cl-find::placeholder { color: var(--lg-ink2); opacity: 1; }
+html:root[data-skin="mix"] .cl-find:focus-visible { outline: 2px solid var(--mx-acc); outline-offset: 2px; }
+html:root[data-skin="mix"] .cl .cs-list > li, html:root[data-skin="mix"] .cl-more > summary { min-height: 44px; padding: 0; border-top: 0; border-bottom: 1px solid var(--mx-rule); }
+html:root[data-skin="mix"] .cl-more > summary .mxq-chev { transform: rotate(135deg); margin-top: -4px; } /* down, as drawn; up when open */
+html:root[data-skin="mix"] .cl-more[open] > summary .mxq-chev { transform: rotate(-45deg); margin-top: 4px; }
+html:root[data-skin="mix"] .cl .mx-lnm { font-weight: 650; }
+html:root[data-skin="mix"] .cl .cs-end { font-weight: 650; }
+html:root[data-skin="mix"] .cl-top[hidden] { display: none; }
+html:root[data-skin="mix"] .cl-top > li[aria-checked="true"] .mx-lnm { font-weight: 650; color: var(--lg-ok); }
+html:root[data-skin="mix"] .cl-now { display: inline-flex; align-items: center; gap: 8px; }
+html:root[data-skin="mix"] .cl-tick { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--lg-ok); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+html:root[data-skin="mix"] .cl-lab { display: flex; justify-content: space-between; gap: 10px; margin: 12px 0 2px; font-size: 13px; line-height: 1.25; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .cl-over { color: var(--lg-coral); }
+html:root[data-skin="mix"] .cl-none { margin: 14px 0; font-size: 15px; color: var(--lg-ink2); overflow-wrap: anywhere; }
+/* the button over a cost drop-down (Bank alerts, History): the drop-down stays behind it, out of sight whatever its screen says of its size */
+html:root[data-skin="mix"] .cs-field { position: relative; }
+html:root[data-skin="mix"] .cs-field > select.k-vis-hidden { width: 1px !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; }
 html:root[data-skin="mix"] .mx-wcard { position: relative; margin-top: 16px; padding: 16px; border-radius: 20px; background: #2e5e4b; color: #fff; }
 html:root[data-skin="mix"] .mx-rowc { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 html:root[data-skin="mix"] .mx-rowc b { display: block; font-size: 16px; }

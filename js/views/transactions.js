@@ -35,7 +35,7 @@ import { escapeHtml, escapeAttr, emptyState, monthSwap, unfold, foldAway, takeFr
 import { putWord } from '../put-away.js';
 import { setMove, clearMove, followHalf, removeWithHalf, otherEnd, debitHalf, otherHalfOf, isWrittenHalf } from '../move-money.js';
 import { moveContext, mountMove, NOWHERE } from './move-fields.js';
-import { choiceOf } from './cost-sheet.js';
+import { choiceOf, costBox } from './cost-sheet.js';
 import { getGoals } from '../goals.js';
 import { openSheet } from '../mix-sheet.js';
 import { refundPairs } from '../card-refunds.js';
@@ -459,6 +459,23 @@ function canMove(t) {
 }
 const showsMove = (t) => canMove(t) && (t.isTransfer || moveDraft === t.id);
 
+// 9.5: the open payment's cost is picked from the same list as in Add (js/views/cost-sheet.js).
+function wireCost(container) {
+  const select = container.querySelector('.hist-row.open select[data-field="commitmentId"]');
+  if (!select) return;
+  const id = select.closest('.hist-row').dataset.id;
+  costBox(select, cache.commitments, async () => {
+    const t = cache.transactions.find((x) => x.id === id) || {};
+    return {
+      commitments: cache.commitments,
+      transactions: cache.transactions,
+      accounts: cache.accounts,
+      figures: (await moveContext()).figures(), // read afresh: this screen's edits save as they are made
+      payment: { id, amount: t.amount || 0, date: t.date, counts: !t.isReimbursable && !t.forNextMonth },
+    };
+  });
+}
+
 // Puts the two questions into the open payment, filled in with what is saved.
 async function wireMove(container) {
   const host = container.querySelector('.hist-row.open .hist-move');
@@ -797,6 +814,7 @@ function renderList(container) {
 
   container.querySelectorAll('.hist-row.open .direction-toggle').forEach(slidingPill);
   wireMove(container);
+  wireCost(container);
   // A payment just saved: shown in place with a soft wash, once.
   const fresh = takeFresh();
   if (fresh) {
@@ -1212,6 +1230,7 @@ function swapRows(container, ...ids) {
     next.querySelectorAll('.direction-toggle').forEach(slidingPill);
   }
   wireMove(container);
+  wireCost(container);
 }
 
 function groupBy(rows, keyOf) {
@@ -1732,8 +1751,9 @@ async function handleChange(e, container) {
       e.target.checked = false;
       showToast('Choose the commitment first');
       const pick = rowEl.querySelector('select[data-field="commitmentId"]');
-      pick?.scrollIntoView({ block: 'center' });
-      pick?.focus();
+      const box = pick?.parentElement.querySelector('.cs-open') || pick;
+      box?.scrollIntoView({ block: 'center' });
+      box?.focus();
       return;
     }
     if (e.target.checked) t[field] = true;

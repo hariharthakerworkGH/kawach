@@ -24,9 +24,8 @@ import { mixAdd } from '../mix-money.js';
 import { saveAlert, pendingCount, pendingAlerts, addToInbox, dismissAlert, alreadySaved } from '../alert-inbox.js';
 import { isDemo } from '../demo-flag.js';
 import { moveContext, mountMove } from './move-fields.js';
-import { openCostSheet } from './cost-sheet.js';
+import { wireCostButton } from './cost-sheet.js';
 import { setMove } from '../move-money.js';
-import { spendsFrom } from '../transfers.js';
 import { isLoanAccount, loanCommitment } from '../loans.js';
 
 export async function render(container, params = {}) {
@@ -111,6 +110,10 @@ export async function render(container, params = {}) {
         <p class="freq-preview" id="add-freq-preview" hidden></p>
       </div>
   `;
+  // Everything read is read before the screen is drawn: its buttons work from the moment they can be seen. (Until 9.5 these two were read
+  // after, and Paste SMS pressed in between went to an empty Bank alerts.)
+  let moveCtx = await moveContext();
+  const cashRuleOn = Boolean(await getSetting('cashRuleFrom', null));
   container.innerHTML = `
     <!-- The fastest way in, so it goes first. Pasting the bank's own message
          fills in everything below, which beats typing any of it by hand. -->
@@ -281,7 +284,6 @@ export async function render(container, params = {}) {
   // (js/views/move-fields.js), and saving writes both accounts (js/move-money.js).
   const movedEl = container.querySelector('#add-moved');
   const movedToggle = container.querySelector('#add-moved-toggle');
-  let moveCtx = await moveContext();
   let moveForm = null;
   const readMove = () => ({
     id: '',
@@ -290,8 +292,8 @@ export async function render(container, params = {}) {
     amount: paiseFrom(container.querySelector('#add-amount').value) || 0,
     date: container.querySelector('#add-date').value || today,
   });
-  function setMoved(on, answer = null) {
-    if (movedEl.checked === on && !answer) return;
+  function setMoved(on) {
+    if (movedEl.checked === on) return;
     movedEl.checked = on;
     movedToggle.setAttribute('aria-checked', String(on));
     container.classList.toggle('is-moved', on);
@@ -301,8 +303,7 @@ export async function render(container, params = {}) {
         container.querySelector(`#${box.id}-toggle`).setAttribute('aria-checked', 'false');
       }
       moveForm ||= mountMove(container.querySelector('#add-move'), { ctx: moveCtx, read: readMove });
-      if (answer) moveForm.set(answer);
-      else moveForm.refresh();
+      moveForm.refresh();
       paintPick();
     }
     container.querySelector('#add-amount').dispatchEvent(new Event('hv-moved'));
@@ -353,7 +354,6 @@ export async function render(container, params = {}) {
   // Shows the row that fits the way the money went, and clears the other: a
   // payment switched from Spent to Received must not carry "Reimbursable" with it.
   // Cash is a pocket (js/cash.js): a cash spend counts today, and the screen says so. Not shown while the rule is off.
-  const cashRuleOn = Boolean(await getSetting('cashRuleFrom', null));
   // With a plan for ATM cash the note says how much of it is left; worked out beside the screen so Add opens at once.
   let cashPlan = null;
   const showCashNote = () => {
@@ -1004,18 +1004,21 @@ export async function render(container, params = {}) {
       costName.classList.toggle('is-empty', !c);
     }
   };
-  // 9.3 P1: the Cost box opens the app's own list. The policies together are money put by, so choosing them says "Moved" for you.
-  costBtn?.addEventListener('click', async () => {
-    const from = accounts.find((a) => a.id === accountSelect.value);
-    const picked = await openCostSheet({ commitments, figures: moveCtx.figures(), value: commitmentPick.value ? `cost:${commitmentPick.value}` : '', policies: spendsFrom(from) });
-    if (picked === null || !container.isConnected) return;
-    if (picked === 'policies') {
-      setMoved(true, { choice: 'policies' });
-      return;
-    }
-    commitmentPick.value = picked.replace(/^cost:/, '');
-    commitmentPick.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  // 9.5 L2 and F1: the Cost box opens the app's own list, with what is left of each cost after this payment.
+  if (costBtn) {
+    wireCostButton(costBtn, commitmentPick, () => ({
+      commitments,
+      transactions: moveCtx.transactions,
+      accounts,
+      figures: moveCtx.figures(),
+      payment: {
+        amount: paiseFrom(amountInput.value) || 0,
+        date: dateInput.value || today,
+        // a work cost comes back, and money for next month is next month's: neither uses up this month's
+        counts: !reimbEl.checked && !container.querySelector('#add-nextmonth').checked,
+      },
+    }));
+  }
   // L1: a spend for exactly what one cost is put in that cost's box, chosen, with "Looks like it" under it. Only when one cost alone has
   // that amount and nothing was chosen yet; you can change it, and nothing is saved until Save.
   const guessCost = () => {
@@ -1045,6 +1048,7 @@ export async function render(container, params = {}) {
       guessCost();
       paintCost();
       paintTop();
+      setTimeout(() => { if (container.isConnected) moveCtx.figures(); }, 400); // worked out before Cost is tapped, once the step has slid in
       if (movedEl.checked) moveForm.refresh(); // the amount may have been changed on step one
     }
     // each step starts at its top: the sheet scrolls, not the page under it
@@ -1277,7 +1281,7 @@ function havenArrangeAdd(container) {
   cost.querySelector('span').textContent = 'Cost';
   const costSel = cost.querySelector('select');
   costSel.options[0].textContent = 'App decides';
-  // 9.3 P1: what you tap opens the app's own grouped list (js/views/cost-sheet.js); the drop-down stays behind it as what the form reads.
+  // What you tap opens the app's own list (js/views/cost-sheet.js); the drop-down stays behind it as what the form reads.
   costSel.classList.add('k-vis-hidden');
   costSel.tabIndex = -1;
   costSel.setAttribute('aria-hidden', 'true');

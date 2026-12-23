@@ -136,7 +136,7 @@ export function mountMove(host, { ctx, read, start = null, guess = '', toClass =
     onPick();
   });
   forBtn.addEventListener('click', async () => {
-    const picked = await openCostSheet({ commitments: ctx.commitments, goals: ctx.goals, figures: ctx.figures(), value: choice, move: true });
+    const picked = await openCostSheet({ commitments: ctx.commitments, goals: ctx.goals, figures: ctx.figures(), value: choice });
     if (picked === null || !host.isConnected) return;
     choice = picked;
     choiceByHand = true;
@@ -152,11 +152,6 @@ export function mountMove(host, { ctx, read, start = null, guess = '', toClass =
   });
   return {
     refresh,
-    set(next) {
-      if ('otherId' in next) { otherId = next.otherId || ''; host.dataset.picked = '1'; }
-      if (next.choice) { choice = next.choice; choiceByHand = true; }
-      refresh();
-    },
     /* The answer for js/move-money.js, or null with the box saying why. */
     value(quiet = false) {
       otherId = select.value; // the box is the truth, however it was filled in

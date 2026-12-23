@@ -14,6 +14,17 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.5',
+    items: [
+      {
+        icon: 'plan',
+        title: "A better Cost list",
+        text: "Search, most used first, and what is left after this payment. Red means over. Same list in Bank alerts and History.",
+        guide: [{ view: 'add', target: '#hv-next', text: "Type the amount, tap Next, then tap Cost." }],
+      },
+    ],
+  },
+  {
     version: '9.4.1',
     items: [
       {

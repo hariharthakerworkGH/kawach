@@ -16,9 +16,10 @@ import { isoLocal } from '../frequency.js';
 import { looksLikeCardPayment } from '../transfers.js';
 import { redraw } from '../redraw.js';
 import { escapeHtml, escapeAttr, invalidField, slidingPill } from '../ui.js';
-import { MAX_PAISE } from '../records.js';
+import { MAX_PAISE, paiseFrom } from '../records.js';
 import { icon } from '../icons.js';
 import { moveContext, mountMove } from './move-fields.js';
+import { costBox } from './cost-sheet.js';
 import { displayName } from './transactions.js';
 
 // Bank alerts you've shared or pasted, each shown as a draft to check and
@@ -482,6 +483,23 @@ function wire(root, container) {
     if (e.target.matches('.al-commitment') && !c.dataset.catByHand) followCommitment(c);
   });
   root.querySelectorAll('.alert-card').forEach(syncOther);
+  // 9.5: the cost is picked from the same list as in Add (js/views/cost-sheet.js)
+  root.querySelectorAll('.alert-card select.al-commitment').forEach((select) => {
+    const card = select.closest('.alert-card');
+    const read = drafts.find((x) => x.item.id === card.dataset.id).parsed.amount;
+    costBox(select, context.commitments, () => ({
+      commitments: context.commitments,
+      transactions: context.transactions,
+      accounts: context.accounts,
+      figures: context.moves && context.moves.figures(),
+      payment: {
+        // the amount has a box of its own only when the message was partly read
+        amount: card.querySelector('.al-amount') ? paiseFrom(card.querySelector('.al-amount').value) || 0 : read,
+        date: card.querySelector('.al-date').value || localDay(),
+        counts: !card.querySelector('.al-reimb-out input')?.checked,
+      },
+    }));
+  });
   // S1: the Save under the list saves the ticked rows, and says how many and how much
   const tickedSave = root.querySelector('#inbox-save-ticked');
   const ticked = () => [...root.querySelectorAll('.sv-arow')]
