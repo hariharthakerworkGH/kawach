@@ -712,21 +712,21 @@
    Accounts, Plan and Coach were left with the old header and nav after
    their screens had moved. Every migrated view puts k on the container,
    so that is the thing to ask about. */
-body:has(#view-container.k) {
+body:has(:is(#view-container, .view-still).k) {
   background: var(--k-bg);
   color: var(--k-text);
   font-family: var(--k-font);
 }
 
-body:has(#view-container.k)::before,
-body:has(#view-container.k)::after {
+body:has(:is(#view-container, .view-still).k)::before,
+body:has(:is(#view-container, .view-still).k)::after {
   content: "";
   position: fixed;
   pointer-events: none;
   z-index: 0;
 }
 
-body:has(#view-container.k)::before {
+body:has(:is(#view-container, .view-still).k)::before {
   inset: -12% -20% auto -20%;
   height: 56vh;
   background:
@@ -734,7 +734,7 @@ body:has(#view-container.k)::before {
     radial-gradient(54% 66% at 92% 3%, color-mix(in srgb, var(--k-violet) var(--k-atm-violet), transparent), transparent 74%);
 }
 
-body:has(#view-container.k)::after {
+body:has(:is(#view-container, .view-still).k)::after {
   inset: 0;
   background:
     radial-gradient(84% 46% at -16% 34%, color-mix(in srgb, var(--k-cyan) var(--k-atm-magenta), transparent), transparent 74%),
@@ -960,13 +960,13 @@ body:has(#view-container.k)::after {
 
 /* --- the shell ------------------------------------------------------ */
 
-body:has(#view-container.k) .app-header h1 {
+body:has(:is(#view-container, .view-still).k) .app-header h1 {
   font-size: var(--k-title);
   font-weight: var(--k-w-strong);
   letter-spacing: var(--k-track-title);
 }
 
-body:has(#view-container.k) .bottom-nav {
+body:has(:is(#view-container, .view-still).k) .bottom-nav {
   /* Opaque, for the same reason as the base rule in css/style.css: at 80%
      anything scrolling underneath stayed readable through the labels. */
   background: var(--k-bg-elev);
@@ -974,9 +974,9 @@ body:has(#view-container.k) .bottom-nav {
 }
 
 /* Where you are is said with light, not with a bright pill behind it. */
-body:has(#view-container.k) .nav-btn { color: var(--k-text-3); }
-body:has(#view-container.k) .nav-btn.active { background: none; color: var(--k-text); }
-body:has(#view-container.k) .nav-btn.active .nav-icon {
+body:has(:is(#view-container, .view-still).k) .nav-btn { color: var(--k-text-3); }
+body:has(:is(#view-container, .view-still).k) .nav-btn.active { background: none; color: var(--k-text); }
+body:has(:is(#view-container, .view-still).k) .nav-btn.active .nav-icon {
   color: var(--k-accent-text);
   filter: drop-shadow(0 0 9px color-mix(in srgb, var(--k-accent) 55%, transparent));
 }
@@ -2732,7 +2732,7 @@ body:has(#view-container.k) .nav-btn.active .nav-icon {
 
 /* The header is solid down to its last sliver: at 62% a figure scrolling
    under it showed through behind the title and the two collided. */
-body:has(#view-container.k) .app-header {
+body:has(:is(#view-container, .view-still).k) .app-header {
   background: linear-gradient(180deg, var(--k-bg) 0%, var(--k-bg) 90%, transparent 100%);
 }
 
@@ -2956,7 +2956,7 @@ body:has(#view-container.k) .app-header {
  * A full screen over everything, opaque, with a keypad of 64px keys. Until the PIN is
  * right the screens underneath are hidden from the very first paint (index.html puts
  * is-locked on the page when a lock is set), then taken out of reach (inert). */
-html.is-locked .app-header, html.is-locked #view-container, html.is-locked #tabs { visibility: hidden; }
+html.is-locked .app-header, html.is-locked :is(#view-container, .view-still, .win), html.is-locked #tabs { visibility: hidden; }
 .lock { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: var(--k-4); overflow-y: auto; background: var(--k-bg); color: var(--k-text); }
 .lock__box { position: relative; width: min(100%, 320px); display: grid; justify-items: center; gap: var(--k-3); text-align: center; }
 .lock__cancel { position: absolute; top: -8px; right: -8px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--k-text-2); }

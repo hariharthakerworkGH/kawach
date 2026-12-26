@@ -1,4 +1,5 @@
 import { toPaise } from '../format.js';
+import { hidesAmounts } from './secret-digits.js';
 // Any Indian bank's or card's statement PDF, read without knowing its layout.
 //
 // The readers beside this one each know one bank's statement exactly. This
@@ -87,24 +88,59 @@ function bankName(text) {
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 const MON = '(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)[a-z]*';
 // A date at the start of a line, in the ways Indian statements print them.
-// An optional serial number may come before a numeric one.
+// An optional serial number may come before a numeric one. The amount after "03 Jan" is not its year: "03 Jan 75.00" is not 2075.
 const DATE_FORMS = [
-  { re: new RegExp(`^(\\d{1,2})[\\s/-]${MON}[\\s/,-]+(\\d{4}|\\d{2})\\b`, 'i'), read: (m) => [m[3], MONTHS[m[2].toLowerCase().slice(0, 3)], m[1]] },
+  { re: new RegExp(`^(\\d{1,2})[\\s/-]${MON}[\\s/,-]+(\\d{4}|\\d{2})\\b(?![.,]\\d)`, 'i'), read: (m) => [m[3], MONTHS[m[2].toLowerCase().slice(0, 3)], m[1]] },
   { re: new RegExp(`^${MON}\\s+(\\d{1,2}),?\\s+(\\d{4})\\b`, 'i'), read: (m) => [m[3], MONTHS[m[1].toLowerCase().slice(0, 3)], m[2]] },
   { re: /^(\d{4})-(\d{2})-(\d{2})\b/, read: (m) => [m[1], m[2], m[3]] },
   { re: /^(?:\d{1,4}\s+)?(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/, read: (m) => [m[3], m[2], m[1]], numeric: true },
 ];
 
-function leadingDate(line, monthFirst) {
+const TIME_RE = /^[|,]?\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\b\s*/i;
+
+function leadingDate(line, monthFirst, loose = null) {
   for (const form of DATE_FORMS) {
     const m = form.re.exec(line);
     if (!m) continue;
     let [y, mo, d] = form.read(m);
     if (form.numeric && monthFirst) [mo, d] = [d, mo];
     const date = iso(y, mo, d);
-    if (date) return { date, rest: line.slice(m[0].length).trim(), numeric: form.numeric, m };
+    if (date) return { date, rest: line.slice(m[0].length).trim().replace(TIME_RE, ''), numeric: form.numeric, m };
+  }
+  return loose ? looseDate(line, monthFirst, loose) : null;
+}
+
+// Two more ways a payment's date is printed, tried only when a statement gave nothing the strict way, since prose can look like them:
+//   - something else first on the line: a long reference, a chart's label printed beside the table ("76% 26/11/2026 ...");
+//   - no year ("24 Dec"): the year of the statement's own date, or the one before when that would be after it.
+const SHORT_DATES = [
+  { re: new RegExp(`^(\\d{1,2})[\\s-]?${MON}\\b`, 'i'), read: (m) => [MONTHS[m[2].toLowerCase().slice(0, 3)], m[1]] },
+  { re: new RegExp(`^${MON}[\\s-]?(\\d{1,2})\\b`, 'i'), read: (m) => [MONTHS[m[1].toLowerCase().slice(0, 3)], m[2]] },
+];
+function looseDate(line, monthFirst, { printed }) {
+  const inside = /^(.{1,40}?)\s(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b.*)$/.exec(line);
+  if (inside) {
+    const found = leadingDate(inside[2], monthFirst);
+    if (found) return found;
+  }
+  if (!printed) return null;
+  for (const form of SHORT_DATES) {
+    const m = form.re.exec(line);
+    if (!m) continue;
+    const [mo, d] = form.read(m);
+    const year = Number(printed.slice(0, 4));
+    let date = iso(year, mo, d);
+    if (date && date > printed) date = iso(year - 1, mo, d);
+    if (date) return { date, rest: line.slice(m[0].length).trim().replace(TIME_RE, ''), m };
   }
   return null;
+}
+
+// The newest full date in the statement's first page or so that belongs to the statement itself, not to a payment.
+function printedDate(text, monthFirst) {
+  const m = new RegExp(`(?:statement|bill(?:ing)?)\\s*(?:date|period|from)?[^\\n]{0,60}?${DATE_TEXT}(?:\\s*(?:to|-|till)\\s*${DATE_TEXT})?`, 'i').exec(text);
+  const one = m && leadingDate((m[2] || m[1]).trim(), monthFirst);
+  return one ? one.date : null;
 }
 
 function iso(y, m, d) {
@@ -175,6 +211,17 @@ function header(lines) {
 }
 
 export function parse(text) {
+  const strict = read(text);
+  return strict.rows.length ? strict : read(text, true);
+}
+
+// Amounts anywhere on the line, for a table that prints them before the description (the loose way only).
+function anyAmounts(text) {
+  const found = text.match(/(?:₹|Rs\.?|INR)?\s?\d[\d,]*\.\d{2}(?:\s?(?:Cr|Dr)\b)?/gi) || [];
+  return { rest: found.reduce((s, f) => s.replace(f, ' '), text).replace(/\s+/g, ' ').trim(), amounts: found.slice(0, 4).map((f) => readAmount(f.trim())) };
+}
+
+function read(text, tryHarder = false) {
   const lines = String(text || '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
   // Numeric dates are day first, as Indian banks write them, unless a
   // statement proves otherwise with a "month" over 12 in the second place.
@@ -183,6 +230,7 @@ export function parse(text) {
     return m && Number(m[2]) > 12 && Number(m[1]) <= 12;
   });
   const cols = header(lines);
+  const loose = tryHarder ? { printed: printedDate(String(text || ''), monthFirst) } : null;
 
   let opening = null;
   const raw = [];
@@ -193,7 +241,7 @@ export function parse(text) {
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const dated = leadingDate(line, monthFirst);
+    const dated = leadingDate(line, monthFirst, loose);
     if (dated) {
       close();
       // A second date straight after the first is the value date.
@@ -202,7 +250,8 @@ export function parse(text) {
       let { rest: words, amounts } = tailAmounts(rest);
       // A row whose amounts wrapped onto the next line or two.
       let j = i;
-      while (!amounts.length && j + 1 < lines.length && j < i + 3 && !leadingDate(lines[j + 1], monthFirst)) {
+      if (loose && !amounts.length) ({ rest: words, amounts } = anyAmounts(rest));
+      while (!amounts.length && j + 1 < lines.length && j < i + 3 && !leadingDate(lines[j + 1], monthFirst, loose)) {
         j++;
         rest = `${rest} ${lines[j]}`;
         ({ rest: words, amounts } = tailAmounts(rest));
@@ -345,6 +394,7 @@ function cardFigures(text, monthFirst) {
 // The reader for this text, or null when it holds no transactions at all.
 // A card statement has no balance column; a bank account's does.
 export function readerFor(text) {
+  if (hidesAmounts(text)) return null; // whatever plain figures are left in it are not to be trusted (secret-digits.js)
   const { rows, hasBalance } = parse(text);
   if (rows.length < 1) return null;
   const card = !hasBalance && /credit\s*card|card\s*statement/i.test(text);

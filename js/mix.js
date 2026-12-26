@@ -17,6 +17,8 @@ import { isoLocal } from './frequency.js';
 import { comingUp, keptItems, tideMood, tideSvg, topFigures } from './views/summary-looks.js';
 import { asShown } from './renewal-moves.js';
 import { displayName } from './views/transactions.js';
+import { payWords } from './views/pay-window.js';
+import { icon } from './icons.js';
 import { computeFreeToSpend } from './free-to-spend.js';
 import { limitUse, daysToPay, usePct, useBand, payToReport, SAFE_USE } from './card-smarts.js';
 
@@ -106,16 +108,26 @@ function weekDots(k, today) {
 }
 
 /* Today's slip: what went out today, as History lists it (payments, not moves between your own accounts). */
-function todayRows(transactions, accounts, today) {
-  const names = new Map(accounts.map((a) => [a.id, a.label || a.name || '']));
+function todayRows(transactions, today) {
   return transactions
     .filter((t) => t.date === today && t.direction === 'debit' && !t.isTransfer && t.amount > 0)
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-    .map((t) => ({ name: displayName(t.rawDescription), where: names.get(t.accountId) || '', amount: t.amount }));
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
-/* opts.past: a finished month (Summary's month arrows): its figure as the month closed and its kolam, nothing about today. */
-export function mixSummary(f, transactions, accounts, { past = false } = {}) {
+/* One of them as a row (9.6, the owner's pick R1 on mockups/9.22-windows): the cost and the category it counts in, under its name, so a
+ * wrong one is seen here and not only in History. A tap opens the small window that changes both (js/views/pay-window.js). */
+function payRow(t, known) {
+  const w = payWords(t, known);
+  const part = (ico, words, cls = '') => `<em${cls ? ` class="${cls}"` : ''}>${icon(ico)}<i>${escapeHtml(words)}</i></em>`;
+  const under = !w.fixed && !w.cost && !w.category
+    ? part('tag', 'Choose cost and category', 'none')
+    : `${part(w.fixed ? '' : 'bill',w.fixed || w.cost || 'No cost', w.cost ? 'co' : '')}${t.personId ? '' : part('tag', w.category || 'No category')}`;
+  return `<button type="button" class="mx-pay" data-pay="${escapeAttr(t.id)}"><span class="mx-pn">${escapeHtml(displayName(t.rawDescription))}</span>${num(t.amount)}<span class="mx-tw">${under}</span></button>`;
+}
+
+/* known: { costs, categories, accounts, people }, what today's rows name (js/views/pay-window.js payWords).
+ * opts.past: a finished month (Summary's month arrows): its figure as the month closed and its kolam, nothing about today. */
+export function mixSummary(f, transactions, known, { past = false } = {}) {
   const today = isoLocal(new Date());
   const monthName = MONTHS[at(f.cycleKey || today).getMonth()];
   const over = f.free < 0;
@@ -166,26 +178,29 @@ export function mixSummary(f, transactions, accounts, { past = false } = {}) {
     return `<li><span class="mx-lnm">${escapeHtml(t.label)}<small>of ${rupees(t.amount)}</small></span><span class="mx-num">${rupees(t.left)} ${t.left < 0 ? 'over' : 'left'}</span></li>`;
   }).join('')}</ul>`) : '';
   const kolam = week;
-  const rows = todayRows(transactions, accounts, today);
-  const line = (r) => `<span>${escapeHtml(r.name)}${r.where ? `<small>${escapeHtml(r.where)}</small>` : ''}</span>${num(r.amount)}`;
+  const rows = todayRows(transactions, today);
   // 9.12 M1 (owner's pick, 11 Dec 2026): "and n more" opens the rest in place under the first five and "Show fewer" closes them;
   // the Paid today total stays at the bottom (wireMixSummary)
   const slip = `<h4 class="mx-sh">Today</h4><div class="mx-slot"></div><div class="mx-rw"><div class="mx-rc"><p class="mx-rt">${dayName(today)}</p>${
-    rows.length ? `<ul>${rows.map((r, i) => `<li${i >= 5 ? ' class="mx-x" hidden' : ''}>${line(r)}</li>`).join('')}</ul>${rows.length > 5 ? `<button type="button" class="mx-more" aria-expanded="false" data-n="${rows.length - 5}">and ${rows.length - 5} more</button>` : ''}` : '<p class="mx-empty">Nothing paid out yet today.</p>'}
+    rows.length ? `<ul>${rows.map((r, i) => `<li${i >= 5 ? ' class="mx-x" hidden' : ''}>${payRow(r, known)}</li>`).join('')}</ul>${rows.length > 5 ? `<button type="button" class="mx-more" aria-expanded="false" data-n="${rows.length - 5}">and ${rows.length - 5} more</button>` : ''}` : '<p class="mx-empty">Nothing paid out yet today.</p>'}
     <p class="mx-rtot"><span>Paid today</span>${num(rows.reduce((t, r) => t + r.amount, 0))}</p></div></div>`;
   // 9.12 Y2: a morning with nothing paid yet shows yesterday, closed, with its total and its payments on a tap; it goes at the first
   // payment of the day
   const now = at(today);
-  const yRows = rows.length ? [] : todayRows(transactions, accounts, isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
-  const yday = yRows.length ? dropLine('mx-yday', `Yesterday · ${yRows.length}`, num(yRows.reduce((t, r) => t + r.amount, 0)), `<ul class="mx-fz mx-yl">${yRows.map((r) => `<li><span class="mx-lnm">${escapeHtml(r.name)}${r.where ? `<small>${escapeHtml(r.where)}</small>` : ''}</span>${num(r.amount)}</li>`).join('')}</ul>`) : '';
+  const yRows = rows.length ? [] : todayRows(transactions, isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
+  const yday = yRows.length ? dropLine('mx-yday', `Yesterday · ${yRows.length}`, num(yRows.reduce((t, r) => t + r.amount, 0)), `<ul class="mx-yl">${yRows.map((r) => `<li>${payRow(r, known)}</li>`).join('')}</ul>`) : '';
   return `<section class="mx-sum" aria-label="This month" data-share="${Math.round(k.share)}">${hero}${kolam}${bills}${kept}${slip}${yday}</section>`;
 }
 
 /* Taps and the arrival. The arrival plays once a session for a month and budget (as Haven's figure rolls once), so a redraw after
  * "I paid it" does not replay the whole month. Nothing starts hidden: if an animation never runs, the screen is complete. */
-export function wireMixSummary(root, f, { past = false } = {}) {
+export function wireMixSummary(root, f, { past = false, onPay = () => {} } = {}) {
   const sum = root.querySelector('.mx-sum');
   if (!sum) return;
+  sum.addEventListener('click', (e) => {
+    const row = e.target.closest('.mx-pay');
+    if (row) onPay(row.dataset.pay);
+  });
   // 9.9 A: Haven's month chart (slide along it to read a day) opens inside the month's line, under its top row. It is Haven's own
   // chart moved, not drawn again, so its figures and its slide (js/haven-ui.js, wired on the whole screen) stay Haven's.
   const chart = !past && root.querySelector('.hv-rise .lg-chartbox');

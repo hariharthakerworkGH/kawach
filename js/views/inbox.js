@@ -153,9 +153,11 @@ function mixInbox(params) {
     .map((c) => `<option value="${c.id}"${c.id === d.categoryId ? ' selected' : ''}>${escapeHtml(c.name)}</option>`)
     .join('')}`;
   const drop = (d) => `<button type="button" class="sv-drop" data-drop-alert="${escapeAttr(d.item.id)}" aria-label="${escapeAttr(`Remove ${alertName(d)} from the list`)}">${icon('close')}</button>`;
+  // 9.6: a window's list is narrower than the page was. A set column for the cross keeps the crosses in line from row to row, and less
+  // room at the sides of the category box keeps "Entertainment" whole on a 320 phone.
   const row = (d) =>
     opensInAdd(d)
-      ? `<li class="sv-arow" data-id="${escapeAttr(d.item.id)}"><input type="checkbox" class="sv-tick"${isReady(d) ? ' checked' : ''} aria-label="${escapeAttr(`Save ${alertName(d)}`)}"><button type="button" class="sv-open" data-open-alert="${escapeAttr(d.item.id)}"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span></button>${amount(d)}<select class="mxq-sel sv-acat" aria-label="${escapeAttr(`Category, ${alertName(d)}`)}">${cats(d)}</select>${drop(d)}</li>`
+      ? `<li class="sv-arow" style="grid-template-columns:24px minmax(0,1fr) auto 32px" data-id="${escapeAttr(d.item.id)}"><input type="checkbox" class="sv-tick"${isReady(d) ? ' checked' : ''} aria-label="${escapeAttr(`Save ${alertName(d)}`)}"><button type="button" class="sv-open" data-open-alert="${escapeAttr(d.item.id)}"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span></button>${amount(d)}<select class="mxq-sel sv-acat" style="padding:0 4px 0 6px" aria-label="${escapeAttr(`Category, ${alertName(d)}`)}">${cats(d)}</select>${drop(d)}</li>`
       : `<li class="mxq-fli sv-fli"><details class="inbox-fold"><summary class="mxq-frow"><span class="mx-lnm">${escapeHtml(alertName(d))}<small>${rowSmall(d)}</small></span><span class="mxq-r">${amount(d)}${chev}</span></summary><div class="mxq-fbody">${draftTemplate(d)}</div></details>${drop(d)}</li>`;
   const plain = drafts.filter(opensInAdd);
   return `<div class="inbox-root mxq inbox-mx">

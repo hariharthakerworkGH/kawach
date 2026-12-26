@@ -6,6 +6,7 @@
 // absence means a debit (purchase). Reward points can be negative (a
 // reversal), which is metadata only and doesn't affect direction.
 import { toNumber } from '../format.js';
+import { hidesAmounts, readSecretDigits } from './secret-digits.js';
 export const id = 'icici-amazon-pay-credit-card';
 export const accountType = 'card';
 export const issuerLabel = 'ICICI Bank';
@@ -21,7 +22,7 @@ const PERIOD_RE = /Statement period\s*:\s*(\w+ \d{1,2}, \d{4})\s+to\s+(\w+ \d{1,
 // unrelated single amount ("Total Amount due") sits on the line just
 // above this block, and \s+ would otherwise happily span the newline
 // and pull that stray value in as part of the match.
-const SUMMARY_RE = /^`([\d,]+\.\d{2})\s+`([\d,]+\.\d{2})\s+`([\d,]+\.\d{2})\s+`([\d,]+\.\d{2})$/m;
+const SUMMARY_RE = /^` ?([\d,]+\.\d{2})\s+` ?([\d,]+\.\d{2})\s+` ?([\d,]+\.\d{2})\s+` ?([\d,]+\.\d{2})$/m;
 
 const MONTHS = {
   january: '01', february: '02', march: '03', april: '04', may: '05', june: '06',
@@ -32,7 +33,25 @@ export function detect(text) {
   return /ICICI Bank/i.test(text) && /Amazon Pay/i.test(text) && /CREDIT CARD STATEMENT/i.test(text);
 }
 
+// From December 2026 the amounts are printed in letters (secret-digits.js). Three sums settle them: the spends and the credits each add
+// up to their printed total, and last month's balance plus the one minus the other is what is due.
+const SUMS = (text) => {
+  const { rows, meta } = readRows(text);
+  if (!rows.length || meta.statementPurchasesTotal == null || meta.totalAmountDue == null) return null;
+  return [
+    meta.parsedDebitTotal - meta.statementPurchasesTotal - meta.statementCashTotal,
+    meta.parsedCreditTotal - meta.statementPaymentsCreditsTotal,
+    meta.previousBalance + meta.statementPurchasesTotal + meta.statementCashTotal - meta.statementPaymentsCreditsTotal - meta.totalAmountDue,
+  ];
+};
+
 export function parse(text) {
+  if (!hidesAmounts(text)) return readRows(text);
+  const plain = readSecretDigits(text, SUMS);
+  return plain ? readRows(plain) : { rows: [], meta: { rowCount: 0 } };
+}
+
+function readRows(text) {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
   const rows = [];
 
@@ -85,7 +104,9 @@ export function parse(text) {
   const searchText = anchorIdx >= 0 ? text.slice(anchorIdx) : text;
   const summaryMatch = searchText.match(SUMMARY_RE);
   if (summaryMatch) {
+    meta.previousBalance = Math.round(toNumber(summaryMatch[1]) * 100);
     meta.statementPurchasesTotal = Math.round(toNumber(summaryMatch[2]) * 100);
+    meta.statementCashTotal = Math.round(toNumber(summaryMatch[3]) * 100);
     meta.statementPaymentsCreditsTotal = Math.round(toNumber(summaryMatch[4]) * 100);
   }
 
@@ -93,7 +114,8 @@ export function parse(text) {
   // with the figure on a following line by itself - so take the first
   // standalone amount after each label rather than assuming adjacency.
   meta.totalAmountDue = amountAfterLabel(text, /Total Amount due/i);
-  meta.minimumDue = amountAfterLabel(text, /Minimum Amount due/i);
+  // The credit limit's heading can sit on the same line as the minimum.
+  meta.minimumDue = amountAfterLabel(text, /Minimum Amount due/i, /^`\s?([\d,]+\.\d{2})(?:\s+[A-Za-z].*)?$/);
 
   // The payment due date isn't reliably adjacent to its label, and the
   // terms-and-conditions pages are full of illustrative example dates. The
@@ -116,12 +138,12 @@ export function parse(text) {
   return { rows, meta };
 }
 
-function amountAfterLabel(text, labelRe) {
+function amountAfterLabel(text, labelRe, amountRe = /^`\s?([\d,]+\.\d{2})$/) {
   const lines = text.split('\n');
   const idx = lines.findIndex((l) => labelRe.test(l));
   if (idx < 0) return undefined;
   for (let i = idx + 1; i < Math.min(lines.length, idx + 6); i++) {
-    const m = lines[i].trim().match(/^`\s?([\d,]+\.\d{2})$/);
+    const m = lines[i].trim().match(amountRe);
     if (m) return Math.round(toNumber(m[1]) * 100);
   }
   return undefined;

@@ -9,13 +9,13 @@ import { escapeHtml as esc } from './ui.js';
 
 /* body: the sheet's markup under its head. onOpen(box, close) wires it; close(value) ends it.
  * Resolves with the value given to close, or null when it is closed without one (Done, back, a tap beside it). */
-export function openSheet({ title, body, onOpen = () => {}, headLabel = 'Done', label = title }) {
+export function openSheet({ title, sub = '', body, onOpen = () => {}, headLabel = 'Done', label = title }) {
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'dialog-backdrop mxq-back';
     back.innerHTML = `<div class="dialog mxq-sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">
       <div class="mxq-grab" aria-hidden="true"></div>
-      <div class="mxq-shead"><b>${esc(title)}</b><button type="button" class="mxq-lnk mxq-shut">${esc(headLabel)}</button></div>
+      <div class="mxq-shead"><b>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</b><button type="button" class="mxq-lnk mxq-shut">${esc(headLabel)}</button></div>
       ${body}</div>`;
     document.body.appendChild(back);
     const release = holdFocus(back, { initial: '.mxq-shut' });

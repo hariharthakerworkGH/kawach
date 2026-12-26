@@ -55,11 +55,11 @@ html:root[data-style][data-sky-real] body:has(.app-header:is([data-hv-view="sett
 
 /* ---------------------------------------------------------------- the header and the sky behind it */
 html:root[data-style] .app-header,
-html:root[data-style] body:has(#view-container.k) .app-header {
+html:root[data-style] body:has(:is(#view-container, .view-still).k) .app-header {
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   height: calc(62px + env(safe-area-inset-top)); padding: calc(6px + env(safe-area-inset-top)) 14px 0; background: none; border: 0; box-shadow: none; transition: none;
 }
-html:root[data-style] .app-header.is-scrolled, html:root[data-style] body:has(#view-container.k) .app-header.is-scrolled { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-style] .app-header.is-scrolled, html:root[data-style] body:has(:is(#view-container, .view-still).k) .app-header.is-scrolled { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html:root[data-style] .app-header::after { display: none; }
 html:root[data-style] .hv-hdr__who { margin-right: auto; display: grid; line-height: 1.1; min-width: 0; }
 html:root[data-style] .hv-hdr__hi {  color: var(--lg-ink2); line-height: 1.1; }
@@ -67,7 +67,7 @@ html:root[data-style] body .app-header #view-title, html:root[data-style] body .
 html:root[data-style] .app-header .lg-right { display: flex; align-items: center; gap: 8px; flex: none; }
 /* The sky is 112px behind a 62px header, so while it is open the title and the buttons sit at the bottom of the sky (14px up, as in the mockup)
    and slide back into the header's box when it folds. The title is the page's own ink: the mockup's sky is as light or as dark as the page. */
-html:root[data-style][data-sky-real] .app-header, html:root[data-style][data-sky-real] body:has(#view-container.k) .app-header { align-items: flex-end; }
+html:root[data-style][data-sky-real] .app-header, html:root[data-style][data-sky-real] body:has(:is(#view-container, .view-still).k) .app-header { align-items: flex-end; }
 html:root[data-style][data-sky-real] .app-header > :not(.hv-sky) { transform: translateY(36px); transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
 html:root[data-style][data-sky-real] .app-header.lg-fold > :not(.hv-sky) { transform: translateY(-8px); }
 html:root[data-style][data-sky-real] body .app-header #view-title { color: var(--lg-ink); }
@@ -396,7 +396,7 @@ html:root[data-style] #tabs .nav-ind.is-ready { transition: transform 280ms cubi
 :root[data-style] .k .k-context--alert { background: var(--lg-coral-soft); }
 /* section headings: a small quiet line, with its action on the right */
 :root[data-style] .k .section-head, :root[data-style] .lg-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 2px 6px; min-height: 0; }
-:root[data-style] .k .section-head h3, :root[data-style] .lg-sec h2, :root[data-style] #view-container .section-head h3 { margin: 0;     }
+:root[data-style] .k .section-head h3, :root[data-style] .lg-sec h2, :root[data-style] :is(#view-container, .view-still) .section-head h3 { margin: 0;     }
 :root[data-style] .lg-addlink, :root[data-style] .lg-linkbtn { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--lg-tide); cursor: pointer; white-space: nowrap; }
 :root[data-style] .lg-addlink::after, :root[data-style] .lg-linkbtn::after { content: ""; position: absolute; inset: -4px -6px; }
 :root[data-style] .lg-addlink .icon, :root[data-style] .lg-linkbtn .icon { width: 14px; height: 14px; }
@@ -528,7 +528,7 @@ html:root[data-style] #tabs .nav-ind.is-ready { transition: transform 280ms cubi
 :root[data-style] .pl-top .pl-seg { padding: 0; margin: 0; }
 :root[data-style] .pl-legend > span, :root[data-style] .pl-legend em { text-align: left; padding-block: 0; }
 :root[data-style] .pl-legend em { padding-inline: 0; }
-:root[data-style] #view-container .plan-sums .plan-sums__head { margin: 10px 0 4px;     }
+:root[data-style] :is(#view-container, .view-still) .plan-sums .plan-sums__head { margin: 10px 0 4px;     }
 
 /* ================================================================ History ================================================================== */
 /* the month stepper is drawn in the header's group (js/haven-ui.js puts it there) */

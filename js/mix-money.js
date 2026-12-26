@@ -1,7 +1,7 @@
 /* Mix (8.12): the owner's E, Q1-Q3 and T, only on a phone that wears the Mix look (js/mix.js).
  *
- *  E   Add (mockups/9.3-one-look frame E): Left to spend on top, the keypad with 00, "Add ₹X", and today's slip under the form
- *      that the new row prints onto while Left moves. Under it the next card bill, with "Slide: I paid it". The slide writes the
+ *  E   Add (mockups/9.3-one-look frame E): Left to spend under the title, the keypad with 00, "Add ₹X". (Today's slip left Add in
+ *      9.6: Summary has it.) Under it the next card bill, one line that opens to "Slide: I paid it". The slide writes the
  *      bill paid through js/bill-pay.js, the one way Accounts writes it too: both ends, the money out of the account it was paid
  *      from (asked, never guessed in silence: it shows which, and can be changed) and the bill marked paid. Left stays.
  *  Q1  Summary: "In the bank". (Q1's "kept in <month>" line, Q2's jar and Q3's ask on Plan were taken out in 9.6, the owner's K3:
@@ -23,7 +23,7 @@ import { clockOf, isoLocal } from './frequency.js';
 import { formatRupees } from './format.js';
 import { escapeHtml, escapeAttr } from './ui.js';
 import { displayName } from './views/transactions.js';
-import { todayRows, dayName, num, rupees, still, EASE, at, dropLine } from './mix.js';
+import { num, still, EASE, at, dropLine } from './mix.js';
 
 const shortDay = (iso) => at(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -173,9 +173,10 @@ export function mixAdd(container) {
   const one = form && form.querySelector('.hv-addstep');
   const input = container.querySelector('#add-amount');
   const submit = form && form.querySelector('button[type="submit"]');
-  if (!one || !input || !submit || container.querySelector('.mx-mini')) return;
+  if (!one || !input || !submit || container.querySelector('.mx-addx')) return;
   container.classList.add('mx-add');
-  one.insertAdjacentHTML('afterbegin', '<div class="mx-mini"><small>Left to spend</small><b class="mx-num mx-lf">&nbsp;</b></div>');
+  // Left to spend stands under the window's title (js/haven-sheet.js).
+  const lf = container.closest('.hv-sheet')?.querySelector('.mx-lf');
   // The keypad's point becomes 00, as the mockup's pad (rupees are whole; a hardware keyboard still types a point).
   const dot = one.querySelector('.hv-key[data-key="."]');
   if (dot) {
@@ -199,36 +200,26 @@ export function mixAdd(container) {
   word();
   const x = document.createElement('div');
   x.className = 'mx-addx';
-  x.innerHTML = '<p class="mx-said" aria-live="polite"></p><h4 class="mx-sh">Today</h4><div class="mx-slot"></div><div class="mx-rw"><div class="mx-rc"></div></div><div class="mx-wslot"></div>';
+  x.innerHTML = '<p class="mx-said" aria-live="polite"></p><div class="mx-wslot"></div>';
   container.append(x);
   let left = null;
   const fill = async (fresh) => {
     const [accounts, transactions, batches, space, f] = await Promise.all([getAll('accounts'), getAll('transactions'), getAll('importBatches'), activeSpace(), computeFreeToSpend()]);
     if (!container.isConnected) return null;
-    const lf = container.querySelector('.mx-lf');
-    if (left == null || !fresh) lf.textContent = formatRupees(f.free);
-    else tween(lf, left, f.free);
+    if (left != null && fresh) tween(lf, left, f.free);
+    else if (lf) lf.textContent = formatRupees(f.free);
     left = f.free;
-    const today = isoLocal(new Date());
-    const rows = todayRows(transactions, accounts, today);
-    const shown = rows.slice(0, 5);
-    x.querySelector('.mx-rc').innerHTML = `<p class="mx-rt">Today · ${dayName(today)}</p>${shown.length ? `<ul>${shown.map((r) => `<li><span>${escapeHtml(r.name)}${r.where ? `<small>${escapeHtml(r.where)}</small>` : ''}</span>${num(r.amount)}</li>`).join('')}</ul>${rows.length > shown.length ? `<p class="mx-more">and ${rows.length - shown.length} more</p>` : ''}` : '<p class="mx-empty">Nothing paid out yet today.</p>'}<p class="mx-rtot"><span>Today</span>${num(rows.reduce((t, r) => t + r.amount, 0))}</p>`;
-    if (!fresh) billCard(x.querySelector('.mx-wslot'), accounts.filter(accountInSpace(space)), transactions, batches, today, () => left);
+    if (!fresh) billCard(x.querySelector('.mx-wslot'), accounts.filter(accountInSpace(space)), transactions, batches, isoLocal(new Date()));
     return f;
   };
   fill(false);
-  // After a save the row prints onto the slip and Left counts down, then the sheet goes and Summary says the same line (lastSaid).
+  // After a save Left counts down, then the sheet goes and Summary, which has today's list, says the same line (lastSaid).
   const onSaved = () => {
     if (!container.isConnected) { window.removeEventListener('hv-saved', onSaved); return; }
     setTimeout(async () => {
       word();
       const f = await fill(true);
       if (!f) return;
-      const li = x.querySelector('.mx-rc li');
-      if (li && !still()) {
-        li.animate([{ maxHeight: '0px', opacity: 0, transform: 'translateY(-8px)' }, { maxHeight: '60px', opacity: 1, transform: 'none' }], { duration: 520, easing: EASE });
-        x.querySelector('.mx-rc').animate([{ transform: 'translateY(-10px)' }, { transform: 'none' }], { duration: 400, easing: EASE });
-      }
       x.querySelector('.mx-said').textContent = `Added. Left to spend ${formatRupees(f.free)}.`;
       // 9.2: Summary, drawn next, says it too (line 111 reads this for 8 s)
       lastSaid = { html: escapeHtml(`Added. Left to spend ${formatRupees(f.free)}.`), at: Date.now() };
@@ -246,7 +237,7 @@ function nextBill(accounts, transactions) {
     .sort((a, b) => String(a.bill.dueDate || '9999').localeCompare(String(b.bill.dueDate || '9999')))[0] || null;
 }
 
-function billCard(slot, accounts, transactions, batches, today, leftNow) {
+function billCard(slot, accounts, transactions, batches, today) {
   const next = nextBill(accounts, transactions);
   const sources = billSources(accounts);
   if (!next || !sources.length) { slot.innerHTML = ''; return; }
@@ -255,12 +246,13 @@ function billCard(slot, accounts, transactions, batches, today, leftNow) {
   // Paid from: the account that paid this card's last bill, else the bank you spend from, else the first one it can come from.
   const last = transactions.filter((t) => t.paysCardId === card.id && t.direction === 'debit' && sources.some((a) => a.id === t.accountId)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   const from = (last && last.accountId) || (sources.find(spendsFrom) || sources[0]).id;
-  slot.innerHTML = `<div class="mx-wcard">
+  // One line in the window until it is tapped (9.6): the keypad comes first.
+  slot.innerHTML = dropLine('mx-billd', `${escapeHtml(cardName(card))} bill${bill.dueDate ? ` · ${shortDay(bill.dueDate)}` : ''}`, num(bill.amount), `<div class="mx-wcard">
       <div class="mx-rowc"><span><b>${escapeHtml(cardName(card))}</b>${st && st.cycleStart ? `<small>since ${shortDay(st.cycleStart)}</small>` : ''}</span>${st ? `<span class="mx-v"><small>this cycle</small>${num(Math.max(0, st.owed))}</span>` : ''}</div>
       <div class="mx-billx"><small>${bill.dueDate ? `Bill due ${shortDay(bill.dueDate)}` : 'Bill'}</small>${num(bill.amount)}<span class="mx-pstamp" aria-hidden="true">PAID<br>${shortDay(today)}</span></div>
       <div class="mx-sl no-swipe"><span class="mx-slf"></span><span class="mx-slt">Slide: I paid it</span><button class="mx-kn" type="button" aria-label="Slide right to mark the bill paid"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
     </div>
-    <div class="mx-aft"><span><b>Marked paid.</b> <span class="mx-aftt"></span><label class="mx-from">Paid from <select class="mx-src">${az(sources, 'label').map((a) => `<option value="${escapeAttr(a.id)}"${a.id === from ? ' selected' : ''}>${escapeHtml(a.label)}</option>`).join('')}</select></label><button class="mx-btn mx-undo" type="button">Undo</button></span></div>`;
+    <div class="mx-aft"><span><b>Marked paid.</b> <span class="mx-aftt"></span><label class="mx-from">Paid from <select class="mx-src">${az(sources, 'label').map((a) => `<option value="${escapeAttr(a.id)}"${a.id === from ? ' selected' : ''}>${escapeHtml(a.label)}</option>`).join('')}</select></label><button class="mx-btn mx-undo" type="button">Undo</button></span></div>`);
   const wc = slot.querySelector('.mx-wcard');
   const sl = slot.querySelector('.mx-sl');
   const kn = slot.querySelector('.mx-kn');
@@ -312,5 +304,4 @@ function billCard(slot, accounts, transactions, batches, today, leftNow) {
     reset();
     window.dispatchEvent(new Event('hv-refresh'));
   });
-  void leftNow;
 }

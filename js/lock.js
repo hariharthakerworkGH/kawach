@@ -165,8 +165,14 @@ async function bioCheck(record) {
 }
 
 /* --- the screen ------------------------------------------------------------ */
-const SHELL = ['.app-header', '#view-container', '#tabs', '#update-banner'];
-const shell = (on) => SHELL.forEach((q) => document.querySelector(q)?.toggleAttribute('inert', on));
+const SHELL = ['.app-header', '#view-container', '#tabs', '#update-banner', '.win'];
+// Only what the lock itself made inert is let go again: behind an open window (js/window.js) the page stays out of reach.
+let held = [];
+const shell = (on) => {
+  if (on) held.push(...SHELL.map((q) => document.querySelector(q)).filter((el) => el && !el.inert));
+  held.forEach((el) => (el.inert = on));
+  if (!on) held = [];
+};
 
 /* Asks for a PIN on a full screen and resolves with it, or with null when cancelled.
  *   exact     the PIN's length when it is known (it is entered by tapping the last digit)

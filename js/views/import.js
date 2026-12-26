@@ -8,6 +8,7 @@ import { cleanStatementText, sizeProblem, TooBigError } from '../statement-text.
 import { MAX_PAISE } from '../records.js';
 import { showToast } from '../toast.js';
 import { detectParser, parsers } from '../parsers/registry.js';
+import { hidesAmounts } from '../parsers/secret-digits.js';
 import { matchCategoryForDescription, learnFromAssignment, fitsDirection } from '../merchant-rules.js';
 import { detectTransfers } from '../transfers.js';
 import { matchAgainstManualEntries, applyProposal } from '../reconciliation.js';
@@ -28,6 +29,7 @@ import { isPfAccount, pfContribution, pfPosition, DEFAULT_PF_RATE } from '../pf.
 import { escapeHtml, escapeAttr, sectionHead } from '../ui.js';
 import { importConcerns, newUndo, undoImport } from '../import-safety.js';
 import { downloadDiagnosticReport } from '../diagnostics.js';
+import { scrollToIn } from '../redraw.js';
 
 // Two kinds of import share this screen:
 //   - statements (PDF): a closed, billed period. Authoritative.
@@ -186,10 +188,18 @@ function showStage(name) {
     li.classList.toggle('current', li.dataset.step === name);
     li.classList.toggle('past', order.indexOf(li.dataset.step) < order.indexOf(name));
   });
-  window.scrollTo(0, 0);
+  // Choosing a file is a window; the table to check needs the whole screen (js/app.js "screen-grow").
+  if (name !== 'choose') screen.dispatchEvent(new CustomEvent('screen-grow', { bubbles: true }));
+  scrollToIn(screen, 0);
 }
 
 function backToChoose() {
+  // From the page back to the window, drawn afresh.
+  if (!screen.closest('.win')) {
+    stage = 'choose';
+    screen.dispatchEvent(new CustomEvent('screen-shrink', { bubbles: true }));
+    return;
+  }
   state = null;
   before = null;
   savedRows = [];
@@ -257,7 +267,13 @@ async function readPdf(file, password) {
     if (parser && (parser.accountType === 'bank' || parser.accountType === 'card') && !parser.provisional && !parser.parse(text).rows.length) parser = null;
     if (!parser) parser = readerFor(text);
     if (!parser) {
-      showStatus(status, "Couldn't find any payments in this PDF. Download the statement from your bank as a spreadsheet (CSV) instead and choose that.", true);
+      showStatus(
+        status,
+        hidesAmounts(text)
+          ? 'This PDF hides its real amounts, so nothing was read. Download the statement from your bank as a spreadsheet (CSV) and choose that.'
+          : "Couldn't find any payments in this PDF. Download the statement from your bank as a spreadsheet (CSV) instead and choose that.",
+        true
+      );
       return;
     }
     shield.finish();
@@ -778,6 +794,7 @@ async function analyse() {
     delete row._carry;
     delete row._keepExisting;
     delete row._duplicate;
+    delete row._joined;
   }
   state.unmatchedLogged = [];
   state.proposals = [];
@@ -843,9 +860,9 @@ async function analyse() {
   // An entry already answered "a different payment" (or "decide later") is not asked about again in this review.
   const answers = (state.answers ||= new Map());
   const pool = [...listRows, ...logged].map((t) => (['no', 'later'].includes(answers.get(t.id)) ? { ...t, notSame: true } : t));
-  const { unmatchedManual, proposals } = matchAgainstManualEntries(rows.filter(Boolean), pool);
-  // Same amount a day or two off is a guess, so it is a question (28 Nov 2026: the app counts, never binds). "Yes" pairs it exactly
-  // like a certain match; anything else leaves both the entry and the statement line as they are.
+  const { unmatchedManual, proposals } = matchAgainstManualEntries(rows.filter(Boolean), pool, { cardStatement: account.type === 'card' && !provisional });
+  // Same amount a day or two off is a guess, so it is a question (28 Nov 2026: the app counts, never binds), but for the one certain
+  // case on a card (cardTwin, js/reconciliation.js). "Yes" pairs it exactly like a certain match; anything else leaves both as they are.
   state.proposals = [];
   for (const { row, entry } of proposals) {
     if (answers.get(entry.id) === 'yes') applyProposal(row, entry);
@@ -1266,7 +1283,7 @@ function rowTemplate(row, idx, categories) {
   const badge = row._keepExisting
     ? '<div class="import-row-badge">Unchanged</div>'
     : row._matchedManualId
-      ? `<div class="import-row-badge">${row._matchedAsked ? 'Same payment, as you said' : row._matchedSource === 'alert' ? 'Matches a bank alert you saved' : row._matchedSource === 'unbilled' ? 'Updates your earlier list' : 'Already logged'}</div>`
+      ? `<div class="import-row-badge">${row._joined ? `Joined with your entry of ${formatDateNice(row._joined.date)}` : row._matchedAsked ? 'Same payment, as you said' : row._matchedSource === 'alert' ? 'Matches a bank alert you saved' : row._matchedSource === 'unbilled' ? 'Updates your earlier list' : 'Already logged'}</div>`
       : '';
   return `
     <div class="import-row ${row._matchedManualId ? 'import-row-matched' : ''} ${row._duplicate ? 'import-row-duplicate' : ''}" data-idx="${idx}">
@@ -1645,9 +1662,9 @@ async function commitRows(resultsEl, rows, statusEl) {
       }
       continue;
     }
+    const replaced = existingById.get(row._matchedManualId);
     if (row._matchedManualId) {
-      if (existingById.has(row._matchedManualId)) undo.removed.push(structuredClone(existingById.get(row._matchedManualId)));
-      await remove('transactions', row._matchedManualId);
+      if (replaced) undo.removed.push(structuredClone(replaced));
       matchedCount++;
     }
     // Carry over what you decided on the entry this row replaces: a category
@@ -1655,7 +1672,8 @@ async function commitRows(resultsEl, rows, statusEl) {
     const carry = row._carry || {};
     const transaction = {
       ...(carry.kept || {}),
-      id: newId(),
+      // Written over the row it replaces, never beside it: a payback or a move that names that row (`settles`, `settledWith`) still finds it.
+      id: row._matchedManualId || newId(),
       accountId: account.id,
       date: row.date,
       rawDescription: row.description,
@@ -1676,6 +1694,14 @@ async function commitRows(resultsEl, rows, statusEl) {
     if (Array.isArray(carry.splits) && carry.splits.length) {
       transaction.splits = carry.splits;
       transaction.categoryId = null;
+    }
+    // Joined by itself: both halves are kept in it, so Undo in History can part them (undoJoin, js/import-safety.js).
+    if (row._joined && replaced) {
+      transaction.joined = {
+        at: isoLocal(new Date()),
+        entry: structuredClone(replaced),
+        line: { id: newId(), accountId: account.id, date: row.date, rawDescription: row.description, amount: row.amount, direction: row.direction, categoryId: row._joined.categoryId, source: 'statement', importBatchId: importBatch.id, isTransfer: false, notes: null, bankRef: row.ref || null },
+      };
     }
     await put('transactions', transaction);
     if (!row._matchedManualId) newIds.add(transaction.id);

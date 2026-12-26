@@ -44,6 +44,7 @@ import { lateBack, reminderText, shareReminder } from '../people.js';
 import { cashSide, spendMoves, isCardBill } from '../transfers.js';
 import { mixSummary, wireMixSummary } from '../mix.js';
 import { mixMoneySummary } from '../mix-money.js';
+import { openPayWindow, allCosts } from './pay-window.js';
 
 let currentRange = 'this-month';
 
@@ -485,7 +486,7 @@ async function renderDashboard(container) {
     const done = await withSlices(await computeFreeToSpend(endOfMonthNoon(viewMonth)));
     dashboardEl.innerHTML = `${renderSpendingLimit(done, { past, nav: monthNav(viewMonth, months) })}
       <button type="button" class="btn-secondary btn-block" id="sum-month-payments">See ${past.name}'s payments</button>`;
-    (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(done, [], [], { past: true }));
+    (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(done, [], {}, { past: true }));
     wireMonthNav();
     wireCharts(dashboardEl);
     wireMixSummary(dashboardEl, done, { past: true });
@@ -495,7 +496,7 @@ async function renderDashboard(container) {
     return;
   }
 
-  const [transactions, install, list, categoryList, accountList] = await Promise.all([getAll('transactions'), installCard(), businesses(), getAll('categories'), getAll('accounts')]);
+  const [transactions, install, list, categoryList, accountList, recurringList, people] = await Promise.all([getAll('transactions'), installCard(), businesses(), getAll('categories'), getAll('accounts'), getAll('recurring'), getSetting('people', [])]);
   const latest = havenLatest(transactions, categoryList, accountList);
   const more = await havenMore(fts, transactions, months, thisKey, categoryList);
   // Anyone with business income has tax dates to keep.
@@ -538,13 +539,19 @@ async function renderDashboard(container) {
     install,
   ].join('');
   // js/mix.js puts its own top first; css/mix.css hides Haven's hero under it.
-  (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(fts, transactions, accountList));
+  (dashboardEl.querySelector('.hv-screen') || dashboardEl).insertAdjacentHTML('afterbegin', mixSummary(fts, transactions, { costs: allCosts(recurringList, accountList), categories: categoryList, accounts: accountList, people }));
   wireSetup(dashboardEl, container);
 
   wireMonthNav();
   wireCharts(dashboardEl);
   wireHaven(dashboardEl);
-  wireMixSummary(dashboardEl, fts);
+  wireMixSummary(dashboardEl, fts, {
+    onPay: async (id) => {
+      const { changed, history } = await openPayWindow(id);
+      if (history) container.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'transactions', open: id } }));
+      else if (changed) redraw(container, () => renderDashboard(container));
+    },
+  });
   // The bank line with what stayed in it from last month's set-aside (Q1), and money coming back to you (T).
   mixMoneySummary(dashboardEl, fts, transactions, accountList);
 

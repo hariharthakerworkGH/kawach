@@ -14,6 +14,32 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.6',
+    items: [
+      {
+        icon: 'summary',
+        title: "Today shows the cost and category",
+        text: "Each payment says where it is counted. Tap one to change it.",
+        guide: [{ view: 'summary', target: '.mx-pay, .mx-rc, .mx-ptl', text: "Today's payments show their cost and category. Tap one to change either." }],
+      },
+      {
+        icon: 'add',
+        title: "Windows, not pages",
+        text: "Add, Bank alerts, Import, Coach and more open over the screen you are on. Close, Back or a tap beside shuts them, and you are where you were.",
+      },
+      {
+        icon: 'card',
+        title: "Card payments are not counted twice",
+        text: "A payment you wrote and the statement's line a day later are joined, once. History says so for a week, with Undo.",
+      },
+      {
+        icon: 'bill',
+        title: "ICICI Amazon Pay statements open again",
+        text: "Import the December statement once more; its amounts are now read.",
+      },
+    ],
+  },
+  {
     version: '9.5',
     items: [
       {

@@ -5,7 +5,7 @@
 // counter, not the version people see). The app compares
 // the two at runtime to tell the user when they are looking at a stale copy,
 // so they must move together.
-const CACHE_NAME = 'expense-tracker-v382';
+const CACHE_NAME = 'expense-tracker-v383';
 
 const APP_SHELL = [
   './',
@@ -50,6 +50,7 @@ const APP_SHELL = [
   './js/mix.js',
   './js/mix-money.js',
   './js/mix-sheet.js',
+  './js/window.js',
   './js/bill-pay.js',
   './js/reimbursable.js',
   './js/people.js',
@@ -148,6 +149,7 @@ const APP_SHELL = [
   './js/put-away.js',
   './js/move-money.js',
   './js/views/cost-sheet.js',
+  './js/views/pay-window.js',
   './js/views/move-fields.js',
   './js/card-standing.js',
   './js/card-refunds.js',
@@ -177,6 +179,7 @@ const APP_SHELL = [
   './js/parsers/hdfc-bank-savings-netbanking.js',
   './js/parsers/hdfc-credit-card.js',
   './js/parsers/icici-amazon-pay-credit-card.js',
+  './js/parsers/secret-digits.js',
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
   './icons/kawach-192.png',

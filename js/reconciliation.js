@@ -6,7 +6,56 @@
 import { daysApart } from './transfers.js';
 const MAX_DAYS_APART = 3;
 
-export function matchAgainstManualEntries(rows, loggedTxns) {
+// The shop, as letters and digits only. A card statement runs the town on to the name ("CAFE BLUEPUNE" for "Cafe Blue"), so one name
+// has to begin the other; under four letters is too little to go by.
+const shopOf = (x) => String(x.description ?? x.rawDescription ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export function sameShop(a, b) {
+  const [short, long] = [shopOf(a), shopOf(b)].sort((x, y) => x.length - y.length);
+  return short.length >= 4 && long.startsWith(short);
+}
+
+// The one entry a card's statement line certainly is, a day off (9.6, his choice): the same shop and amount, exactly a day apart, and
+// within three days only ONE such line and ONE such entry. Two fares alike on neighbouring days fail the "only one" and stay a question.
+// shortcut: a payment never recorded, beside a real second one the next day that the statement lacks, reads as one; Undo in History parts them.
+export function cardTwin(line, lines, entries) {
+  if (line.direction !== 'debit' || line.isTransfer) return null;
+  const alike = (a, b) => a.direction === b.direction && a.amount === b.amount && daysApart(a.date, b.date) <= MAX_DAYS_APART && sameShop(a, b);
+  const mine = entries.filter((e) => e.source !== 'unbilled' && alike(e, line));
+  const [entry] = mine;
+  if (mine.length !== 1 || entry.notSame || entry.isTransfer || daysApart(entry.date, line.date) !== 1) return null;
+  return lines.filter((l) => l && alike(l, entry)).length === 1 ? entry : null;
+}
+
+// A saved line and a saved entry as one payment: the bank's words, date and amount, everything decided on the entry, and both kept whole
+// inside it so Undo can part them. It keeps the entry's id, so a payback or a move that names the entry still finds it.
+export function joinRows(line, entry, at) {
+  const split = Array.isArray(entry.splits) && entry.splits.length > 0;
+  return {
+    ...line,
+    ...keptDecisions(entry),
+    id: entry.id,
+    categoryId: split ? null : entry.categoryId || line.categoryId || null,
+    notes: entry.notes || line.notes || null,
+    joined: { at, entry: structuredClone(entry), line: structuredClone(line) },
+  };
+}
+
+// The lines and entries already saved side by side on one card, by the rule above. A line that carries an alert's key took an entry's
+// place when it was imported, so it is spoken for; an entry saved after the statement was cannot be on it.
+export function doubledOnCard(rows, importedAt = new Map()) {
+  const lines = rows.filter((t) => t.source === 'statement');
+  const entries = rows.filter((t) => t.source === 'manual' || t.source === 'alert');
+  const pairs = [];
+  for (const line of lines) {
+    if (line.alertKey || line.alertRef || line.joined) continue;
+    const entry = cardTwin(line, lines, entries);
+    const read = importedAt.get(line.importBatchId);
+    if (entry && !(entry.createdAt && read && entry.createdAt > read)) pairs.push({ line, entry });
+  }
+  return pairs;
+}
+
+export function matchAgainstManualEntries(rows, loggedTxns, { cardStatement = false } = {}) {
   const pool = loggedTxns.map((t) => ({ ...t, _claimed: false }));
   const proposals = [];
 
@@ -38,6 +87,17 @@ export function matchAgainstManualEntries(rows, loggedTxns) {
       .filter((m) => open(m, row) && m.source === 'unbilled' && daysApart(m.date, row.date) <= MAX_DAYS_APART)
       .sort((a, b) => daysApart(a.date, row.date) - daysApart(b.date, row.date))[0];
     if (near) claim(row, near);
+  }
+
+  // On a card's statement, the same shop a day off and nothing else like it is that payment (cardTwin above): joined, said so, undoable.
+  if (cardStatement) {
+    for (const row of rows) {
+      if (row._matchedManualId) continue;
+      const entry = cardTwin(row, rows, pool);
+      if (!entry || entry._claimed) continue;
+      row._joined = { categoryId: row.categoryId || null, date: entry.date };
+      claim(row, entry);
+    }
   }
 
   // Pass 2b - same amount and direction one to three days apart (card spends often post a day or two after the alert). That is a guess,

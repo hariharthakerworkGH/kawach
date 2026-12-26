@@ -197,6 +197,9 @@ export async function buildDiagnosticReport(now = new Date(), describe = null, f
       takenOn: b.takenOn || null,
       txCount: b.txCount || 0,
       provisional: b.provisional === true,
+      // What each statement said was due: without it a report could not replay an older bill (26 Dec 2026).
+      statementDue: b.statementDue ?? undefined,
+      statementDueDate: b.statementDueDate || undefined,
     })),
     recurring: recurring.map((r) => ({
       ...r,
@@ -255,6 +258,8 @@ export async function buildDiagnosticReport(now = new Date(), describe = null, f
       // The month History files it under, only when that is not the month of its date (the "For Nov" tag).
       filedFor: countsFor(t) !== t.date.slice(0, 7) ? countsFor(t) : undefined,
       flagged: t.reportFlag === true ? true : undefined,
+      notSame: t.notSame === true ? true : undefined,
+      joined: t.joined ? { at: t.joined.at, entryDate: t.joined.entry.date } : undefined,
       time: t.time || undefined,
       createdAt: t.createdAt || undefined,
       updatedAt: t.updatedAt || null,

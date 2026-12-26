@@ -1,4 +1,6 @@
-import { getAll, put, putMany, remove, removeMany, setSetting } from './db.js';
+import { getAll, getSetting, put, putMany, remove, removeMany, setSetting } from './db.js';
+import { doubledOnCard, joinRows } from './reconciliation.js';
+import { isoLocal } from './frequency.js';
 
 // Two things that keep a wrongly read statement from hurting: what to double-check before saving, and a way to take a saved import back.
 // (Kawach has no server, so nobody can see a bad import for you - the screen has to say so, and an undo has to be one tap.)
@@ -55,6 +57,35 @@ export async function undoImport(id) {
   // "Not a monthly cost" answers given in this import are forgotten with it.
   if (Array.isArray(u.emiDeclinedBefore)) await setSetting('emiDeclined', u.emiDeclinedBefore);
   await remove('importBatches', id);
+}
+
+// Two payments again: your entry as it was (never joined or asked about again) and the statement's own line.
+export async function undoJoin(t) {
+  const { entry, line } = t.joined;
+  await putMany('transactions', [{ ...entry, notSame: true }, { ...line, importBatchId: t.importBatchId }]);
+}
+
+// Opening the app, once: card payments that were saved twice before 9.6, a day apart, become one each. Returns how many.
+export async function joinCardPairs() {
+  if (await getSetting('cardPairsJoined', false)) return 0;
+  const [accounts, rows, batches] = await Promise.all([getAll('accounts'), getAll('transactions'), getAll('importBatches')]);
+  const read = new Map(batches.map((b) => [b.id, Date.parse(b.importedAt)]));
+  const pairs = accounts.filter((a) => a.type === 'card').flatMap((a) => doubledOnCard(rows.filter((t) => t.accountId === a.id), read));
+  // Stopped half way last time: the joined payments were saved and their old lines were not yet taken out.
+  const inside = new Set(rows.filter((t) => t.joined).map((t) => t.joined.line.id));
+  const left = rows.filter((t) => inside.has(t.id)).map((t) => t.id);
+  if (pairs.length) {
+    // An import that can still be taken back gives the entry back too.
+    for (const b of batches.filter((x) => x.undo && pairs.some((p) => p.line.importBatchId === x.id))) {
+      const entries = pairs.filter((p) => p.line.importBatchId === b.id).map((p) => structuredClone(p.entry));
+      await put('importBatches', { ...b, undo: { ...b.undo, removed: [...b.undo.removed, ...entries] } });
+    }
+    const today = isoLocal(new Date());
+    await putMany('transactions', pairs.map(({ line, entry }) => joinRows(line, entry, today)));
+  }
+  await removeMany('transactions', [...left, ...pairs.map((p) => p.line.id)]);
+  await setSetting('cardPairsJoined', true);
+  return pairs.length;
 }
 
 // Opening the app: the undo copy of an import older than a week is dropped.

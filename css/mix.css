@@ -22,7 +22,7 @@ html:root[data-style][data-skin="mix"][data-colour="haven-day"] {
   --lg-amber: #94560a; --lg-amber-soft: rgba(217, 139, 30, 0.18); --lg-coral: #9c3426; --lg-coral-soft: rgba(156, 52, 38, 0.1);
   --lg-ok: #2f6b4f; --lg-ok-soft: rgba(47, 107, 79, 0.12); --lg-scrim: rgba(34, 48, 106, 0.34);
   --lg-c1: #2f6b4f; --lg-c2: #d98b1e; --lg-c3: #9c3426; --lg-c4: #22306a; --lg-c5: #c9b99a; --lg-c6: #7b7466;
-  --mx-acc: #d98b1e; --mx-rule: #ded0b8; --mx-on-acc: #1c1c1e; --mx-okbar: #4d9a69;
+  --mx-acc: #d98b1e; --mx-acc-ink: #94560a; --mx-rule: #ded0b8; --mx-on-acc: #1c1c1e; --mx-okbar: #4d9a69;
   /* Plan's six kinds of cost (9.4) */
   --mx-g1: #22306a; --mx-g2: #4f6bb0; --mx-g3: #8a5a9e; --mx-g4: #3f7f6a; --mx-g5: #c07a24; --mx-g6: #9c6b4e;
 }
@@ -33,7 +33,7 @@ html:root[data-style][data-skin="mix"][data-colour="haven-night"] {
   --lg-amber: #f0c27a; --lg-amber-soft: rgba(240, 194, 122, 0.16); --lg-coral: #f08a72; --lg-coral-soft: rgba(240, 138, 114, 0.14);
   --lg-ok: #82cfa3; --lg-ok-soft: rgba(130, 207, 163, 0.14); --lg-scrim: rgba(5, 8, 25, 0.62);
   --lg-c1: #82cfa3; --lg-c2: #e9b45c; --lg-c3: #f08a72; --lg-c4: #9aa8f0; --lg-c5: #e2d6bd; --lg-c6: #8a84a3;
-  --mx-acc: #e9b45c; --mx-rule: #323c74; --mx-on-acc: #1c1c1e; --mx-okbar: #82cfa3;
+  --mx-acc: #e9b45c; --mx-acc-ink: #e9b45c; --mx-rule: #323c74; --mx-on-acc: #1c1c1e; --mx-okbar: #82cfa3;
   --mx-g1: #c9d3f5; --mx-g2: #7f9be0; --mx-g3: #c39ad6; --mx-g4: #7cc3a6; --mx-g5: #e9b45c; --mx-g6: #d3a07f;
 }
 
@@ -139,8 +139,20 @@ html:root[data-skin="mix"] .mx-rc { position: relative; background: var(--lg-s1)
 html:root[data-skin="mix"] .mx-rc::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 7px; background: radial-gradient(circle at 6px 0, var(--lg-s1) 6px, transparent 6.5px) 0 0 / 12px 7px repeat-x; }
 html:root[data-skin="mix"] .mx-rt { margin: 0 0 4px; font-size: 13px; color: var(--lg-ink2); text-align: center; }
 html:root[data-skin="mix"] .mx-rc ul { list-style: none; margin: 0; padding: 0; }
-html:root[data-skin="mix"] .mx-rc li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--mx-rule); overflow: hidden; }
-html:root[data-skin="mix"] .mx-rc li small { display: block; font-size: 12.5px; color: var(--lg-ink2); }
+/* a payment's row (9.6, 9.22 R1, "compact"): name and amount, then the cost it counts in (gold) and its category; 44 px in all, a tap opens both */
+html:root[data-skin="mix"] .mx-yl { list-style: none; margin: 0; padding: 0; }
+html:root[data-skin="mix"] :is(.mx-rc, .mx-yl) li { border-bottom: 1px dashed var(--mx-rule); }
+html:root[data-skin="mix"] .mx-pay { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; align-content: center; width: 100%; min-height: 44px; margin: 0; padding: 4px 0; border: 0; border-radius: 0; background: none; color: var(--lg-ink); font: 500 15px/18px Geist, sans-serif; text-align: left; box-shadow: none; }
+html:root[data-skin="mix"] .mx-pay:focus-visible { outline: 2px solid var(--mx-acc); outline-offset: -2px; border-radius: 8px; }
+html:root[data-skin="mix"] .mx-pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root[data-skin="mix"] .mx-pay > .mx-num { font-weight: 650; }
+html:root[data-skin="mix"] .mx-tw { grid-column: 1 / -1; display: flex; gap: 12px; min-width: 0; font-size: 12.5px; line-height: 17px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-tw em { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-style: normal; }
+html:root[data-skin="mix"] .mx-tw em + em { flex: none; max-width: 55%; }
+html:root[data-skin="mix"] .mx-tw i { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+html:root[data-skin="mix"] .mx-tw .icon { flex: none; width: 13px; height: 13px; }
+html:root[data-skin="mix"] .mx-tw .co { color: var(--mx-acc-ink); font-weight: 650; }
+html:root[data-skin="mix"] .mx-tw .none { color: var(--lg-coral); font-weight: 650; }
 html:root[data-skin="mix"] .mx-more, html:root[data-skin="mix"] .mx-empty { margin: 6px 0 0; font-size: 14px; color: var(--lg-ink2); text-align: center; }
 html:root[data-skin="mix"] .mx-rtot { margin: 8px 0 0; display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; }
 /* 9.12 M1 and T2: "and n more" is a button that opens the rest in place; the rows it hides stay hidden though rows are flex */
@@ -154,6 +166,8 @@ html:root[data-skin="mix"] .lg-act.mx-todo .lg-seg { display: none !important; }
 /* 9.12 T2 as drawn: on the page's own ground under the slip (no card), "To do" level with "Today", its count on the right */
 html:root[data-skin="mix"] .hv-screen:has(> .mx-sum) .lg-act.mx-todo { background: none; border-radius: 0; padding: 0; }
 html:root[data-skin="mix"] .lg-act.mx-todo > .lg-pad { padding-left: 0; padding-right: 0; padding-top: 0; }
+/* a row with an amount and an arrow: four columns, or the arrow drops to a line of its own */
+html:root[data-skin="mix"] .lg-act.mx-todo .todo-row:has(> .attention-actions + .lg-todo-go) { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
 html:root[data-skin="mix"] .lg-act.mx-todo .mx-todo-h { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 4px; padding: 0; }
 html:root[data-skin="mix"] .lg-act.mx-todo .mx-todo-h small { font-size: 15px; font-weight: 500; color: var(--lg-ink2); }
 html:root[data-skin="mix"] .mx-yday { margin-top: 4px; }
@@ -430,9 +444,6 @@ html:root[data-skin="mix"] .lg-clist .lg-nt > .n { flex: none; max-width: 100%; 
 html:root[data-skin="mix"] .lg-clist .hv-bill__open .lg-nt > .lg-tag { justify-self: start; justify-content: flex-start; min-width: 0; height: auto; min-height: 0; margin-left: 0; padding: 0; border-radius: 0; background: none; font-size: 13px; font-weight: 500; }
 
 /* Add (E): Left on top, the pad as the mockup draws it, Add in marigold, today's slip and the next card bill under the form */
-html:root[data-skin="mix"] .mx-mini { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--lg-ink); color: var(--lg-bg); }
-html:root[data-skin="mix"] .mx-mini small { font-size: 14px; opacity: 0.85; }
-html:root[data-skin="mix"] .mx-mini .mx-num { font-size: 28px; font-weight: 750; letter-spacing: -0.03em; }
 html:root[data-skin="mix"] .mx-add .hv-amountbig input { font-family: "Bricolage Grotesque", Geist, sans-serif; }
 html:root[data-skin="mix"] .mx-add .hv-keypad .hv-key { height: 48px; border-radius: 14px; background: var(--lg-s2); box-shadow: none; font: 650 22px "Bricolage Grotesque", Geist, sans-serif; color: var(--lg-ink); }
 html:root[data-skin="mix"] .mx-add .hv-keypad .hv-key:active { background: var(--mx-acc); color: var(--mx-on-acc); }
@@ -711,13 +722,65 @@ html:root[data-skin="mix"] details[open] > .mxq-frow .mxq-chev { transform: rota
 html:root[data-skin="mix"] .mxq-fbody { padding: 0 0 12px; }
 html:root[data-skin="mix"] .mxq-fbody > * + * { margin-top: 10px; }
 html:root[data-skin="mix"] .mxq-fbody .mxq-list > li:last-child { border-bottom: 0; }
-/* the bottom sheet (js/mix-sheet.js) */
-html:root[data-skin="mix"] .dialog-backdrop.mxq-back { align-items: flex-end; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--lg-scrim); }
-html:root[data-skin="mix"] .dialog.mxq-sheet { box-sizing: border-box; width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain; margin: 0 auto; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 22px 22px 0 0; background: var(--lg-s1); color: var(--lg-ink); box-shadow: 0 -10px 30px -12px #0003; container-type: inline-size; }
-html:root[data-skin="mix"] .mxq-sheet > * + * { margin-top: 12px; }
-html:root[data-skin="mix"] .mxq-grab { width: 40px; height: 4px; border-radius: 2px; background: var(--mx-rule); margin: 0 auto 4px; }
-html:root[data-skin="mix"] .mxq-shead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-html:root[data-skin="mix"] .mxq-shead b { font-size: 18px; }
+/* a window (9.6, the owner's pick W1 on mockups/9.22-windows): a card floating 10 px off the edges near the bottom, the screen dimmed behind.
+ * The short lists (js/mix-sheet.js), Add (js/haven-sheet.js), a screen in a window (js/window.js) and History's open payment all wear it.
+ * --kb is the height of the phone's keyboard (js/window.js), so a window moves up above it. */
+html:root[data-skin="mix"] { --win-line: color-mix(in srgb, var(--mx-rule) 78%, var(--lg-ink)); --win-max: calc(100dvh - 20px - var(--kb, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); --win-shadow: 0 18px 50px #0008; }
+html:root[data-skin="mix"] .dialog-backdrop.mxq-back { align-items: flex-end; padding: 10px 10px calc(10px + env(safe-area-inset-bottom) + var(--kb, 0px)); backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--lg-scrim); }
+html:root[data-skin="mix"] .dialog.mxq-sheet { box-sizing: border-box; width: 100%; max-width: 560px; max-height: var(--win-max); overflow-y: auto; overscroll-behavior: contain; margin: 0 auto; padding: 4px 14px 14px; border: 1px solid var(--win-line); border-radius: 22px; background: var(--lg-s1); color: var(--lg-ink); box-shadow: var(--win-shadow); container-type: inline-size; }
+html:root[data-skin="mix"] .mxq-sheet > * + * { margin-top: 10px; }
+html:root[data-skin="mix"] .mxq-sheet > .mxq-shead { margin-top: 0; }
+html:root[data-skin="mix"] .mxq-grab { display: none; }
+html:root[data-skin="mix"] .mxq-shead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+html:root[data-skin="mix"] .mxq-shead b { min-width: 0; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+html:root[data-skin="mix"] .mxq-shead b small { display: block; font-size: 13px; font-weight: 400; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mxq-shead > .mxq-lnk { flex: none; }
+/* Add in one (js/haven-sheet.js) */
+html:root[data-skin="mix"] .hv-sheet.hv-sheet { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom) + var(--kb, 0px)); max-width: 560px; max-height: var(--win-max); margin-inline: auto; border: 1px solid var(--win-line); border-radius: 22px; box-shadow: var(--win-shadow); overscroll-behavior: contain; }
+html:root[data-skin="mix"] .hv-sheet.hv-sheet .hv-core { padding: 4px 14px 10px; gap: 6px; }
+html:root[data-skin="mix"] .hv-sheet.hv-sheet .hv-grip { display: none; }
+html:root[data-skin="mix"] .hv-sheet .hv-sheet__head.hv-sheet__head { height: auto; min-height: 44px; }
+html:root[data-skin="mix"] .hv-sheet .hv-sheet__head.hv-sheet__head h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 17px; font-weight: 700; line-height: 1.25; }
+html:root[data-skin="mix"] .hv-sheet__head h2 small { display: block; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .hv-sheet.hv-sheet #hv-close { position: static; width: auto; height: auto; min-height: 44px; background: none; box-shadow: none; color: var(--lg-ink); }
+html:root[data-skin="mix"][data-style] .hv-sheet .hv-addform .hv-amountbig { min-height: 0; padding: 4px 0; }
+html:root[data-skin="mix"][data-style] .hv-sheet .hv-addform .hv-amountbig .val { font-size: 40px; }
+html:root[data-skin="mix"][data-style] .hv-sheet .mx-addx { margin: 0; }
+html:root[data-skin="mix"][data-style] .hv-addrow.hv-addways { display: flex; justify-content: space-between; gap: 4px; }
+html:root[data-skin="mix"] .hv-addways .mxq-lnk { min-width: 44px; padding: 0 4px; font-size: 13px; font-weight: 650; color: var(--mx-acc-ink); }
+/* a whole screen in one (js/window.js): the title and Close stay, the screen scrolls under them; the page behind keeps still */
+html:root[data-skin="mix"].win-open { overflow: hidden; }
+html:root[data-skin="mix"] .win-dim { position: fixed; inset: 0; z-index: 44; background: var(--lg-scrim); }
+html:root[data-skin="mix"] .win { position: fixed; z-index: 45; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom) + var(--kb, 0px)); box-sizing: border-box; display: flex; flex-direction: column; max-width: 560px; max-height: var(--win-max); margin: 0 auto; overflow: hidden; border: 1px solid var(--win-line); border-radius: 22px; background: var(--lg-s1); color: var(--lg-ink); box-shadow: var(--win-shadow); }
+html:root[data-skin="mix"] .win-hd { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 2px 14px 0; }
+html:root[data-skin="mix"] .win-hd b { min-width: 0; font-size: 17px; line-height: 1.25; }
+html:root[data-skin="mix"] .win-in { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; text-wrap: pretty; /* no word alone on a last line */ }
+html:root[data-skin="mix"][data-style][data-style] .win .view-container.view-container { max-width: none; min-height: 0; margin: 0; padding: 0 14px 14px; background: none; }
+html:root[data-skin="mix"] .win .mxq { padding-bottom: 0; } /* a page's room at its foot, not a window's */
+/* one payment open in History: the window is drawn in its row, so the list steps up over the tab bar while it is open */
+html:root[data-skin="mix"]:has(.view-container:not(.win-under) .hist-win) { overflow: hidden; }
+html:root[data-skin="mix"] .view-container:not(.win-under):has(.hist-win) { z-index: 46; }
+html:root[data-skin="mix"][data-style] .hist-win .txn-expanded { padding: 0 14px 14px; }
+/* starts under the name (12 px + the 32 px icon + 10 px, .hist-main) and Undo ends under the amount */
+html:root[data-skin="mix"] .hist-joined { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 8px 0 54px; font-size: 13px; font-weight: 600; text-wrap: balance; color: var(--lg-ok); }
+html:root[data-skin="mix"] .hist-joined .mxq-lnk { flex: none; min-width: 44px; font-size: 13px; color: var(--mx-acc-ink); }
+html:root[data-skin="mix"] .hist-win .hist-joined { padding: 0 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:root[data-skin="mix"] .win-dim:not(:has(+ .still)) { animation: win-dim 180ms ease-out; }
+  html:root[data-skin="mix"] :is(.win:not(.still), .mxq-sheet) { animation: win-up 240ms cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes win-dim { from { opacity: 0; } }
+@keyframes win-up { from { opacity: 0; transform: translateY(28px); } }
+/* one payment's cost and category (js/views/pay-window.js) */
+html:root[data-skin="mix"] .mxq-sheet > .mxw-pay { margin-top: 0; }
+html:root[data-skin="mix"] .mxw-f { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; margin-top: 8px; color: var(--lg-ink2); font-size: 15px; font-weight: 600; }
+html:root[data-skin="mix"] .mxw-bx { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 4px 14px; border: 1px solid var(--mx-rule); border-radius: 14px; background: var(--lg-s2); color: var(--lg-ink); font: 600 15px Geist, sans-serif; text-align: left; box-shadow: none; }
+html:root[data-skin="mix"] .mxw-bx > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root[data-skin="mix"] .mxw-bx.is-empty { color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mxw-bx::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--lg-ink2); border-width: 0 1.8px 1.8px 0; transform: translateY(-2px) rotate(45deg); }
+html:root[data-skin="mix"] .mxw-st { display: flex; align-items: center; min-height: 44px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mxw-ok { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--lg-ok); }
+html:root[data-skin="mix"] .mxw-hist { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin: 6px 0 0; padding: 0; border: 0; background: none; color: var(--mx-acc-ink); font: 650 15px Geist, sans-serif; }
 html:root[data-skin="mix"] .mxq-lnk { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--lg-ink); font: 650 15px Geist, sans-serif; }
 html:root[data-skin="mix"] .mxq-del { color: var(--lg-coral); }
 html:root[data-skin="mix"] .mxq-radio > li { grid-template-columns: minmax(0, 1fr) 24px; cursor: pointer; }
@@ -738,8 +801,7 @@ html:root[data-skin="mix"] .mxr-src .mxr-q { display: block; margin-top: 4px; co
 html:root[data-skin="mix"] .mxr-src[open] .mxr-q { display: none; }
 html:root[data-skin="mix"] .mxr-src > p { margin: 0; padding: 0 12px 10px; color: var(--lg-ink); overflow-wrap: anywhere; white-space: pre-wrap; }
 html:root[data-skin="mix"] .mxr-src[open] .mxq-chev { transform: rotate(135deg); margin-top: -4px; }
-html:root[data-skin="mix"] .is-alert .hv-addways,
-html:root[data-skin="mix"] .is-alert .mx-mini { display: none; }
+html:root[data-skin="mix"][data-style] .is-alert .hv-addrow.hv-addways { display: none; }
 html:root[data-skin="mix"] .mxr-skip { display: flex; justify-content: center; margin-top: 4px; }
 html:root[data-skin="mix"] .mxr-skip .mxq-lnk { font-weight: 600; color: var(--lg-ink2); }
 /* Month in review (9.15 R1): the month and its arrows, one card as the dark top, its list, and Back · dots · Next */
@@ -887,8 +949,6 @@ html:root[data-skin="mix"][data-motion="still"] :is(.mx-wal, .mx-wc, .mx-pf, .mx
 
 /* ---------------------------------------------------------------- Add several, and Bank alerts as one list (9.2: the owner's W1 P1 S1, mockups/9.18-add-several) */
 /* Add's first step: one quiet line under Next to the list */
-html:root[data-skin="mix"] .add-several { display: flex; justify-content: center; align-items: center; width: 100%; margin-top: 2px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-html:root[data-skin="mix"] .add-several[hidden] { display: none; }
 /* the account and the day, once, side by side */
 /* the day box as wide as its date (half the row cut the year at 320); the account takes the rest */
 html:root[data-skin="mix"] .sv-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

@@ -347,8 +347,8 @@ html.hv-sweeping::view-transition-new(root) { z-index: 2; }
 .hv-recdlg__acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .hv-recdlg .quiet { background: transparent; color: var(--hv-ink-2); box-shadow: inset 0 0 0 1px var(--hv-hair); }
 /* The header lets the sky show until the page scrolls under it (dna.css gave it a solid ground, which hid the sky). */
-html:root[data-style] body:has(#view-container.k) .app-header:not(.is-scrolled) { background: none; }
-html:root[data-style] body:has(#view-container.k) .app-header.is-scrolled { background: color-mix(in oklab, var(--hv-paper) 82%, transparent); }
+html:root[data-style] body:has(:is(#view-container, .view-still).k) .app-header:not(.is-scrolled) { background: none; }
+html:root[data-style] body:has(:is(#view-container, .view-still).k) .app-header.is-scrolled { background: color-mix(in oklab, var(--hv-paper) 82%, transparent); }
 
 /* The page itself lets the sky and the night lights show: dna.css gave every screen a solid ground of its own, which cut the sky
  * off at the header on all screens but Settings. The body has the same colour, so nothing else changes. */

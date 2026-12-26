@@ -1,6 +1,6 @@
 import { openDB, getAll, put, onLocalChange, forgetCachedReads, damagedRecords, getSetting, setSetting } from './db.js';
 import { wireExplain } from './explain.js';
-import { havenHeader } from './haven-ui.js';
+import { havenHeader, markWaiting } from './haven-ui.js';
 import { initMotion, stretchMark } from './haven-motion.js';
 import { openAddSheet, closeAddSheet, addSheetOpen } from './haven-sheet.js';
 import { guardApp } from './lock.js';
@@ -9,13 +9,15 @@ import { getSyncConfig, getSyncPassphrase, syncNow } from './sync.js';
 import { CASH_ACCOUNT_ID } from './config.js';
 import { detectTransfers } from './transfers.js';
 import { statementDayFixes } from './account-metrics.js';
-import { forgetOldUndo } from './import-safety.js';
+import { forgetOldUndo, joinCardPairs } from './import-safety.js';
 import { showToast } from './toast.js';
 import { setCustomStyles } from './category-style.js';
 import { APP_VERSION, pokeUpdate, noteUpdate } from './version.js';
 import { freshAtSplash, reloadToNewest, takeAfterUpdate, wireUpdates } from './update.js';
 import { fillIcons, icon } from './icons.js';
-import { redraw, openSections, reopen } from './redraw.js';
+import { redraw, openSections, reopen, scrollOf } from './redraw.js';
+import { WINDOWS, makeWindow, wireKeyboard } from './window.js';
+import { letGoOfGone } from './overlay.js';
 import { isoLocal } from './frequency.js';
 import { keepDataSafe, isInstalled } from './install.js';
 import { renewPassOnce, rememberGoogleAccount } from './drive.js';
@@ -128,6 +130,48 @@ window.addEventListener('resize', () => {
   moveTabMark();
 });
 
+/* Some screens open in a window over the page you are on (js/window.js WINDOWS; 9.6). That page is not taken away: it stays as it is,
+ * dimmed and out of reach, and gives its id up to the screen in the window, so everything that asks for "the screen on show" gets
+ * the one in front. `page` is the page drawn last ({ view, params, scrollY, folds }; the last three as it was left), `win` the open
+ * window ({ ...makeWindow(), under }), or null. */
+let page = null;
+let win = null;
+const container = () => document.getElementById('view-container');
+// The page a window belongs over: the last page in the trail back, else the one on screen, else the window's parent.
+function pageFor(name, fromHistory) {
+  const last = drillBack.findLast((d) => !WINDOWS.has(d.view));
+  return last || (!fromHistory && page) || { view: PARENT[name] || 'summary', params: {}, scrollY: 0 };
+}
+// Takes the window away; the page under it is the screen on show again.
+function dropWindow() {
+  container()?.remove();
+  const { under } = win;
+  win.remove();
+  win = null;
+  under.classList.remove('view-still', 'win-under');
+  under.id = 'view-container';
+}
+/* Close, or a tap beside it: back to the page underneath, however many windows deep, drawn again with what you changed. */
+function closeWindow() {
+  while (drillBack.length && WINDOWS.has(drillBack[drillBack.length - 1].view)) drillBack.pop();
+  if (drillBack[drillBack.length - 1]?.view === page.view) drillBack.pop();
+  return showView(page.view, page.params, true, page.scrollY, page.folds);
+}
+// A window whose screen needs the whole width (a statement's table to check) becomes a page where it stands, and back.
+document.addEventListener('screen-grow', () => {
+  if (!win) return;
+  const main = container();
+  const { under } = win;
+  under.replaceWith(main);
+  win.remove();
+  win = null;
+  page = { view: currentView, params: currentParams, scrollY: 0 };
+  document.getElementById('view-title').textContent = views[currentView].title;
+  havenHeader(currentView, true);
+  window.scrollTo(0, 0);
+});
+document.addEventListener('screen-shrink', () => showView(currentView, currentParams, true));
+
 // fromHistory: shown because of the back button (or on start-up). scrollY: where to put you on it, and folds: the sections that
 // were open when you left it. (Screens do not slide: you change screen by the tab bar only.)
 // A redraw of the screen under the Add sheet (hv-refresh) leaves the sheet open; a save closes it and lands on Summary (hv-added).
@@ -135,6 +179,19 @@ let underSheet = false;
 async function showView(name, params = {}, fromHistory = false, scrollY = 0, folds = null) {
   if (!underSheet) closeAddSheet();
   underSheet = false;
+  const windowed = WINDOWS.has(name);
+  if (windowed && !win) {
+    const want = pageFor(name, fromHistory);
+    if (page?.view !== want.view) {
+      const at = drawing + 1;
+      await showView(want.view, want.params, true, want.scrollY, want.folds);
+      if (at !== drawing) return;
+    } else page = { ...page, params: currentView === page.view ? here() : page.params, scrollY: window.scrollY, folds: foldsNow() };
+  }
+  // The page under a window coming back is only redrawn in place: no arriving, no fade.
+  const back = Boolean(win) && !windowed && fromHistory && name === page.view;
+  if (back) dropWindow();
+  const calm = windowed || back;
   const view = views[name];
   currentView = name;
   currentParams = params;
@@ -145,12 +202,12 @@ async function showView(name, params = {}, fromHistory = false, scrollY = 0, fol
   // pieces - Summary arrives in four - which is the flicker you saw on every
   // tab: blank, part, part, whole.
   const mine = ++drawing;
-  beginArrival();
+  if (!calm) beginArrival();
   const old = document.getElementById('view-container');
   const next = document.createElement('main');
   next.className = 'view-container';
   next.hidden = true;
-  old.after(next);
+  (win && !windowed ? win.under : old).after(next);
   // A screen that is slow to work out shows grey shapes where its figures will be (css "skeleton"):
   // at once when there is nothing on screen yet (the app opening), after 700 ms over a screen that is
   // still there. A quick screen never shows them.
@@ -188,10 +245,37 @@ async function showView(name, params = {}, fromHistory = false, scrollY = 0, fol
     return;
   }
   if (folds) reopen(next, folds);
-  const swap = () => {
-    old.remove();
+  if (windowed) {
+    if (win) old.remove();
+    else {
+      old.removeAttribute('id');
+      old.classList.add('view-still', 'win-under');
+      win = { ...makeWindow({ shut: closeWindow, beside: () => typingInView() || closeWindow() }), under: old };
+      win.box.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented && !OVERLAYS.some((s) => document.querySelector(s)?.contains(e.target))) history.back();
+      });
+    }
     next.id = 'view-container';
     next.hidden = false;
+    win.title(view.title);
+    win.host.append(next);
+    if (!win.box.isConnected) win.open();
+    win.host.scrollTop = scrollY;
+    letGoOfGone();
+    markWaiting(); // a page's header does this as it is drawn; a window has none
+    showSpaceChip();
+    rollFigures(next);
+    fillBars(next);
+    if (!fromHistory && typeof view.module?.arrive === 'function') requestAnimationFrame(() => requestAnimationFrame(() => mine === drawing && view.module.arrive(next, params)));
+    return;
+  }
+  const swap = () => {
+    if (win) dropWindow();
+    container()?.remove();
+    letGoOfGone();
+    next.id = 'view-container';
+    next.hidden = false;
+    page = { view: name, params, scrollY, folds };
     // Coach is reached from Plan, so Plan stays lit while it is open.
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === (name === 'coach' ? 'plan' : name)));
     moveTabMark();
@@ -205,8 +289,17 @@ async function showView(name, params = {}, fromHistory = false, scrollY = 0, fol
   // The browser's own cross-fade between the two screens (5.36): the header and the tab bar stay
   // put (css "view transitions"), only the screen fades. Not when
   // the phone asks for less motion, nor in a browser without it: those swap at once, as before.
+  // Nor from a window: the header and the tab bar keep their own layer while it fades, and would show through the window.
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (typeof document.startViewTransition === 'function' && !reduced && !document.hidden) {
+  if (back) {
+    swap();
+    next.querySelectorAll('.hv-screen.enter').forEach((s) => { s.classList.remove('enter'); s.classList.add('still'); });
+    rollFigures(next);
+    levelWatch(next);
+    return;
+  }
+  if (win) next.classList.add('hv-vt-screen');
+  if (typeof document.startViewTransition === 'function' && !reduced && !document.hidden && !win) {
     try {
       // While the browser cross-fades the two screens the blocks of the new one only rise (css hv-rise3): had they also faded in from nothing
       // the screen would be empty for a few frames between the old one fading out and the new one fading in. The class stays on this screen
@@ -331,7 +424,7 @@ function dismissOverlay() {
 
 // What the screen on show needs to be put back as it is now: how it was opened, plus what it says has changed since (keep()).
 const here = () => ({ ...currentParams, ...views[currentView]?.module?.keep?.() });
-const foldsNow = () => openSections(document.getElementById('view-container'));
+const foldsNow = () => openSections(container());
 
 // A screen opened from inside another remembers the one you leave, so back returns there.
 function openView(view, params = {}) {
@@ -344,13 +437,16 @@ function openView(view, params = {}) {
       drillBack.pop();
       return showView(view, last.params, true, last.scrollY, last.folds);
     }
-    drillBack.push({ view: currentView, params: here(), scrollY: window.scrollY, folds: foldsNow() });
+    drillBack.push({ view: currentView, params: here(), scrollY: scrollOf(container()), folds: foldsNow() });
     if (drillBack.length > 8) drillBack.shift();
   }
   return showView(view, params);
 }
 
 function wireBackButton() {
+  // The app puts you back itself. Left to the browser, Back also brought back the scroll kept with the entry underneath, the top of
+  // the page, so closing a payment by Back threw you to the top of History. It is kept per entry, so it is said before they are made.
+  history.scrollRestoration = 'manual';
   // Reopened on the app's own top entry (a reload, an update): the root marker
   // is already underneath it, so nothing is added.
   if (!(history.state && history.state.kawach === 'top')) {
@@ -391,7 +487,7 @@ function wireBackButton() {
       return;
     }
     // 4. A screen opened by a tap inside another: back to that one, as it was left. Otherwise its parent, or Summary.
-    const from = drillBack.pop() || { view: PARENT[currentView] || 'summary', params: {}, scrollY: 0 };
+    const from = drillBack.pop() || (win && page) || { view: PARENT[currentView] || 'summary', params: {}, scrollY: 0 };
     history.pushState(TOP, '', urlFor(from.view));
     await showView(from.view, from.params, true, from.scrollY, from.folds);
   });
@@ -505,6 +601,7 @@ function wirePull() {
   wirePullRefresh({
     canPull: () =>
       SAFE_TO_REFRESH.has(currentView) &&
+      !document.querySelector('.win') &&
       !typingInView() &&
       !document.documentElement.classList.contains('is-locked') &&
       !document.querySelector('.dialog-backdrop, .lock, #month-sheet, #quick-sheet, #upi-sheet, #chg-sheet, #add-cat-sheet:not([hidden]), #plan-add-sheet, .fs-wrap, .share-month'),
@@ -777,6 +874,8 @@ async function init() {
   const [allAccounts, importBatches] = await Promise.all([getAll('accounts'), getAll('importBatches')]);
   for (const fixed of statementDayFixes(allAccounts, importBatches)) await put('accounts', fixed);
   await forgetOldUndo();
+  // A clean-up that fails must not keep the app shut; it is tried again next time.
+  await joinCardPairs().catch(() => {});
   // NEW (5.18): the short Summary is for people starting out. Someone who
   // already had payments or commitments when it arrived keeps the full one
   // they know, until they choose otherwise in How it looks.
@@ -817,7 +916,8 @@ async function init() {
     if (from === 'sheet' ? !addSheetOpen() : from && currentView !== from) return;
     closeAddSheet();
     drillBack.length = 0;
-    if (currentView === 'summary') showView('summary', here(), true, window.scrollY, foldsNow());
+    if (win && page.view === 'summary') showView('summary', page.params, true, page.scrollY, page.folds);
+    else if (currentView === 'summary') showView('summary', here(), true, window.scrollY, foldsNow());
     else showView('summary');
   });
   wireExplain();
@@ -903,6 +1003,7 @@ async function init() {
 
   wireSync();
   wirePull();
+  wireKeyboard();
   wireHeaderShrink();
 
   // Chrome decides a little after start-up that the app can be installed;

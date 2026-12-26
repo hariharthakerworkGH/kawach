@@ -57,7 +57,7 @@ html:root[data-style] #tabs .nav-btn[data-view="add"].active .nav-icon { color: 
 
 /* ---------------------------------------------------------------- the parts */
 /* small uppercase labels: a section's name, a figure's name */
-:root[data-style] .k .section-head h3, :root[data-style] .lg-sec h2, :root[data-style] #view-container .section-head h3 { font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em;  color: var(--lg-ink3); }
+:root[data-style] .k .section-head h3, :root[data-style] .lg-sec h2, :root[data-style] :is(#view-container, .view-still) .section-head h3 { font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em;  color: var(--lg-ink3); }
 :root[data-style] .lg-card, :root[data-style] .k .totals-card, :root[data-style] .k .tl-card { border-radius: 14px; }
 :root[data-style] .lg-btn { height: 44px; font-weight: 500; font-size: 14px; }
 :root[data-style] .lg-btn.sm { height: 34px; font-size: 13px; }
@@ -163,9 +163,9 @@ html:root[data-style] #tabs .nav-btn[data-view="add"].active .nav-icon { color: 
 :root[data-style] .hv-filter.lg-seg > [data-f]:first-child { margin-left: -10px; }
 :root[data-style] .lg-acclist { margin: 6px 0 0; background: none; box-shadow: none; border-radius: 0; overflow: visible; }
 :root[data-style] .lg-acclist .account-group-sec + .account-group-sec { margin-top: 10px; }
-:root[data-style] #view-container .lg-acclist .account-group-label {  margin: 10px 0 0; padding: 0; font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em;  color: var(--lg-ink3); }
+:root[data-style] :is(#view-container, .view-still) .lg-acclist .account-group-label {  margin: 10px 0 0; padding: 0; font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em;  color: var(--lg-ink3); }
 :root[data-style] .lg-acclist .account-block::before { left: 0; }
-:root[data-style] #view-container .lg-acclist .account-group-label { display: flex; justify-content: space-between; }
+:root[data-style] :is(#view-container, .view-still) .lg-acclist .account-group-label { display: flex; justify-content: space-between; }
 :root[data-style] .lg-acclist .account-row .account-balance.out { color: var(--lg-coral); }
 :root[data-style] .pl-layers button small::before { content: "· "; }
 :root[data-style] .lg-acclist .account-block .k-row.account-row, :root[data-style] .lg-acclist .account-block .account-row { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 0 8px; min-height: 0; }
@@ -181,7 +181,7 @@ html:root[data-style] #tabs .nav-btn[data-view="add"].active .nav-icon { color: 
 :root[data-style] .lg-acclist .account-actions-inline .k-btn { background: transparent; box-shadow: inset 0 0 0 1px var(--lg-line2); }
 
 /* ---------------------------------------------------------------- Plan, History */
-:root[data-style] .pl-top .tl-k, :root[data-style] .plan-sums__head, :root[data-style] #view-container .plan-sums .plan-sums__head { font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em;  color: var(--lg-ink3); }
+:root[data-style] .pl-top .tl-k, :root[data-style] .plan-sums__head, :root[data-style] :is(#view-container, .view-still) .plan-sums .plan-sums__head { font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em;  color: var(--lg-ink3); }
 :root[data-style] .pl-legend em b, :root[data-style] .lg-m b { font-size: 15px; font-weight: 500; }
 :root[data-style] .pl-top .tl-big { font-size: 34px; font-weight: 500; }
 :root[data-style] .pl-top .pl-seg > i { background: var(--lg-c1); }
@@ -257,12 +257,12 @@ html:root[data-style] #tabs .nav-btn[data-view="add"].active .nav-icon { color: 
 
 /* The mockup's small uppercase labels. css/style-haven.css ends every text-transform with `none !important` ("sentence case everywhere", 5.52), which
    had kept all the uppercase rules above dead since 8.0; only the labels the mockup draws in capitals are given it back, so nothing else changes. */
-:root[data-style] .k .section-head h3, :root[data-style] .lg-sec h2, :root[data-style] #view-container .section-head h3,
+:root[data-style] .k .section-head h3, :root[data-style] .lg-sec h2, :root[data-style] :is(#view-container, .view-still) .section-head h3,
 :root[data-style] .lg-hero .lab, :root[data-style] .lg-hero .stats span, :root[data-style] .lg-hold__row small,
-:root[data-style] #view-container .lg-acclist .account-group-label, :root[data-style] .pl-top .tl-k,
-:root[data-style] .plan-sums__head, :root[data-style] #view-container .plan-sums .plan-sums__head,
+:root[data-style] :is(#view-container, .view-still) .lg-acclist .account-group-label, :root[data-style] .pl-top .tl-k,
+:root[data-style] .plan-sums__head, :root[data-style] :is(#view-container, .view-still) .plan-sums .plan-sums__head,
 :root[data-style] .lg-clist .hv-clabel, :root[data-style] .k .hist-month-head, :root[data-style] .ct-top .tl-k,
-:root[data-style] #view-container .lg-acclist .account-group-label > span { text-transform: uppercase !important; } /* the universal `none` is on every element, so a label whose words sit in a child needs the child named */
+:root[data-style] :is(#view-container, .view-still) .lg-acclist .account-group-label > span { text-transform: uppercase !important; } /* the universal `none` is on every element, so a label whose words sit in a child needs the child named */
 
 /* 8.2: the ✕ on the two notices at the top of Plan (mockups/8.2-plan-dismiss). In the corner on the title's line, not a column of its own, so the
    notes keep the whole width and the notice keeps its height (a column took 54 px and wrapped the text at 320). The glyph is 16 px inside a 44 px

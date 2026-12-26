@@ -1,5 +1,13 @@
 import { rollFigures, levelWatch } from './ui.js';
 
+// What scrolls: the page, or for a screen in a window (js/window.js) the window's own box, with the page held still behind it.
+const boxOf = (el) => el?.closest?.('.win-in') || null;
+export const scrollOf = (el) => boxOf(el)?.scrollTop ?? window.scrollY;
+export const scrollToIn = (el, y) => (boxOf(el) || window).scrollTo(0, y);
+const scrollByIn = (el, dy) => (boxOf(el) || window).scrollBy(0, dy);
+// The line a screen's content starts under: the header, or the window's title.
+const topLine = (el) => boxOf(el)?.getBoundingClientRect().top ?? (document.querySelector('header')?.getBoundingClientRect().bottom || 0);
+
 // Redrawing a screen in place: after a tap on "This month", "Mark paid",
 // "Edit" and the like, or when a sync brings in the other device's changes.
 //
@@ -11,7 +19,7 @@ import { rollFigures, levelWatch } from './ui.js';
 // its place; the real one is rebuilt out of sight and swapped in whole, with
 // your scroll position and any section you had opened put back.
 export async function redraw(container, draw) {
-  const y = window.scrollY;
+  const y = scrollOf(container);
   const open = openSections(container);
   const still = container.cloneNode(true);
   // A copy for looking at only: no ids to clash with the real screen's, and
@@ -52,7 +60,7 @@ export async function redraw(container, draw) {
     container.querySelectorAll('.hv-screen.enter').forEach((s) => { s.classList.remove('enter'); s.classList.add('still'); });
     container.hidden = false;
     still.remove();
-    window.scrollTo(0, y);
+    scrollToIn(container, y);
     rollFigures(container);
     levelWatch(container);
   }
@@ -62,21 +70,21 @@ export async function redraw(container, draw) {
 // gone that number is a different place on the page: saving a cost on Plan landed on Renewals (4 Dec 2026).
 export function spotOf(container, selector) {
   const el = [...container.querySelectorAll(selector)].find((e) => e.offsetParent);
-  return el ? { selector, top: el.getBoundingClientRect().top, y: window.scrollY } : null;
+  return el ? { selector, top: el.getBoundingClientRect().top, y: scrollOf(container) } : null;
 }
 
 // Put it back where it was on screen. If it has gone (removed), the screen returns to the scroll it had then.
 export function backTo(container, spot) {
   if (!spot) return;
   const el = [...container.querySelectorAll(spot.selector)].find((e) => e.offsetParent);
-  if (el) window.scrollBy(0, el.getBoundingClientRect().top - spot.top);
-  else window.scrollTo(0, spot.y);
+  if (el) scrollByIn(container, el.getBoundingClientRect().top - spot.top);
+  else scrollToIn(container, spot.y);
 }
 
 // A form just opened: its top goes just under the header, never behind it and never half way down the form.
 export function showStart(el) {
   if (!el) return;
-  const under = () => window.scrollBy(0, el.getBoundingClientRect().top - (document.querySelector('header')?.getBoundingClientRect().bottom || 0) - 8);
+  const under = () => scrollByIn(el, el.getBoundingClientRect().top - topLine(el) - 8);
   under();
   // The header grows smaller as the page scrolls, so it is measured once more after the first move.
   requestAnimationFrame(under);

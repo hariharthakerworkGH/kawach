@@ -7,7 +7,7 @@
 // A choice is one word: '' (the app works it out), 'policies', 'policies:<id>', 'savings', 'goal:<id>' or 'cost:<id>'.
 import { openSheet } from '../mix-sheet.js';
 import { renews, nextRenewal } from '../calendar.js';
-import { isSetAside, commitmentFor } from '../commitments.js';
+import { isSetAside, commitmentFor, NO_COST } from '../commitments.js';
 import { frequencyOf, toMonthly, isoLocal, addDays } from '../frequency.js';
 import { monthlySlice } from '../renewal-moves.js';
 import { policiesWord } from '../put-away.js';
@@ -112,8 +112,9 @@ export function costRows({ commitments, transactions = [], accounts = [], tracke
 }
 
 /* Opens the list for one payment. Resolves with a commitment's id, '' for "App decides", or null when it is closed without a choice.
- *   figures   a promise of computeFreeToSpend(), or null; value: the id chosen now */
-export async function openCostList({ commitments, transactions, accounts, figures = null, value = '', payment = {} }) {
+ *   figures   a promise of computeFreeToSpend(), or null; value: the id chosen now
+ *   none      the second row says "No cost" and gives NO_COST: the small window on Summary shows what a payment counts in, not who chose it */
+export async function openCostList({ commitments, transactions, accounts, figures = null, value = '', payment = {}, none = false }) {
   const f = await Promise.resolve(figures).catch(() => null);
   const today = isoLocal(new Date());
   const rows = costRows({ commitments, transactions, accounts, tracker: f && f.tracker, payment, today });
@@ -135,7 +136,7 @@ export async function openCostList({ commitments, transactions, accounts, figure
   const chosen = now
     ? `<li role="radio" tabindex="0" aria-checked="true" data-v="${esc(now.id)}"><span class="mx-lnm">${esc(now.label)}</span><span class="cl-now"><b class="cs-end mx-num" data-end>${figure(now, true)}</b>${TICK}</span></li>`
     : '';
-  const app = `<li role="radio" tabindex="0" aria-checked="${!now}" data-v=""><span class="mx-lnm">App decides</span>${now ? '' : TICK}</li>`;
+  const app = `<li role="radio" tabindex="0" aria-checked="${!now}" data-v="${none ? NO_COST : ''}"><span class="mx-lnm">${none ? 'No cost' : 'App decides'}</span>${now ? '' : TICK}</li>`;
 
   const others = (g) => rows[g].filter((r) => r !== now);
   const [aside, due, paid, yearly, skipped] = ['aside', 'due', 'paid', 'yearly', 'skipped'].map(others);

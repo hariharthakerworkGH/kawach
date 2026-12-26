@@ -353,6 +353,26 @@ export function commitmentFor(t, commitments, accounts = []) {
   );
 }
 
+/* Your word on what a payment was for, written onto it: a commitment's id, '' (the app works it out) or NO_COST.
+ * NO_COST turns down every commitment the app would otherwise put it under, so "No cost" on screen is what the figures use.
+ * A payment with no category takes the commitment's own; one that has a category keeps it. */
+export const NO_COST = 'none';
+export function tagCost(t, id, commitments, { categories = [], accounts = [] } = {}) {
+  if (id && id !== NO_COST) {
+    t.commitmentId = id;
+    if (t.notCommitmentIds) t.notCommitmentIds = t.notCommitmentIds.filter((x) => x !== id); // overrides an earlier "Not this"
+    const own = commitments.find((c) => c.id === id)?.categoryId;
+    if (own && !t.categoryId && categories.some((c) => c.id === own)) t.categoryId = own;
+    return t;
+  }
+  delete t.commitmentId;
+  delete t.forNextMonth; // "Next month" has to say which commitment
+  for (let c = id === NO_COST && commitmentFor(t, commitments, accounts); c; c = commitmentFor(t, commitments, accounts)) {
+    t.notCommitmentIds = [...(t.notCommitmentIds || []), c.id];
+  }
+  return t;
+}
+
 export function commitmentMatcher(item) {
   const base = wordMatcher(item);
   if (!item.accountId || item.spread || item.once) return base;

@@ -102,12 +102,49 @@ export async function extractPdfText(file, password) {
   return fullText;
 }
 
-function reconstructLines(items) {
+// Stands in front of an amount whose digits the PDF prints as other letters ("MNK.KK"), so a reader knows it is an amount it must
+// work out (js/parsers/secret-digits.js) and never takes it as it is. A private-use character: no statement prints it.
+export const SECRET = '\uE000';
+// Its hidden stand-in follows it, in private-use characters of its own (0 to 9, then the point): the solver can weigh one reading
+// against another with it, and no reader can mistake it for an amount.
+const STAND_IN = 0xe010;
+export const STAND_IN_RE = /[\uE010-\uE01A]+/g;
+const hideFigure = (plain) => plain.replace(/[^\d.]/g, '').replace(/./g, (c) => String.fromCharCode(STAND_IN + (c === '.' ? 10 : Number(c))));
+export const readHidden = (chars) => Number([...chars].map((c) => { const n = c.charCodeAt(0) - STAND_IN; return n === 10 ? '.' : n; }).join(''));
+const LETTERED = /^(?:[A-Z]{1,2},)?(?:[A-Z]{2},)*[A-Z]{1,3}\.[A-Z]{2}$/;
+const PLAIN = /^\d[\d,]*\.\d{2}(\s*CR)?$/i;
+
+/* Some statements draw their text more than once on the same spot, and the copies do not have to agree.
+ *   - The same words twice (a visible layer and a hidden one, or a fake bold): kept once.
+ *   - An amount in plain digits under one in letters: the letters are what the page shows, because their font draws a K as a 0 and so on.
+ *     The plain copy is a hidden stand-in with a DIFFERENT figure, so it is dropped; taking it would save every payment wrong.
+ */
+function onePerSpot(items) {
+  const kept = [];
+  const at = (a, b) => Math.abs(a.x - b.x) < 2.5 && Math.abs(a.y - b.y) < 2;
+  // Two different figures rarely start at the same place (columns end together), so these are compared by how much they cover each other.
+  const covers = (a, b) => Math.abs(a.y - b.y) < 2 && Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.6 * Math.min(a.width, b.width);
+  for (const it of items) {
+    const str = it.str.trim();
+    if (PLAIN.test(str) && items.some((o) => o !== it && LETTERED.test(o.str.trim()) && covers(o, it))) continue;
+    // "`1,234.00" drawn over a separate "`" and "1,234.00".
+    if (/^`./.test(str) && items.some((o) => o !== it && o.str.trim() === str.slice(1).trim() && Math.abs(o.x - it.x) < 10 && Math.abs(o.y - it.y) < 2)) continue;
+    if (str && kept.some((o) => o.str.trim() === str && at(o, it))) continue;
+    const under = LETTERED.test(str) && items.find((o) => o !== it && PLAIN.test(o.str.trim()) && covers(o, it));
+    if (!under) { kept.push(it); continue; }
+    // "Cr" may be written only on the hidden copy: losing it would turn money in into money out.
+    const ownCr = items.some((o) => /^cr$/i.test(o.str.trim()) && Math.abs(o.y - it.y) < 2 && o.x > it.x && o.x - it.x - it.width < 40);
+    kept.push({ ...it, str: SECRET + str + hideFigure(under.str) + (/cr$/i.test(under.str.trim()) && !ownCr ? ' CR' : '') });
+  }
+  return kept;
+}
+
+export function reconstructLines(pdfItems) {
   const Y_TOLERANCE = 2;
   const rows = [];
+  const items = onePerSpot(pdfItems.filter((i) => i.str).map((i) => ({ ...i, x: i.transform[4], y: i.transform[5] })));
 
   for (const item of items) {
-    if (!item.str) continue;
     const x = item.transform[4];
     const y = item.transform[5];
     let row = rows.find((r) => Math.abs(r.y - y) <= Y_TOLERANCE);

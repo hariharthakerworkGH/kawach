@@ -270,6 +270,11 @@ export function cardPosition(account, transactions, importBatches, today, extraP
     spend.set(close, (spend.get(close) || 0) + signed);
     if (t.direction === 'credit') refunds.set(close, (refunds.get(close) || 0) + t.amount);
   };
+  // The same amount, the same way, within three days: the statement's own line for an entry (a guess, so it only ever keeps money out).
+  const onStatement = (batch, t) =>
+    transactions.some(
+      (r) => r.importBatchId === batch.id && r.amount === t.amount && r.direction === t.direction && Math.abs(dateOf(r.date) - dateOf(t.date)) <= 3 * DAY_MS
+    );
   // The same list pasted on two devices before they synced: identical rows
   // from different lists are counted as often as the list with most copies.
   const listRows = new Map();
@@ -283,7 +288,13 @@ export function cardPosition(account, transactions, importBatches, today, extraP
     const close = cycleOf(t);
     if (close < prevClose) continue; // long since billed and paid
     const own = t.importBatchId ? batches.get(t.importBatchId) : null;
-    if (statementOf.has(close) && !(own && !own.provisional)) continue; // that cycle has its statement: entries and alerts were drafts of it
+    if (statementOf.has(close) && !(own && !own.provisional)) {
+      // That cycle has its statement: entries and alerts were drafts of it. Except what was spent in its last days and is not on it: the
+      // bank had not posted it yet, so it is on the NEXT statement, and until then it was owed nowhere at all (26 Dec 2026).
+      const next = closeOf(addDays(close, 1));
+      if (!own && t.date >= addDays(close, -2) && !statementOf.has(next) && !onStatement(statementOf.get(close), t)) add(next, t);
+      continue;
+    }
     if (t.source === 'unbilled') {
       const key = `${close}|${t.date}|${t.amount}|${t.direction}|${t.rawDescription}`;
       const perList = listRows.get(key) || new Map();
@@ -334,14 +345,24 @@ export function cardPosition(account, transactions, importBatches, today, extraP
   let advance = 0;
   // Money paid ahead of a statement belongs to the cycle it was paid in: key it by that cycle's statement day. One paid on the 16th
   // for a cycle that closes on the 25th settles THAT bill; it must never come off the cycle being spent now, or a card shows nothing
-  // spent this cycle because last cycle's part-payment was taken off it.
-  const aheadBy = new Map();
-  const payAhead = (p, amt) => aheadBy.set(closeOf(p.date), (aheadBy.get(closeOf(p.date)) || 0) + amt);
+  // spent this cycle because last cycle's part-payment was taken off it. It is taken off at once, in date order: left for the end, the
+  // next payment was spent on a bill this one had already paid, and the bill after it stayed owed for ever (26 Dec 2026).
+  const payAhead = (p, amt) => {
+    const close = closeOf(p.date);
+    if (close === cycleClose) { advance += amt; return; }
+    const bill = bills.find((b) => b.close === close);
+    if (!bill) return;
+    bill.left = Math.max(0, bill.left - amt);
+    // What the bank took can differ from the bill by a rupee or less (Rs 500.41 paid against Rs 500 billed): paid, not owed.
+    if (bill.left < 100) bill.left = 0;
+  };
+  // A statement's printed total already holds whatever was unpaid before it, so once one is in, the bills before it are owed through it.
+  const carried = (b, day) => bills.some((s) => !s.summed && s.close > b.close && s.close < day);
   for (const p of payments) {
     // Said to be paying ahead (the spending since the last statement, not a bill): it comes off the cycle it was paid in.
     if (p.paysCurrent) { payAhead(p, p.amount); continue; }
     let amount = p.amount;
-    const eligible = bills.filter((b) => b.known && b.close < p.date);
+    const eligible = bills.filter((b) => b.known && b.close < p.date && !carried(b, p.date));
     // A bill marked paid is settled: a payment after its due date that was not said to be for it is new money, never swallowed
     // by that bill (which left a card payment made after the bill was marked paid changing nothing).
     const payable = eligible.filter((b) => !(b.markedPaid && p.date > b.paidBy && !p.paysStatement && !p.paysBill));
@@ -358,18 +379,7 @@ export function cardPosition(account, transactions, importBatches, today, extraP
     const inStatement = Boolean(ownBill && ownBill.fromStatement && !ownBill.summed);
     if (amount > 0 && eligible.length && !inStatement) payAhead(p, amount);
   }
-  for (const [close, amt] of aheadBy) {
-    if (close === cycleClose) {
-      advance += amt;
-      continue;
-    }
-    const bill = bills.find((b) => b.close === close);
-    if (!bill) continue;
-    bill.left = Math.max(0, bill.left - amt);
-    // What the bank took can differ from the bill by a rupee or less (Rs 500.41 paid against Rs 500 billed): paid, not owed.
-    if (bill.left < 100) bill.left = 0;
-  }
-  for (const b of bills) if (b.markedPaid) b.left = 0;
+  for (const b of bills) if (b.markedPaid || carried(b, addDays(today, 1))) b.left = 0;
 
   const unpaid = bills.filter((b) => b.fromStatement).reduce((s, b) => s + b.left, 0);
   const billedNotImported = bills.filter((b) => !b.fromStatement).reduce((s, b) => s + b.left, 0);

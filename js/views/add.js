@@ -1351,7 +1351,8 @@ function havenArrangeAdd(container) {
   // Other ways in than typing: a bank message, a statement, a cash spend (the same three as before on Summary).
   const ways = document.createElement('div');
   ways.className = 'hv-addrow hv-addways';
-  ways.innerHTML = `<button type="button" class="lg-btn sm s" data-hv-go="inbox" id="add-paste-sms">${icon('inbox')} Paste SMS</button><button type="button" class="lg-btn sm s" data-hv-go="import">${icon('download')} Import</button><button type="button" class="lg-btn sm s" id="add-cash-way">${icon('cash')} Cash spend</button>`;
+  // 9.6 W1 (mockups/9.22-windows): one row of words under Next; "Several" is the list for several spends (js/views/several.js).
+  ways.innerHTML = '<button type="button" class="mxq-lnk" data-hv-go="inbox" id="add-paste-sms">Paste SMS</button><button type="button" class="mxq-lnk" data-hv-go="import">Import</button><button type="button" class="mxq-lnk" id="add-cash-way">Cash</button><button type="button" class="mxq-lnk" id="add-several" aria-label="Add several as a list">Several</button>';
   ways.querySelector('#add-cash-way').addEventListener('click', () => {
     const select = container.querySelector('#add-account');
     select.value = CASH_ACCOUNT_ID;
@@ -1374,13 +1375,7 @@ function havenArrangeAdd(container) {
   next.id = 'hv-next';
   next.className = 'hv-btn full lg-save lg-next';
   next.innerHTML = '<span class="lbl"><span class="go">Next</span></span>';
-  // 9.2 W1 (mockups/9.18-add-several): one quiet line under Next to the list for several spends (js/views/several.js)
-  const several = document.createElement('button');
-  several.type = 'button';
-  several.id = 'add-several';
-  several.className = 'mxq-lnk add-several';
-  several.textContent = 'Several to add? Add them as a list';
-  one.append(ways, toggle, wrap.closest('.amount-field') || wrap, pad, next, several);
+  one.append(toggle, wrap.closest('.amount-field') || wrap, pad, next, ways);
   const two = document.createElement('div');
   two.className = 'hv-addstep hv-addstep2 hv-stack';
   two.dataset.step = '2';

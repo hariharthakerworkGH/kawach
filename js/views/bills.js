@@ -24,12 +24,12 @@ const rupeesText = (paise) => (paise ? (paise / 100).toFixed(2).replace(/\.00$/,
 /* The owner's O1 on page 9.13: what is still to pay in the dark top with the next one, each bill a row with Paid beside it
  * (the same question as the form's Mark as paid), then Add a bill. A row opens its form, as before. */
 function mixList(open, paid, today) {
-  const add = '<button type="button" class="mx-step mxq-fill mxq-wide" id="bill-add">Add a bill</button><p class="mxq-sm">A fee, a repair, a trip balance: anything due once.</p>';
+  const add = '<button type="button" class="mx-step mxq-fill mxq-wide" id="bill-add">Add a bill</button>';
   const row = (r, done) => {
     const s = billState(r, today);
     return `<li class="bill-row${done ? ' done' : ''}" role="button" tabindex="0" data-id="${r.id}"><span class="mx-lnm">${escapeHtml(r.label)}<small${s.tone === 'bad' || s.tone === 'warn' ? ' class="mxq-warn"' : ''}>${escapeHtml(s.text)}</small></span><span class="mx-num">${formatRupees(r.amount)}</span>${done ? '<span></span>' : `<button type="button" class="mx-paid" data-paid="${r.id}" aria-label="Mark ${escapeAttr(r.label)} as paid">Paid</button>`}</li>`;
   };
-  if (!open.length && !paid.length) return `<div class="mxq bills-mx"><p class="mxq-sm">A school fee, a repair, a trip balance, a supplier's invoice: add it with its date. It is held out of Left to spend in its month, and you are reminded before.</p>${add}</div>`;
+  if (!open.length && !paid.length) return `<div class="mxq bills-mx"><p class="mxq-sm">A fee, a repair, a trip balance: anything due once. It is held out of Left to spend in its month, and you are reminded before.</p>${add}</div>`;
   const owed = open.reduce((t, r) => t + r.amount, 0);
   return `<div class="mxq bills-mx">
     ${open.length ? `<div class="mx-hero"><small>${open.length} ${open.length === 1 ? 'bill' : 'bills'} to pay</small><span class="mx-hf mx-num">${formatRupees(owed)}</span><p>Next: ${escapeHtml(open[0].label)}, ${formatDateNice(open[0].once.dueOn)}</p></div>

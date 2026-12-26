@@ -55,12 +55,19 @@ export function holdFocus(box, { initial = null } = {}) {
   document.addEventListener('keydown', onKey, true);
   const start = typeof initial === 'string' ? box.querySelector(initial) : initial;
   (start || focusables(box)[0] || box).focus?.({ preventScroll: true });
-  let done = false;
-  return () => {
-    if (done) return;
-    done = true;
+  const release = () => {
+    if (!holds.delete(hold)) return;
     document.removeEventListener('keydown', onKey, true);
     for (const el of made) el.removeAttribute('inert');
     if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
   };
+  const hold = { box, release };
+  holds.add(hold);
+  return release;
+}
+
+// A box that went with its screen (js/app.js showView) never closed itself: what it made inert is let go all the same.
+const holds = new Set();
+export function letGoOfGone() {
+  for (const { box, release } of [...holds]) if (!box.isConnected) release();
 }

@@ -346,10 +346,17 @@ function findParty(raw) {
   return clock && !NOT_A_PARTY.test(clock[1]) ? clock[1] : null;
 }
 
+// A bank can write the clock straight after the date ("2026-05-06:09:41:20"). The clock is then what follows the date: taking the first
+// two pairs with a colon read it as "06:09", the day and the hour, so two equal payments inside one hour looked like one message and
+// the second was dropped (26 Dec 2026).
 function findTime(raw) {
-  const m = raw.match(/\b(\d{2}:\d{2})(?::\d{2})?\b/);
+  const clock = String.raw`((?:[01]\d|2[0-3]):[0-5]\d)(?!\d)`;
+  const m =
+    raw.match(new RegExp(String.raw`\b\d{1,4}[-/](?:\d{1,2}|[A-Za-z]{3})[-/]\d{2,4}[:T ]\s*` + clock)) || raw.match(new RegExp(String.raw`\b` + clock));
   return m ? m[1] : null;
 }
+// What the line above used to save for such a message: messages saved before the fix still carry it.
+const oldClock = (p) => (p.date && p.time ? `${p.date.slice(8, 10)}:${p.time.slice(0, 2)}` : null);
 
 // The four digits that name a card or account in an alert.
 //
@@ -493,6 +500,10 @@ export function findExisting(p, accountId, transactions) {
   const sameAlert = transactions.find((t) => t.alertKey === key);
   // With no time, reference or balance in it, a message cannot say it is "this exact alert": two alike payments read the same, so it asks.
   if (sameAlert) return { kind: p.time || p.ref || p.balanceAfter != null ? 'same-alert' : 'likely', transaction: sameAlert };
+  // Saved before the clock was read right: that key only knows the hour, so it asks.
+  const oldKey = oldClock(p) && alertFingerprint({ ...p, time: oldClock(p) });
+  const sameHour = oldKey && transactions.find((t) => t.alertKey === oldKey);
+  if (sameHour) return { kind: 'likely', transaction: sameHour };
   if (!accountId) return null;
 
   const onAccount = transactions.filter((t) => t.accountId === accountId && t.direction === p.direction && t.amount === p.amount);

@@ -20,7 +20,7 @@ import { isSplit, categorySlices, needsCategory, splitTotal } from '../splits.js
 import { showToast } from '../toast.js';
 import { askConfirm } from '../dialog.js';
 import { dragToClose } from '../sheet-drag.js';
-import { isLiveCommitment, salaryDayPayments, aheadPayments, commitmentFor } from '../commitments.js';
+import { isLiveCommitment, salaryDayPayments, aheadPayments, commitmentFor, tagCost } from '../commitments.js';
 import { markOf } from '../marker.js';
 import { commitmentField, cardPaymentField, isMonthEnd } from './add.js';
 import { looksLikeCardPayment, cashSide, spendMoves, moveWord } from '../transfers.js';
@@ -30,8 +30,9 @@ import { icon } from '../icons.js';
 import { categoriesFor, activeSpace, accountInSpace, isBusinessAccount, isVariableIncome, moveToAccount } from '../business.js';
 import { sortCommitments, sortCategories, usageCounts, az } from '../list-order.js';
 import { tidyFlags } from '../reimbursable.js';
+import { undoJoin } from '../import-safety.js';
 import { inOutBars, cashRiver } from '../charts.js';
-import { escapeHtml, escapeAttr, emptyState, monthSwap, unfold, foldAway, takeFresh, washRow, slidingPill } from '../ui.js';
+import { escapeHtml, escapeAttr, emptyState, monthSwap, foldAway, takeFresh, washRow, slidingPill } from '../ui.js';
 import { putWord } from '../put-away.js';
 import { setMove, clearMove, followHalf, removeWithHalf, otherEnd, debitHalf, otherHalfOf, isWrittenHalf } from '../move-money.js';
 import { moveContext, mountMove, NOWHERE } from './move-fields.js';
@@ -88,11 +89,12 @@ export function keep() {
 export function onBack() {
   if (!shownIn || !shownIn.isConnected) return false;
   if (expanded && expanded === openedFor && !splitDraft && !selecting) return false;
+  // As Close does: only the payment's own row is drawn again, not the whole list.
   if (expanded || splitDraft) {
-    expanded = null;
-    splitDraft = null;
-    moveDraft = null;
-  } else if (selecting) {
+    shutOpen(shownIn);
+    return true;
+  }
+  if (selecting) {
     selecting = false;
     selected.clear();
   } else {
@@ -815,6 +817,7 @@ function renderList(container) {
   container.querySelectorAll('.hist-row.open .direction-toggle').forEach(slidingPill);
   wireMove(container);
   wireCost(container);
+  holdOpen(container);
   // A payment just saved: shown in place with a soft wash, once.
   const fresh = takeFresh();
   if (fresh) {
@@ -1231,6 +1234,7 @@ function swapRows(container, ...ids) {
   }
   wireMove(container);
   wireCost(container);
+  holdOpen(container);
 }
 
 function groupBy(rows, keyOf) {
@@ -1276,9 +1280,42 @@ function rowTemplate(t) {
           <span class="txn-amount ${tone}">${sign}${formatRupees(t.amount)}</span>
         </button>
       </div>
-      ${isOpen ? expandedTemplate(t) : ''}
+      ${!selecting && !isOpen && t.joined && t.joined.at >= weekAgo() ? joinedLine(t) : ''}
+      ${isOpen ? `<div class="win-dim" data-keep-live></div><section class="win hist-win${held.id === t.id ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="Edit a payment"><div class="win-hd"><b>Edit a payment</b><button type="button" class="mxq-lnk win-shut">Close</button></div><div class="win-in">${t.joined ? joinedLine(t) : ''}${expandedTemplate(t)}</div></section>` : ''}
     </div>
   `;
+}
+
+// A card payment the app joined with your entry by itself (cardTwin, js/reconciliation.js). On the list for a week, then only in the
+// opened payment.
+const weekAgo = () => isoLocal(new Date(Date.now() - 7 * 864e5));
+const joinedLine = (t) =>
+  `<div class="hist-joined"><span>Joined with your entry of ${formatDateNice(t.joined.entry.date)}</span><button type="button" class="mxq-lnk hist-unjoin">Undo</button></div>`;
+
+/* The open payment is a window over the list (9.6, the look of js/window.js), drawn inside its own row so that everything that
+ * looks for the row's fields finds them. Called after every drawing: focus stays in it, and it stays scrolled where it was. */
+let held = { id: null, top: 0, release: () => {} };
+function holdOpen(container) {
+  const box = container.querySelector('.hist-win');
+  const was = held;
+  was.release();
+  held = { id: box ? expanded : null, top: 0, release: () => {} };
+  if (!box) {
+    if (was.id && !selecting) container.querySelector(`.hist-row[data-id="${CSS.escape(was.id)}"] .hist-main`)?.focus({ preventScroll: true });
+    return;
+  }
+  const mine = held;
+  const pane = box.querySelector('.win-in');
+  if (was.id === mine.id) pane.scrollTop = mine.top = was.top;
+  pane.addEventListener('scroll', () => { mine.top = pane.scrollTop; }, { passive: true });
+  mine.release = holdFocus(box, { initial: '.win-shut' });
+}
+function shutOpen(container) {
+  const was = expanded;
+  expanded = null;
+  splitDraft = null;
+  moveDraft = null;
+  swapRows(container, was);
 }
 
 // The small line under a payment's name. Pulled out of rowTemplate so the Edit
@@ -1821,22 +1858,9 @@ async function handleChange(e, container) {
 
   if (field === 'commitmentId') {
     const commitmentId = e.target.value || null;
-    if (commitmentId) {
-      t.commitmentId = commitmentId;
-      // Picking it overrides an earlier "Not this" for the same commitment.
-      if (t.notCommitmentIds) t.notCommitmentIds = t.notCommitmentIds.filter((id) => id !== commitmentId);
-      // A payment with no category takes the commitment's own; one that already has a category keeps it (it may be the person's).
-      const own = cache.commitments.find((c) => c.id === commitmentId)?.categoryId;
-      if (own && !t.categoryId && cache.categories.some((c) => c.id === own)) {
-        t.categoryId = own;
-        const pick = rowEl.querySelector('select[data-field="categoryId"]');
-        if (pick) pick.value = own;
-      }
-    } else {
-      delete t.commitmentId;
-      // "Next month" has to say which commitment; without one it goes.
-      delete t.forNextMonth;
-    }
+    tagCost(t, commitmentId || '', cache.commitments, { categories: cache.categories, accounts: cache.accounts });
+    const pick = rowEl.querySelector('select[data-field="categoryId"]');
+    if (pick && t.categoryId) pick.value = t.categoryId;
     await save(t);
     refreshRowLines(rowEl, t);
     // The next-month box follows the choice, in place.
@@ -2078,9 +2102,6 @@ function openQuick(id, container) {
     expanded = t.id;
     splitDraft = null;
     swapRows(container, was, t.id);
-    const open = container.querySelector(`.hist-row[data-id="${t.id}"]`);
-    open?.scrollIntoView({ block: 'center' });
-    unfold(open?.querySelector('.txn-expanded'));
   });
   on('.q-delete', async () => {
     if (await deletePayment(t, container)) close();
@@ -2106,9 +2127,23 @@ async function handleClick(e, container) {
     splitDraft = null;
     moveDraft = null;
     swapRows(container, was, expanded);
-    if (expanded) unfold(container.querySelector(`.hist-row[data-id="${t.id}"] .txn-expanded`));
     return;
   }
+
+  if (e.target.closest('.hist-unjoin')) {
+    await inflight;
+    await undoJoin(t);
+    await reread();
+    expanded = null;
+    splitDraft = null;
+    moveDraft = null;
+    renderList(container);
+    showToast('Two payments again');
+    return;
+  }
+  if (e.target.closest('.win-shut')) return void shutOpen(container);
+  // Beside the window: closes it, unless a split or a move is half said.
+  if (e.target.closest('.win-dim')) return void ((splitDraft || moveDraft) ? 0 : shutOpen(container));
 
   if (e.target.closest('.hist-save')) {
     // A field still being typed in is taken first (blurring fires its change), then everything in flight is waited for.

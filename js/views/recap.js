@@ -21,6 +21,13 @@ import { openShareSheet } from '../share-month.js';
 let monthOffset = 0; // 0 = latest month with activity, 1 = the month before it
 let cardIndex = 0;
 
+/* A card purchase after the statement day belongs to next month, so in the last days of a month the newest month in the list has not
+ * begun: the review opened on it while Summary showed the month before. A month is reviewed once its first day has come. */
+export function begunMonths(all, now = new Date()) {
+  const begun = all.filter((m) => m <= monthKeyOf(now));
+  return begun.length ? begun : all;
+}
+
 export async function render(container, params = {}) {
   if (params.reset !== false) {
     monthOffset = 0;
@@ -45,7 +52,7 @@ export async function render(container, params = {}) {
     // card can say so, and the two screens read the same.
     .map((t) => ({ ...t, month: spendingMonthOf(t, byId.get(t.accountId), cycleAware), cardRefund: isCardRefund(t, byId.get(t.accountId), cancelled) }));
 
-  const months = [...new Set(spendable.map((t) => t.month))].sort().reverse();
+  const months = begunMonths([...new Set(spendable.map((t) => t.month))].sort().reverse());
   if (months.length === 0) {
     container.innerHTML = emptyState({
       what: 'Nothing to look back on yet.',

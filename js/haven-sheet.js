@@ -2,7 +2,6 @@
  * the one you are on (as the prototype's "Add a payment"); the form inside is the app's own Add (js/views/add.js),
  * laid out amount first with a keypad. Dismiss: the close button, the scrim, Escape, or drag the grip down. After a save
  * the sheet closes by itself. */
-import { icon } from './icons.js';
 import { holdFocus } from './overlay.js';
 
 let isOpen = false;
@@ -20,13 +19,14 @@ export async function openAddSheet(params = {}) {
   const scrim = document.createElement('div');
   scrim.className = 'hv-scrim';
   scrim.style.position = 'fixed';
+  scrim.dataset.keepLive = ''; // or a tap on it falls through (js/overlay.js)
   const sheet = document.createElement('div');
   sheet.className = 'hv-sheet';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-label', 'Add a payment');
   sheet.innerHTML = `<div class="hv-shell"><div class="hv-core"><span class="hv-grip" id="hv-grip" aria-hidden="true"></span>
-    <div class="hv-sheet__head" id="hv-sheet-head"><h2>Add a payment</h2><button type="button" class="hv-round" id="hv-close" aria-label="Close"><span style="display:grid;transform:rotate(45deg)">${icon('add')}</span></button></div>
+    <div class="hv-sheet__head" id="hv-sheet-head"><h2>Add<small><span class="mx-lf">&nbsp;</span> left to spend</small></h2><button type="button" class="mxq-lnk" id="hv-close">Close</button></div>
     <div id="hv-add-body"></div></div></div>`;
   document.body.append(scrim, sheet);
   const body = sheet.querySelector('#hv-add-body');
