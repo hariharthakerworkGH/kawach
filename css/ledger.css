@@ -539,31 +539,6 @@ html:root[data-style] #tabs .nav-ind.is-ready { transition: transform 280ms cubi
 :root[data-style] .app-header #hist-month > button:disabled { opacity: 0.3; }
 :root[data-style] .app-header #hist-month > button .icon { width: 18px; height: 18px; }
 
-:root[data-style] .lg-ringcard { margin: 10px 0 0; padding: 12px 14px; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: center; line-height: 1.3; }
-:root[data-style] .lg-ringcard[hidden] { display: none; }
-:root[data-style] .lg-ringcard .hv-ring__wrap { position: relative; width: 104px; height: 104px; }
-:root[data-style] .lg-ringcard .hv-ring__svg { display: block; width: 104px; height: 104px; transform: none; }
-:root[data-style] .lg-ringcard .hv-ring__arc { stroke-width: 12; }
-:root[data-style] .lg-ringcard .hv-ring__arc.on { stroke-width: 14; }
-:root[data-style] .lg-ringcard .hv-ring__arc { cursor: pointer; transition: opacity 200ms; }
-:root[data-style] .lg-ringcard .hv-ring__arc.dim { opacity: 0.3; }
-:root[data-style] .lg-ringcard .hv-ring__mid { position: absolute; inset: 0; padding: 0; display: grid; place-content: center; text-align: center; gap: 0; pointer-events: none; }
-:root[data-style] .lg-ringcard .hv-ring__mid b { font-size: 16px;  color: var(--lg-ink); letter-spacing: -0.01em; }
-:root[data-style] .lg-ringcard .hv-ring__mid span { max-width: 62px; margin: 0 auto; font-size: 11px; line-height: 1.15; color: var(--lg-ink2); overflow-wrap: anywhere; }
-:root[data-style] .lg-legend { display: grid; gap: 0; font-size: 13px; min-width: 0; }
-:root[data-style] .lg-legend .hv-ring__badge { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; font: inherit;  color: var(--lg-ink2); cursor: pointer; transition: opacity 200ms; }
-/* The row is 30px tall to read; the finger still gets 44px (7px of invisible reach above and below, shared with the next row). */
-:root[data-style] .lg-legend .hv-ring__badge::after { content: ""; position: absolute; inset: -7px -4px; }
-:root[data-style] .lg-legend .hv-ring__badge > i { width: 8px; height: 8px; border-radius: 3px; flex: none; }
-:root[data-style] .lg-legend .hv-ring__badge > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-:root[data-style] .lg-legend .hv-ring__badge > b {  color: var(--lg-ink); }
-:root[data-style] .lg-legend .hv-ring__badge.dim { opacity: 0.4; }
-:root[data-style] .lg-legend .hv-ring__badge.on > span { color: var(--lg-ink); }
-:root[data-style] .lg-legend .hv-ring__badge.on { transform: none; }
-:root[data-style] .lg-lin { display: flex; justify-content: space-between; border-top: 1px solid var(--lg-line); padding-top: 6px; }
-:root[data-style] .lg-lin span { color: var(--lg-ink2); }
-:root[data-style] .lg-lin b { color: var(--lg-ok); font-weight: 650; }
-
 :root[data-style] .k .hist-top { display: flex; gap: 8px; margin: 10px 0 0; align-items: center; }
 :root[data-style] .lg-search { position: relative; flex: 1; min-width: 0;  display: flex; align-items: center; gap: 8px; padding: 0 12px;  background: var(--lg-s1);  color: var(--lg-ink3); }
 :root[data-style] .lg-search .icon { width: 18px; height: 18px; flex: none; }
@@ -607,16 +582,11 @@ html:root[data-style] #tabs .nav-ind.is-ready { transition: transform 280ms cubi
 /* A purchase and the refund that undid it: a "Refunded" or "Refund" tag under the name says so (js/views/transactions.js); the icon is
    fainter and the amount quieter. The words are never faded: that fell to 2.5 to 1. */
 :root[data-style] .hist-row.is-cancelled .txn-amount, :root[data-style] .hist-row.is-cancelled .txn-amount.in { color: var(--lg-ink2); }
-:root[data-style] .hist-row.is-cancelled .lg-ico { opacity: .5; }
-:root[data-style] .hist-row .lg-ico { width: 28px; height: 28px; }
 :root[data-style] .hist-row.open { background: var(--lg-s2); }
 :root[data-style] .hist-row.open .hist-sub { white-space: normal; }
 :root[data-style] .hist-row .hist-text { flex-direction: row; }
-/* 30px for a name on one line, taller when a long one wraps (7.16: "Cash withdrawal", an EMI's name): a fixed 30px let a wrapped name run into the row below. */
-:root[data-style] .lg-legend .hv-ring__badge { min-height: 30px; height: auto; }
 :root[data-style] .app-header #hist-month > button { min-width: 0; }
 :root[data-style] .hv-histfold > summary { display: none; }
-:root[data-style] .lg-ringcard { margin-top: 3px; }
 
 /* ================================================================ the + sheet ============================================================== */
 :root[data-style] .hv-scrim { background: var(--lg-scrim); }
@@ -684,12 +654,6 @@ html:root[data-style] #tabs .nav-ind.is-ready { transition: transform 280ms cubi
 :root[data-style] .hist-row .hist-text { flex-wrap: wrap; row-gap: 0; }
 :root[data-style] .hist-row .hist-name { white-space: normal; overflow-wrap: anywhere; }
 :root[data-style] .hist-row .hist-sub { flex: 1 1 auto; white-space: normal; overflow: visible; text-overflow: clip; }
-/* 7.15: the commitment a payment counts towards, on its own line under the account; no line = ordinary spending (js/views/transactions.js towardsHtml). */
-:root[data-style] .hist-row .hist-towards-slot { flex: 0 0 100%; min-width: 0; }
-:root[data-style] .hist-row .hist-towards-slot:empty { display: none; }
-:root[data-style] .hist-row .hist-towards { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--lg-tide, var(--lg-ink2)); }
-:root[data-style] .hist-row .hist-towards svg { flex: none; width: 14px; height: 14px; }
-:root[data-style] .hist-row .hist-towards-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-style] .lg-row .nm .m, :root[data-style] .lg-acclist .account-row .k-row__meta { white-space: normal; overflow: visible; text-overflow: clip; }
 :root[data-style] .k .attention-row .muted-note, :root[data-style] .k .attention-row small { color: var(--lg-ink2); }
 /* the button beside a sort control that turns the list round: an arrow down for the order as chosen, up when it is reversed */

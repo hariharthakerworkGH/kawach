@@ -306,7 +306,7 @@ html:root[data-skin="mix"] .mx-wstk { min-height: 44px; padding: 0 8px; border: 
 /* The bar or the flower sits at the top of Plan with the month's three figures (paid, to pay, kept aside); the tabs and the costs stay. */
 html:root[data-skin="mix"] .mx-plan, html:root[data-skin="mix"] .mx-hist { --e: cubic-bezier(.16, 1, .3, 1); container-type: inline-size; color: var(--lg-ink); margin-bottom: 16px; }
 html:root[data-skin="mix"] [data-view][hidden] { display: none; }
-/* the title line, with the switch the phone keeps (Bar | Flower, Calendar | Bars) */
+/* the title line, with the switch the phone keeps (Bar | Flower) */
 html:root[data-skin="mix"] .mx-ptl { margin: 0 0 4px; display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--lg-ink2); }
 html:root[data-skin="mix"] .mx-vsw { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px; border-radius: 22px; background: var(--lg-s2); letter-spacing: 0; text-transform: none; }
 html:root[data-skin="mix"] .mx-vsw button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: none; color: var(--lg-ink); font: 600 14px Geist, sans-serif; }
@@ -361,48 +361,115 @@ html:root[data-skin="mix"] .mx-cen { fill: var(--lg-bg); }
 html:root[data-skin="mix"] .mx-flw2 .mx-cf { font: 750 22px "Bricolage Grotesque", Geist, sans-serif; fill: var(--lg-ink); }
 html:root[data-skin="mix"] .mx-flw2 .mx-cs { font: 500 11px Geist, sans-serif; fill: var(--lg-ink2); }
 
-/* ---------------------------------------------------------------- History (mockup D, then 9.4's H1 and H2) */
+/* ---------------------------------------------------------------- History (page 9.24) */
+html:root[data-skin="mix"][data-colour="haven-day"] { --mxh-br: #6b76ad; --mxh-fu: #e6dcc8; --mxh-pill: #fffaf0; --mxh-t1: #efe5d3; --mxh-t2: #e3e2ea; --mxh-t3: #c3c7e0; --mxh-t4: #3f4d8f; --mxh-on4: #fffaf0; }
+html:root[data-skin="mix"][data-colour="haven-night"] { --mxh-br: #7884c4; --mxh-fu: #232e62; --mxh-pill: #1c1c1e; --mxh-t1: #1d2756; --mxh-t2: #2b3670; --mxh-t3: #414e92; --mxh-t4: #aab4ea; --mxh-on4: #121a3d; }
+html:root[data-skin="mix"] .mx-hist { margin: -6px 0 0; }
+html:root[data-skin="mix"] .k :is(#hist-salary, #upi-card):empty { display: none; }
+html:root[data-skin="mix"] .mx-hist button { border: 0; margin: 0; background: none; color: inherit; }
 /* a space kept while the month's figures are read, so the list under it does not jump */
-html:root[data-skin="mix"] .mx-hist[aria-busy] { min-height: 420px; }
-html:root[data-skin="mix"] .mx-hhd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-html:root[data-skin="mix"] .mx-hhd > b { font-size: 18px; }
-html:root[data-skin="mix"] .mx-hl1 { margin: 0; font-size: 15px; line-height: 1.35; }
-html:root[data-skin="mix"] .mx-hl1 .mx-num { font-size: 16px; font-weight: 700; }
-html:root[data-skin="mix"] .mx-hl2 { margin: 2px 0 8px; font-size: 13px; line-height: 1.4; color: var(--lg-ink2); }
-html:root[data-skin="mix"] .mx-hl2 .mx-num { font-weight: 650; }
-html:root[data-skin="mix"] .mx-hist .hot { color: var(--lg-coral); }
-/* H1: the calendar */
+html:root[data-skin="mix"] .mx-hist[aria-busy] { min-height: var(--mxh-h, 200px); }
+html:root[data-skin="mix"] .mxh-1 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; margin: 0; white-space: nowrap; line-height: 1.25; }
+html:root[data-skin="mix"] .mxh-1 .big { font: 700 28px/1.1 "Bricolage Grotesque", Geist, sans-serif; letter-spacing: -.01em; }
+html:root[data-skin="mix"] .mxh-1 small, html:root[data-skin="mix"] .mxh-1 .left { font: 450 15px/1.25 Geist, sans-serif; letter-spacing: 0; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mxh-1 .left b { font-weight: 650; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mxh-1 .left.over, html:root[data-skin="mix"] .mxh-1 .left.over b { color: var(--lg-coral); }
+html:root[data-skin="mix"] .mxh-2 { display: flex; justify-content: space-between; align-items: center; }
+html:root[data-skin="mix"] .mxh-sw { position: relative; display: flex; margin-left: -3px; padding: 0 3px; }
+html:root[data-skin="mix"] .mxh-sw::before { content: ""; position: absolute; inset: 4px 0; border-radius: 18px; background: var(--lg-s2); }
+html:root[data-skin="mix"] .mxh-sw button { position: relative; height: 44px; padding: 0; color: var(--lg-ink2); font: 600 14px Geist, sans-serif; }
+html:root[data-skin="mix"] .mxh-sw button span { display: grid; place-items: center; height: 30px; padding: 0 13px; border-radius: 15px; }
+html:root[data-skin="mix"] .mxh-sw button[aria-pressed="true"] span { background: var(--lg-ink); color: var(--mxh-pill); }
+html:root[data-skin="mix"] .mx-hist .mxh-fold { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; padding: 0; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mxh-fold svg { width: 20px; height: 20px; stroke-width: 1.75; }
+html:root[data-skin="mix"] .mxh-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* where it went */
+html:root[data-skin="mix"] .mxh-split { display: flex; gap: 2px; height: 8px; margin: 4px 0 2px; border-radius: 4px; overflow: hidden; }
+html:root[data-skin="mix"] .mxh-split i { min-width: 3px; background: var(--mxh-br); }
+html:root[data-skin="mix"] .mxh-split i.on { background: var(--mx-acc-ink); }
+html:root[data-skin="mix"] .mxh-kinds { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 0 10px; margin-top: 4px; }
+html:root[data-skin="mix"] .mx-hist .mxh-k { min-width: 0; min-height: 44px; padding: 0; text-align: left; font: 15px/1.2 Geist, sans-serif; }
+/* a long name is cut; an amount never is: a column grows for its amount (no width of its own comes from the name) */
+html:root[data-skin="mix"] .mxh-k span { display: block; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mxh-k b { display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+html:root[data-skin="mix"] .mxh-k b i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--mxh-br); }
+html:root[data-skin="mix"] .mxh-k[aria-pressed="true"] span, html:root[data-skin="mix"] .mxh-k[aria-pressed="true"] b { color: var(--mx-acc-ink); }
+html:root[data-skin="mix"] .mxh-k[aria-pressed="true"] b i { background: var(--mx-acc-ink); opacity: 1 !important; }
+html:root[data-skin="mix"] .mxh-more b::after, html:root[data-skin="mix"] .mxh-rest::after { content: ""; flex: none; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+html:root[data-skin="mix"] .mxh-more[aria-expanded="true"] b::after { margin-top: 4px; transform: rotate(225deg); }
+html:root[data-skin="mix"] .mxh-none { margin: 0; padding: 8px 0; color: var(--lg-ink2); font-size: 15px; }
+/* day by day */
+html:root[data-skin="mix"] .mxh-days { display: block; width: 100%; height: auto; margin-top: 2px; cursor: pointer; touch-action: manipulation; }
+html:root[data-skin="mix"] .mxh-days .b { fill: var(--mxh-br); }
+html:root[data-skin="mix"] .mxh-days .fu { fill: var(--mxh-fu); }
+html:root[data-skin="mix"] .mxh-days .on { fill: var(--mx-acc-ink); }
+html:root[data-skin="mix"] .mxh-days .cut { fill: var(--lg-bg); }
+html:root[data-skin="mix"] .mxh-days text { fill: var(--lg-ink2); font: 500 12px Geist, sans-serif; }
+html:root[data-skin="mix"] .mxh-days .hi { fill: var(--lg-ink); font-weight: 650; }
+/* the calendar */
 html:root[data-skin="mix"] .mx-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-html:root[data-skin="mix"] .mx-cal .wd { font-size: 11px; text-align: center; color: var(--lg-ink2); padding-bottom: 2px; }
-html:root[data-skin="mix"] .mx-cal button { position: relative; aspect-ratio: 1 / 0.82; min-height: 34px; border: 0; border-radius: 8px; background: var(--lg-s2); color: var(--lg-ink); font: 600 12px Geist, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; }
-html:root[data-skin="mix"] .mx-cal button i { display: block; border-radius: 50%; background: var(--mx-acc); }
-html:root[data-skin="mix"] .mx-cal button.ov { box-shadow: inset 0 0 0 2px var(--lg-coral); }
-html:root[data-skin="mix"] .mx-cal button.ov i { background: var(--lg-coral); }
-html:root[data-skin="mix"] .mx-cal button.fu { background: none; border: 1px dashed var(--mx-rule); color: var(--lg-ink2); }
-html:root[data-skin="mix"] .mx-cal button.td { background: var(--lg-ink); color: var(--lg-bg); }
-html:root[data-skin="mix"] .mx-cal button[aria-pressed="true"] { outline: 3px solid var(--mx-acc); outline-offset: 1px; }
-html:root[data-skin="mix"] .mx-cal .pad { visibility: hidden; }
-html:root[data-skin="mix"] .mx-hrd { min-height: 40px; margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--lg-s1); border: 1px solid var(--mx-rule); font-size: 14px; }
-html:root[data-skin="mix"] .mx-hrd b { font-weight: 650; }
-html:root[data-skin="mix"] .mx-keyl { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; color: var(--lg-ink2); }
-html:root[data-skin="mix"] .mx-keyl span { display: inline-flex; align-items: center; gap: 6px; }
-html:root[data-skin="mix"] .mx-keyl i { width: 10px; height: 10px; border-radius: 50%; background: var(--mx-acc); }
-html:root[data-skin="mix"] .mx-keyl i.h { background: var(--lg-coral); }
-html:root[data-skin="mix"] .mx-keyl i.d { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--lg-ink); }
-html:root[data-skin="mix"] .mx-keyl i.p { width: 14px; height: 0; border-radius: 0; background: none; border-top: 3px solid var(--lg-ink); }
-/* H2: the day bars */
-html:root[data-skin="mix"] .mx-bars { display: block; width: 100%; height: auto; }
-html:root[data-skin="mix"] .mx-bars .b { fill: var(--mx-acc); }
-html:root[data-skin="mix"] .mx-bars .b.ov { fill: var(--lg-coral); }
-html:root[data-skin="mix"] .mx-bars .b.fu { fill: var(--lg-s2); }
-html:root[data-skin="mix"] .mx-bars .sh { stroke: var(--lg-ink); stroke-width: 1.5; stroke-dasharray: 4 4; }
-html:root[data-skin="mix"] .mx-bars .tk { fill: var(--lg-ink2); font: 500 10px Geist, sans-serif; }
-html:root[data-skin="mix"] .mx-bars .hit { fill: transparent; cursor: pointer; }
-html:root[data-skin="mix"] .mx-bars .hsel { fill: none; stroke: var(--lg-ink); stroke-width: 2; }
-html:root[data-skin="mix"] .mx-pace { position: relative; height: 30px; margin: 6px 0 4px; border-radius: 8px; background: var(--lg-s2); }
-html:root[data-skin="mix"] .mx-pace i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: var(--mx-acc); }
-html:root[data-skin="mix"] .mx-pace i.ov { background: var(--lg-coral); }
-html:root[data-skin="mix"] .mx-pace b { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px solid var(--lg-ink); }
+html:root[data-skin="mix"] .mx-cal .wd { font-size: 12px; line-height: 16px; text-align: center; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mx-cal button { min-height: 0; height: 34px; padding: 0; border-radius: 9px; color: var(--lg-ink); font: 600 14px Geist, sans-serif; }
+html:root[data-skin="mix"] .mx-cal .t1 { background: var(--mxh-t1); }
+html:root[data-skin="mix"] .mx-cal .t2 { background: var(--mxh-t2); }
+html:root[data-skin="mix"] .mx-cal .t3 { background: var(--mxh-t3); }
+html:root[data-skin="mix"] .mx-cal .t4 { background: var(--mxh-t4); color: var(--mxh-on4); }
+html:root[data-skin="mix"] .mx-cal button:disabled { color: var(--lg-ink2); opacity: .75; font-weight: 450; }
+html:root[data-skin="mix"] .mx-cal .td { box-shadow: inset 0 0 0 2px var(--mx-acc-ink); }
+html:root[data-skin="mix"] .mx-cal button[aria-pressed="true"] { background: var(--mx-acc-ink); color: var(--lg-bg); }
+/* the line under the picture: bills and moves, or what is tapped, with search and Change many beside it */
+html:root[data-skin="mix"] .hist-top.mxh-3 { display: flex; justify-content: space-between; align-items: center; gap: 0; min-height: 44px; margin: 0; padding: 0; white-space: nowrap; font-size: 15px; color: var(--lg-ink); }
+html:root[data-skin="mix"] .mxh-3 #hist-say { flex: 1; min-width: 0; }
+html:root[data-skin="mix"] .mxh-3 .mxh-rest { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--lg-ink2); font: 550 14px Geist, sans-serif; }
+html:root[data-skin="mix"] .mxh-pick { display: flex; align-items: baseline; }
+html:root[data-skin="mix"] .mxh-pick strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 16px; font-weight: 650; }
+html:root[data-skin="mix"] .mxh-pick small { flex: none; margin-left: 8px; font-size: 14px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mxh-3 > span:last-child { display: flex; flex: none; margin-right: -12px; }
+html:root[data-skin="mix"] .mxh-ic { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .mxh-ic svg { width: 20px; height: 20px; stroke-width: 1.75; }
+html:root[data-skin="mix"] .mxh-ic[aria-pressed="true"] { color: var(--mx-acc-ink); }
+html:root[data-skin="mix"] :is(.mxh-ic, .mxh-fold, .mxh-k, .mxh-rest, .mxh-days, .mxh-sw button, .mx-hist .mx-cal button):focus-visible { outline: 2px solid var(--mx-acc); outline-offset: -2px; border-radius: 10px; }
+html:root[data-skin="mix"] .k #hist-fold:not([open]) { display: none; }
+/* find mode: the search takes the line, the filters stand under it, the top steps aside */
+html:root[data-skin="mix"] .mxh-3.finding { gap: 4px; }
+html:root[data-skin="mix"] .mxh-3.finding #hist-say, html:root[data-skin="mix"] .mxh-3:not(.finding) .lg-search, html:root[data-skin="mix"] .mxh-ic[hidden] { display: none; }
+/* the payments: one card, one line each (the name gives way, then its small words), nothing between them but space */
+html:root[data-skin="mix"] .k #txn-list.hist-list { margin: 0; padding: 0 12px 4px; border-radius: 14px; background: var(--lg-s1); box-shadow: none; }
+html:root[data-skin="mix"] .k .hist-day { margin: 0; }
+html:root[data-skin="mix"] .k .hist-day-head { margin: 0; padding: 7px 0 0; font: 450 13px/17px Geist, sans-serif; letter-spacing: 0; color: var(--lg-ink2); font-variant-numeric: tabular-nums; }
+html:root[data-skin="mix"] .k .hist-day-card { margin: 0; padding: 0; }
+html:root[data-skin="mix"] .k .hist-day-head + .hist-day-card { margin-top: -4px; }
+html:root[data-skin="mix"] .k .hist-month-head { margin: 0; padding: 12px 0 0; font: 650 13px/17px Geist, sans-serif; letter-spacing: 0; text-transform: none; color: var(--lg-ink); }
+html:root[data-skin="mix"] .k .hist-row { min-height: 0; padding: 0; border: 0; }
+html:root[data-skin="mix"] .k .hist-row + .hist-row::before { content: none; }
+html:root[data-skin="mix"] .k .hist-row .hist-main { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; min-height: 44px; padding: 0; }
+html:root[data-skin="mix"] .hist-ic { display: grid; place-items: center; width: 18px; height: 18px; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .hist-ic svg { width: 18px; height: 18px; stroke-width: 1.75; }
+html:root[data-skin="mix"] .k .hist-row .hist-text { flex-wrap: nowrap; gap: 5px; }
+html:root[data-skin="mix"] .k .hist-row .hist-name { display: block; font: 450 15px/1.3 Geist, sans-serif; white-space: nowrap; overflow-wrap: normal; }
+html:root[data-skin="mix"] .k .hist-row .hist-sub { display: block; flex: none; max-width: 56%; font: 450 13px/1.3 Geist, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .k .hist-row .hist-sub:empty { display: none; }
+html:root[data-skin="mix"] .k .hist-row .hist-towards { display: inline; font: inherit; color: inherit; }
+html:root[data-skin="mix"] .k .hist-sub .hist-tag { display: inline; margin: 0; padding: 0; border: 0; font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+html:root[data-skin="mix"] .k .hist-sub:has(.hist-guess) .hist-word { display: none; }
+html:root[data-skin="mix"] .k .hist-row .hist-sub:has(.hist-guess) { max-width: 78%; }
+/* Change many: the tick takes the picture's place, and says it alone (no tinted row over the day's heading) */
+html:root[data-skin="mix"] [data-selecting="1"] .hist-ic { display: none; }
+html:root[data-skin="mix"] [data-selecting="1"] .k .hist-row .hist-main, html:root[data-skin="mix"] .k [data-selecting="1"] .hist-row .hist-main, html:root[data-skin="mix"] .k[data-selecting="1"] .hist-row .hist-main { grid-template-columns: minmax(0, 1fr) auto; }
+html:root[data-skin="mix"] .hist-row .txn-check { margin: 0; }
+html:root[data-skin="mix"] .k .hist-row.selected { background: none; box-shadow: none; border-radius: 0; }
+html:root[data-skin="mix"] .k .hist-row .hist-main .txn-amount { font: 600 15px/1.3 Geist, sans-serif; }
+html:root[data-skin="mix"] .k .hist-row .txn-amount small { font: 450 13px/1.3 Geist, sans-serif; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .k .hist-row.is-quiet .hist-main :is(.hist-name, .txn-amount) { font-weight: 450; color: var(--lg-ink2); }
+html:root[data-skin="mix"] .k .hist-none { margin: 0; padding: 12px 0 8px; font-size: 15px; color: var(--lg-ink2); }
+/* larger text: a long name takes a second line instead of being cut */
+html:root[data-skin="mix"]:is([data-text="large"], [data-text="largest"]) .k .hist-row .hist-text { flex-wrap: wrap; row-gap: 0; }
+html:root[data-skin="mix"]:is([data-text="large"], [data-text="largest"]) .k .hist-row .hist-sub { max-width: 100%; }
+@container (max-width: 350px) {
+  html:root[data-skin="mix"] .mxh-1 .big { font-size: 25px; }
+  html:root[data-skin="mix"] .mxh-sw button span { padding: 0 11px; }
+  html:root[data-skin="mix"] .mxh-kinds { gap: 0 6px; }
+}
 
 /* ---------------------------------------------------------------- 8.12: E (Add), Q1-Q3 (kept from set-aside), T (coming back) */
 /* shared bits: a quiet round button, the line that says what just happened, a figure that flies between two boxes */
@@ -761,9 +828,9 @@ html:root[data-skin="mix"] .win .mxq { padding-bottom: 0; } /* a page's room at 
 html:root[data-skin="mix"]:has(.view-container:not(.win-under) .hist-win) { overflow: hidden; }
 html:root[data-skin="mix"] .view-container:not(.win-under):has(.hist-win) { z-index: 46; }
 html:root[data-skin="mix"][data-style] .hist-win .txn-expanded { padding: 0 14px 14px; }
-/* starts under the name (12 px + the 32 px icon + 10 px, .hist-main) and Undo ends under the amount */
-html:root[data-skin="mix"] .hist-joined { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 8px 0 54px; font-size: 13px; font-weight: 600; text-wrap: balance; color: var(--lg-ok); }
-html:root[data-skin="mix"] .hist-joined .mxq-lnk { flex: none; min-width: 44px; font-size: 13px; color: var(--mx-acc-ink); }
+/* starts under the name (the 18 px icon + 10 px, .hist-main) and Undo ends under the amount */
+html:root[data-skin="mix"] .hist-joined { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 0 0 28px; font-size: 13px; font-weight: 600; text-wrap: balance; color: var(--lg-ok); }
+html:root[data-skin="mix"] .hist-joined .mxq-lnk { flex: none; min-width: 44px; padding: 0; text-align: right; font-size: 13px; color: var(--mx-acc-ink); }
 html:root[data-skin="mix"] .hist-win .hist-joined { padding: 0 14px; }
 @media (prefers-reduced-motion: no-preference) {
   html:root[data-skin="mix"] .win-dim:not(:has(+ .still)) { animation: win-dim 180ms ease-out; }
@@ -964,6 +1031,7 @@ html:root[data-skin="mix"] .sv-row .sv-amt { font-weight: 700; }
 html:root[data-skin="mix"] .sv-row .mxq-sel { width: 100%; min-width: 0; text-overflow: ellipsis; }
 html:root[data-skin="mix"] .sv-row .sv-cat { width: auto; field-sizing: content; max-width: min(46vw, 200px); padding: 0 8px; font-size: 13px; }
 /* "Enter an amount" goes under the whole row, never between its boxes */
+@media (max-width: 350px) { html:root[data-skin="mix"] .sv-list > li.sv-row { gap: 4px; } html:root[data-skin="mix"] .sv-row .sv-where { padding: 0 5px; } }
 html:root[data-skin="mix"] .sv-row .field-error { order: 9; }
 html:root[data-skin="mix"] .sv-addrow.sv-addrow { min-height: 44px; border: 1.5px dashed var(--mx-rule); border-radius: 12px; background: none; }
 html:root[data-skin="mix"] .sv-row .sv-costl { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }

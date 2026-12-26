@@ -753,7 +753,7 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
           claimed.add(t.id);
           claimedBy.set(t.id, b.label);
           b.charges.bankBeyond += t.amount;
-          b.beyond.push({ date: t.date, amount: t.amount });
+          b.beyond.push({ id: t.id, date: t.date, amount: t.amount });
         }
         continue;
       }
@@ -775,7 +775,7 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
         // much. (It was claimed above, so it is not counted as spending either.)
         if (t.date >= windowStart && t.date <= spendEnd) {
           b.charges.card += portion;
-          if (t.amount > portion) b.beyond.push({ date: t.date, amount: t.amount - portion });
+          if (t.amount > portion) b.beyond.push({ id: t.id, date: t.date, amount: t.amount - portion });
         }
       } else {
         // A bank payment is taken out whole, and the part beyond the plan put
@@ -783,7 +783,7 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
         // ₹8,000 planned).
         b.charges.bank += portion;
         b.charges.bankBeyond += t.amount - portion;
-        if (t.amount > portion) b.beyond.push({ date: t.date, amount: t.amount - portion });
+        if (t.amount > portion) b.beyond.push({ id: t.id, date: t.date, amount: t.amount - portion });
       }
     }
     // The day after the statement day a new cycle begins in the middle of the month. What this allowance took in the cycle
@@ -814,7 +814,7 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
           b.charges.bank += inside;
           b.charges.bankBeyond += t.amount - inside;
         }
-        if (t.amount > inside) b.beyond.push({ date: t.date, amount: t.amount - inside });
+        if (t.amount > inside) b.beyond.push({ id: t.id, date: t.date, amount: t.amount - inside });
       }
     }
   };
@@ -889,7 +889,7 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
     for (const m of [...atmPlan.matches.filter((x) => x.plain)].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))) {
       const within = Math.min(planRoom, m.amount);
       planRoom -= within;
-      if (m.amount > within) atmPlan.beyond.push({ date: m.date, amount: m.amount - within });
+      if (m.amount > within) atmPlan.beyond.push({ id: m.id, date: m.date, amount: m.amount - within });
     }
   }
   // With no plan, what counts is spending of its own.
@@ -943,14 +943,14 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
   const personEffects = personSpendEffects(transactions, (t) => bankIds.has(t.accountId) || cardIds.has(t.accountId));
   const personSpends = transactions
     .filter((t) => personEffects.has(t.id) && t.date >= windowStart && t.date <= spendEnd && t.date <= today)
-    .map((t) => ({ date: t.date, amount: personEffects.get(t.id) }));
+    .map((t) => ({ id: t.id, date: t.date, amount: personEffects.get(t.id) }));
   const personSpent = personSpends.reduce((s, e) => s + e.amount, 0);
   // Money friends paid back for something paid up front (5.42): the whole bill was counted when it
   // was paid, so what comes back is taken off in the month it arrives, whatever it landed in
   // (cash too, which no other money in ever counts for). Only payments in marked "paid back by others".
   const shareBackSpends = transactions
     .filter((t) => t.isShareBack && t.direction === 'credit' && !t.isTransfer && !isPersonMoney(t) && t.date >= windowStart && t.date <= spendEnd && t.date <= today)
-    .map((t) => ({ date: t.date, amount: -t.amount }));
+    .map((t) => ({ id: t.id, date: t.date, amount: -t.amount }));
   const shareBackTotal = -shareBackSpends.reduce((s, e) => s + e.amount, 0);
   // Money put away for the policies, savings or a goal: only what goes beyond what the budget already holds back is spent.
   const away = putAway({ transactions, accounts, held: { policies: sum(budgetItems.filter((b) => renews(b.item))), saved: keep }, today });
@@ -1039,20 +1039,22 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
   // advance - is money already gone, so it sits at the start of the period
   // rather than today. The line then ends exactly on the figure the hero
   // shows, and no day claims spending that did not happen on it.
+  // Each carries the payment it is part of (9.7), so History can say what it went on (js/month-parts.js). An extra carried over from
+  // last month has no payment here.
   const datedSpends = [
-    ...bankSpends.map((t) => ({ date: t.date, amount: t.direction === 'debit' ? t.amount : -t.amount })),
+    ...bankSpends.map((t) => ({ id: t.id, date: t.date, amount: t.direction === 'debit' ? t.amount : -t.amount })),
     ...cards.flatMap((c) =>
       transactions
         .filter((t) => t.accountId === c.account.id && !t.isTransfer && !t.isShareBack && !isWorkCost(t) && !isRefund(t) && !isPersonMoney(t) && !claimed.has(t.id) && !loanEmiIds.has(t.id) && notCancelled(t) && inCardMonth(t))
-        .map((t) => ({ date: t.date, amount: t.direction === 'debit' ? t.amount : -t.amount }))
+        .map((t) => ({ id: t.id, date: t.date, amount: t.direction === 'debit' ? t.amount : -t.amount }))
     ),
     ...budgetItems.flatMap((b) => b.beyond || []),
     ...carriedRests,
     ...away.days,
     ...personSpends,
     ...shareBackSpends,
-    ...(atmPlan ? [] : cashSpends.filter((t) => t.counts > 0).map((t) => ({ date: t.date, amount: t.counts }))),
-    ...(atmPlan ? [] : cashExpired.map((e) => ({ date: e.date, amount: e.amount }))),
+    ...(atmPlan ? [] : cashSpends.filter((t) => t.counts > 0).map((t) => ({ id: t.id, date: t.date, amount: t.counts }))),
+    ...(atmPlan ? [] : cashExpired.map((e) => ({ id: e.lotId, date: e.date, amount: e.amount, cash: true }))),
   ].filter((e) => e.date >= windowStart && e.date <= today);
   const perDay = new Map();
   for (const e of datedSpends) perDay.set(e.date, (perDay.get(e.date) || 0) + e.amount);
@@ -1304,6 +1306,8 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
     // Cumulative spending, one figure per day gone by. See above.
     spendDays,
     spendByDay,
+    // What is inside spentThisCycle, payment by payment: { id, date, amount }.
+    spends: datedSpends,
     // What the day list could not date (the chart starts from it). Near zero for a real household; the gate watches it.
     spendPlug: undated,
     shareBackThisCycle: shareBackTotal,

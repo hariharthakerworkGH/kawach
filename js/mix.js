@@ -20,6 +20,7 @@ import { displayName } from './views/transactions.js';
 import { payWords } from './views/pay-window.js';
 import { icon } from './icons.js';
 import { computeFreeToSpend } from './free-to-spend.js';
+import { againstLast } from './month-parts.js';
 import { limitUse, daysToPay, usePct, useBand, payToReport, SAFE_USE } from './card-smarts.js';
 
 /* ------------------------------------------------------------------ Summary */
@@ -561,7 +562,8 @@ export function mixAccountsBack() {
 // free-to-spend's own (f.tracker, f.monthlyIncome, f.businessExtra, f.keep, f.limit): the kinds and what is left add up to the
 // income, and what is left is f.limit, Haven's budget (mixscreens.mjs checks both).
 
-// Which drawing each screen shows, kept on this phone: { plan: 'bar' | 'flower', history: 'cal' | 'bars' }.
+// Which drawing each screen shows, kept on this phone: { plan: 'bar' | 'flower', history: 'where' | 'days' | 'cal', historyShut: true
+// when History's picture is folded away }.
 const VIEWS = 'kawach-mix-views';
 function viewOf(screen, first) {
   try { return JSON.parse(localStorage.getItem(VIEWS) || '{}')[screen] || first; } catch { return first; }
@@ -700,15 +702,12 @@ export function wireMixPlan(root) {
   });
 }
 
-/* ---------------------------------------------------------------- History (mockup D, then 9.4's H1 and H2) */
-// The top of History in Mix: the month History shows, its spending day by day against the daily amount, drawn two ways with a
-// switch the phone keeps (owner, 5 Dec 2026: "both, with a switch"): a calendar, every day of the month a square from the first
-// day so the 5th looks as whole as the 24th (H1), or a bar a day under a dashed daily line with one bar for spent so far against
-// an even pace (H2). The words say what "over" is: the daily amount is the month's budget split evenly over its days. 8.10 said
-// "December so far · 1 day over" and never said over what, and its rangoli and three-month shelf were dropped (the month arrows
-// at the top already move the month). The days, the daily amount and "above it" are kolamParts() of free-to-spend for that
-// month, the same as Summary's dots. "Spent" is Summary's Spent (day-to-day spending); Haven's ring below says what went out in
-// all, fixed costs included, so the two never use the same word for different sums.
+/* ---------------------------------------------------------------- History (page 9.24) */
+// The top of History: what the month came to in one line, then one picture at a time (owner, 26 Dec 2026: "I honestly liked all 3,
+// how can we merge them all"): Where the money went, the Days it went on, or a Calendar, and an arrow that folds the picture away. The
+// phone keeps the last choice. A tap on a category or a day is a `pick`: the list under it follows (js/views/transactions.js). Until
+// 9.6 the top said the same thing five ways, and its categories left out everything bought on a card. Every figure comes from
+// monthParts() (js/month-parts.js), which adds up to Summary's Spent.
 
 // That month's figures: a past month as it stood on its last day (as Summary's Earlier draws it), this month as it stands today.
 export async function mixHistoryFigures(key) {
@@ -720,98 +719,146 @@ export async function mixHistoryFigures(key) {
 }
 
 const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const shortName = (iso) => at(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const plusDays = (iso, n) => { const d = at(iso); d.setDate(d.getDate() + n); return isoLocal(d); };
-const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const dayShort = (iso) => at(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 
-export function mixHistory(f, key, today = isoLocal(new Date())) {
-  const k = kolamParts(f || {});
-  if (!k.days.length) return '';
-  const name = MONTHS[Number(key.slice(5, 7)) - 1];
-  const open = key === today.slice(0, 7);
-  const N = k.days.length;
-  const share = k.share;
-  const spent = k.days.reduce((s, d) => s + d.amount, 0);
-  const pace = share * N;
-  const ahead = spent - pace;
-  const over = k.days.filter(k.over).length;
-  const view = viewOf('history', 'cal');
-  const first = k.days[0].date;
-  const head = `<div class="mx-hhd"><b>${escapeHtml(name)}</b>${switchHtml([['cal', 'Calendar'], ['bars', 'Bars']], view)}</div>
-    <p class="mx-hl1">${num(spent)} spent in ${pl(N, 'day')}.</p>
-    ${share > 0 ? `<p class="mx-hl2">Your daily amount is ${num(share)} (${escapeHtml(name)}'s budget over its ${k.total} days). ${ahead > 0 ? `That is <span class="mx-num hot">${rupees(ahead)}</span> faster than an even pace.` : `That is ${num(-ahead)} under an even pace.`}</p>` : ''}`;
-  const tapLine = (word) => (share > 0 ? (over ? `<b>${pl(over, 'day')}</b> went above the daily amount. Tap a ${word}.` : `No day went above the daily amount. Tap a ${word}.`) : `Tap a ${word} for its day.`);
-  // H1: the calendar, weeks from Monday
-  const max = Math.max(1, ...k.days.map((d) => d.amount));
-  const cells = Array.from({ length: k.total }, (_, i) => {
-    const iso = plusDays(first, i);
-    const dn = at(iso).getDate();
-    const d = k.days[i];
-    if (!d) return `<button type="button" class="fu" disabled aria-label="${escapeAttr(shortName(iso))}, still to come">${dn}</button>`;
-    const sz = d.amount ? 5 + 9 * Math.sqrt(d.amount / max) : 0;
-    return `<button type="button" class="${k.over(d) ? 'ov' : ''}${open && i === N - 1 ? ' td' : ''}" data-i="${i}" aria-pressed="false" aria-label="${escapeAttr(`${shortName(iso)}, ${rupees(d.amount)}`)}">${dn}${d.amount ? `<i style="width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px"></i>` : '<i style="width:4px;height:4px;opacity:.35"></i>'}</button>`;
-  });
-  const lead = (at(first).getDay() + 6) % 7;
-  const cal = `<div class="mx-cal">${WEEK.map((w) => `<span class="wd">${w}</span>`).join('')}${'<span class="pad"></span>'.repeat(lead)}${cells.join('')}</div>
-    <p class="mx-hrd" aria-live="polite">${tapLine('day')}</p>
-    <div class="mx-keyl"><span><i></i>spent</span>${share > 0 ? '<span><i class="h"></i>above the daily amount</span>' : ''}</div>`;
-  // H2: a bar a day, the daily amount dashed across, and spent so far against an even pace
-  const W = 342, H = 112, top = 6, bot = 18, bw = W / k.total;
-  const ymax = Math.max(max, share * 1.2);
-  const y = (v) => top + (H - top - bot) * (1 - v / ymax);
-  const bars = Array.from({ length: k.total }, (_, i) => {
-    const d = k.days[i];
-    const x = i * bw + 1.5;
-    if (!d) return `<rect class="b fu" x="${x.toFixed(1)}" y="${H - bot - 3}" width="${(bw - 3).toFixed(1)}" height="3" rx="1.5"/>`;
-    const h = Math.max(2, H - bot - y(d.amount));
-    return `<rect class="b${k.over(d) ? ' ov' : ''}" x="${x.toFixed(1)}" y="${(H - bot - h).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/><rect class="hit" data-i="${i}" x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"/>`;
-  }).join('');
-  const ticks = [0, 7, 14, 21, 28].filter((i) => i < k.total).map((i) => `<text class="tk" x="${((i + 0.5) * bw).toFixed(1)}" y="${H - 4}" text-anchor="middle">${at(plusDays(first, i)).getDate()}</text>`).join('');
-  const full = share * k.total;
-  const paceBar = full > 0 ? `<div class="mx-pace" role="img" aria-label="${escapeAttr(`Spent so far ${rupees(spent)}, an even pace would be ${rupees(pace)}`)}"><i class="${spent > pace ? 'ov' : ''}" style="width:${(Math.min(1, spent / full) * 100).toFixed(1)}%"></i><b style="left:${(Math.min(1, pace / full) * 100).toFixed(1)}%"></b></div>
-    <p class="mx-ends"><span>₹0</span><span>${rupees(full)} for the month</span></p>` : '';
-  const barsHtml = `<svg class="mx-bars" viewBox="0 0 ${W} ${H}" role="group" aria-label="Spending per day">${bars}${share > 0 ? `<line class="sh" x1="0" x2="${W}" y1="${y(share).toFixed(1)}" y2="${y(share).toFixed(1)}"/>` : ''}${ticks}<rect class="hsel" x="-20" y="${top}" width="${bw.toFixed(1)}" height="${H - top - bot}" rx="3" opacity="0"/></svg>
-    ${paceBar}<p class="mx-hrd" aria-live="polite">${tapLine('bar')}</p>
-    <div class="mx-keyl">${share > 0 ? '<span><i class="d"></i>daily amount</span><span><i class="h"></i>above it</span>' : ''}${full > 0 ? `<span><i class="p"></i>even pace ${open ? 'today' : 'at the end'}</span>` : ''}</div>`;
-  const days = JSON.stringify(k.days.map((d) => [d.date, d.amount]));
-  return `<section class="mx-hist" aria-label="${escapeAttr(name)}, day by day" data-key="${escapeAttr(key)}" data-share="${Math.round(share)}" data-days="${escapeAttr(days)}">${head}
-    <div data-view="cal"${view === 'cal' ? '' : ' hidden'}>${cal}</div>
-    <div data-view="bars"${view === 'bars' ? '' : ' hidden'}>${barsHtml}</div></section>`;
+// What is tapped at the top: { cat: a category's name, or REST for "Bills, moved"; day: an ISO date; all: every category shown }.
+export const REST = '*';
+const FEW = 5; // the categories shown before "3 more"
+export const historyView = () => { const v = viewOf('history', 'where'); return { view: v === 'bars' ? 'days' : v, shut: viewOf('historyShut', false) }; };
+
+function splitStrip(cats, picked) {
+  const some = cats.filter((c) => c.amount > 0);
+  return some.length ? `<div class="mxh-split" aria-hidden="true">${some.map((c, i) => `<i style="flex:${c.amount} 0 0;opacity:${c.name === picked ? 1 : [1, 0.86, 0.74, 0.64, 0.56, 0.5][i] || 0.46}"${c.name === picked ? ' class="on"' : ''}></i>`).join('')}</div>` : '';
 }
 
-export function wireMixHistory(root) {
-  const sec = root.querySelector('.mx-hist[data-key]');
-  if (!sec) return;
-  wireSwitch(sec, 'history');
-  const days = JSON.parse(sec.dataset.days || '[]');
-  const share = Number(sec.dataset.share) || 0;
-  const read = (view, i) => {
-    const [date, v] = days[i];
-    const diff = v - share;
-    view.querySelector('.mx-hrd').innerHTML = `<b>${escapeHtml(shortName(date))} · ${rupees(v)}</b>${share > 0 ? ` ${diff > 0 ? `<span class="hot">${rupees(diff)} above</span>` : `${rupees(-diff)} under`} the daily amount` : ''}`;
-  };
+function whereHtml(p, pick) {
+  if (!p.cats.length) return '<p class="mxh-none">Nothing spent</p>';
+  const many = p.cats.length > FEW + 1;
+  const shown = many && !pick.all ? p.cats.slice(0, FEW) : p.cats;
+  const cells = shown.map((c, i) => `<button type="button" class="mxh-k" data-cat="${escapeAttr(c.name)}" data-k="c${escapeAttr(c.name)}" aria-pressed="${c.name === pick.cat}"><span>${escapeHtml(c.name)}</span><b><i style="opacity:${[1, 0.86, 0.74, 0.64, 0.56, 0.5][i] || 0.46}"></i>${formatRupees(c.amount)}</b></button>`).join('');
+  const hidden = p.cats.slice(FEW);
+  const more = many ? `<button type="button" class="mxh-k mxh-more" data-more data-k="more" aria-expanded="${Boolean(pick.all)}"><span>${pick.all ? 'Show' : `${hidden.length} more`}</span><b>${pick.all ? 'Fewer' : formatRupees(hidden.reduce((s, c) => s + c.amount, 0))}</b></button>` : '';
+  return `${splitStrip(p.cats, pick.cat)}<div class="mxh-kinds">${cells}${more}</div>`;
+}
+
+// A bar a day. One big day used to flatten all the others: a bar stops at three usual days and carries a cut mark, and its figure is
+// written over it. Drawn at the width it will have, so its words keep their size on a narrow phone.
+function daysHtml(p, pick, W, open) {
+  const N = p.days.length;
+  const w = W / N;
+  const BASE = 100;
+  const cap = p.usual * 3;
+  const on = pick.day || (open ? p.today : '');
+  let big = -1;
+  p.days.forEach((d, i) => { if (d.amount > 0 && (big < 0 || d.amount > p.days[big].amount)) big = i; });
+  const bars = p.days.map((d, i) => {
+    const x = i * w + 2;
+    const h = d.future || !cap ? 2 : Math.max(2, Math.min(1, d.amount / cap) * 80);
+    const bar = `<rect class="${d.date === on ? 'on' : d.future ? 'fu' : 'b'}" x="${x.toFixed(1)}" y="${(BASE - h).toFixed(1)}" width="${(w - 4).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>`;
+    return !d.future && cap && d.amount > cap ? `${bar}<path class="cut" d="M${(x - 2).toFixed(1)} ${BASE - h + 11}l${w.toFixed(1)} -5v4l-${w.toFixed(1)} 5z"/>` : bar;
+  }).join('');
+  let words = '';
+  if (big >= 0) {
+    const wide = (s) => s.length * 7;
+    const sum = formatRupees(p.days[big].amount);
+    const half = wide(sum) / 2;
+    const x = Math.min(W - half, Math.max(half, big * w + w / 2));
+    // "A usual day" stands on the emptier side, and gives way when the two would touch.
+    const left = big > 15;
+    const usual = formatRupees(p.usual);
+    const room = left ? x - half : W - x - half;
+    const say = [`A usual day `, `Usual `].find((s) => wide(s + usual) + 8 < room);
+    words = `<text class="hi" x="${x.toFixed(1)}" y="13" text-anchor="middle">${sum}</text>${say ? `<text x="${left ? 0 : W}" y="13"${left ? '' : ' text-anchor="end"'}>${say}<tspan class="hi">${usual}</tspan></text>` : ''}`;
+  }
+  const ticks = [1, 8, 15, 22, 29].filter((d) => d <= N).map((d) => `<text x="${((d - 0.5) * w).toFixed(1)}" y="115" text-anchor="middle">${d}</text>`).join('');
+  const now = pick.day ? Number(pick.day.slice(8)) : 0;
+  const last = Number(p.today.slice(8));
+  const said = now ? `${dayShort(pick.day)}, ${formatRupees(p.days[now - 1].amount)}` : `A usual day ${formatRupees(p.usual)}. Arrow keys pick a day.`;
+  return `<svg class="mxh-days no-swipe" data-k="days" viewBox="0 0 ${W} 118" tabindex="0" role="slider" aria-label="Spending by day" aria-valuemin="1" aria-valuemax="${last}" aria-valuenow="${now || last}" aria-valuetext="${escapeAttr(said)}">${words}${bars}${ticks}</svg>`;
+}
+
+function calHtml(p, pick, open) {
+  const tint = (v) => (v <= 0 || !p.usual ? 0 : v < p.usual * 0.6 ? 1 : v < p.usual * 1.3 ? 2 : v < p.usual * 2.5 ? 3 : 4);
+  const lead = (at(p.days[0].date).getDay() + 6) % 7;
+  const cells = p.days.map((d, i) => `<button type="button" class="t${d.future ? 0 : tint(d.amount)}${open && d.date === p.today ? ' td' : ''}" data-day="${d.date}" data-k="${d.date}"${d.future ? ' disabled' : ` aria-pressed="${d.date === pick.day}"`} aria-label="${escapeAttr(`${dayShort(d.date)}, ${d.future ? 'still to come' : formatRupees(d.amount)}`)}">${i + 1}</button>`).join('');
+  return `<div class="mx-cal">${WEEK.map((x) => `<span class="wd" aria-hidden="true">${x}</span>`).join('')}${'<span></span>'.repeat(lead)}${cells}</div>`;
+}
+
+export function mixHistory(p, pick, W = 358) {
+  const { view, shut } = historyView();
+  const open = p.month === isoLocal(new Date()).slice(0, 7);
+  const picture = shut ? splitStrip(p.cats, pick.cat) : view === 'days' ? daysHtml(p, pick, W, open) : view === 'cal' ? calHtml(p, pick, open) : whereHtml(p, pick);
+  return `<p class="mxh-1"><span class="big">${formatRupees(p.spent)} <small>spent</small></span>${p.left === null ? '' : `<span class="left${p.left < 0 ? ' over' : ''}"><b>${rupees(p.left)}</b> ${p.left < 0 ? 'over' : 'left'}</span>`}</p>
+    <div class="mxh-2"><span class="mxh-sw" role="group" aria-label="Show as">${[['where', 'Where'], ['days', 'Days'], ['cal', 'Calendar']].map(([k, w]) => `<button type="button" data-hv="${k}" data-k="${k}" aria-pressed="${!shut && k === view}"><span>${w}</span></button>`).join('')}</span><button type="button" class="mxh-fold" data-fold data-k="fold" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} the picture">${icon('chevdown')}</button></div>
+    ${picture}`;
+}
+
+// Draws the top into its section, leaving the keyboard on the control it was on.
+export function drawMixHistory(sec, p, pick) {
+  const had = sec.contains(document.activeElement) ? document.activeElement.closest('[data-k]')?.dataset.k : '';
+  sec.removeAttribute('aria-busy');
+  sec.innerHTML = mixHistory(p, pick, Math.round(sec.clientWidth) || 358);
+  if (had) [...sec.querySelectorAll('[data-k]')].find((x) => x.dataset.k === had)?.focus({ preventScroll: true });
+}
+
+// One listener on the section, which stays in the page while its inside is redrawn. `parts()` is the month on screen, `changed()`
+// redraws the top, the line under it and the list.
+export function wireMixHistory(sec, { pick, parts, changed }) {
+  const day = (iso) => { pick.day = iso; pick.cat = ''; changed(); };
   sec.addEventListener('click', (e) => {
-    const view = e.target.closest('[data-view]');
-    const cell = e.target.closest('.mx-cal [data-i]');
-    if (cell) {
-      view.querySelectorAll('.mx-cal [data-i]').forEach((x) => x.setAttribute('aria-pressed', String(x === cell)));
-      read(view, Number(cell.dataset.i));
-      return;
-    }
-    // A day's bar is about 11 px wide, too thin for a thumb: a tap anywhere on the chart takes the day under it, and a day still
-    // to come takes the last day gone by.
-    const svg = e.target.closest('.mx-bars');
-    if (svg) {
-      const n = svg.querySelectorAll('rect.b').length;
-      const hit = e.target.closest('.hit');
-      const r = svg.getBoundingClientRect();
-      let i = e.clientX && r.width ? Math.floor(((e.clientX - r.left) / r.width) * n) : hit ? Number(hit.dataset.i) : -1;
-      i = Math.min(i, days.length - 1);
-      if (i < 0) return;
-      const sel = view.querySelector('.hsel');
-      sel.setAttribute('x', ((i * 342) / n).toFixed(1));
-      sel.setAttribute('opacity', '1');
-      read(view, i);
+    const b = e.target.closest('button');
+    const p = parts();
+    if (!p) return;
+    if (b?.dataset.hv) {
+      keepView('history', b.dataset.hv);
+      keepView('historyShut', false);
+      pick.cat = pick.day = '';
+      changed();
+    } else if (b && 'fold' in b.dataset) {
+      keepView('historyShut', !historyView().shut);
+      pick.day = '';
+      changed();
+    } else if (b?.dataset.cat) {
+      pick.cat = pick.cat === b.dataset.cat ? '' : b.dataset.cat;
+      pick.day = '';
+      changed();
+    } else if (b && 'more' in b.dataset) {
+      pick.all = !pick.all;
+      if (!pick.all && p.cats.findIndex((c) => c.name === pick.cat) >= FEW) pick.cat = '';
+      changed();
+    } else if (b?.dataset.day) {
+      day(pick.day === b.dataset.day ? '' : b.dataset.day);
+    } else {
+      // A day's bar is about 11 px wide, too thin for a thumb: a tap anywhere on the chart takes the day under it, and a day still
+      // to come takes the last day gone by.
+      const svg = e.target.closest('.mxh-days');
+      const r = svg?.getBoundingClientRect();
+      if (!r?.width) return;
+      const i = Math.min(Number(p.today.slice(8)) - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * p.days.length)));
+      day(pick.day === p.days[i].date ? '' : p.days[i].date);
     }
   });
+  sec.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+    const p = parts();
+    if (!step || !p || !e.target.closest('.mxh-days')) return;
+    e.preventDefault();
+    const last = Number(p.today.slice(8));
+    const from = pick.day ? Number(pick.day.slice(8)) : last + (step < 0 ? 1 : 0);
+    day(p.days[Math.min(last, Math.max(1, from + step)) - 1].date);
+  });
+}
+
+// The words under the picture: what is tapped, and for a category how it compares with the month before (`before`, that month's
+// parts, or null while they are being read).
+export function mixHistorySay(p, pick, before) {
+  const line = (name, small) => `<span class="mxh-pick" aria-live="polite"><strong>${escapeHtml(name)}</strong>${small ? ` <small>${escapeHtml(small)}</small>` : ''}</span>`;
+  if (pick.day) return line(dayShort(pick.day), formatRupees(p.days[Number(pick.day.slice(8)) - 1]?.amount || 0));
+  if (pick.cat === REST) return line('Bills, moved', formatRupees(p.rest.amount));
+  const c = pick.cat && p.cats.find((x) => x.name === pick.cat);
+  if (c) {
+    const than = before ? againstLast(c.amount, before.cats.find((x) => x.name === c.name)?.amount || 0, MONTHS[Number(before.month.slice(5)) - 1].slice(0, 3)) : null;
+    return line(c.name, than ? `${than.diff ? `${formatRupees(than.diff)} ` : ''}${than.words}` : '');
+  }
+  return p.rest.amount > 0 ? `<button type="button" class="mxh-rest" id="hist-rest">Bills, moved ${formatRupees(p.rest.amount)}</button>` : '';
 }

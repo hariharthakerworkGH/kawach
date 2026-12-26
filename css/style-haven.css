@@ -267,18 +267,11 @@ html:root[data-style] #tabs:has(.nav-btn[data-view="add"].active) .nav-ind { opa
 :root[data-style] .k > .hv-chips { margin-bottom: 16px; }
 :root[data-style] .hv-chips button.hv-chip { font: inherit; font-size: var(--hv-fs-label); font-weight: 550; color: var(--hv-ink-2); cursor: pointer; }
 
-/* History: the net on one card with the days as little bars under it (the prototype's net card) */
+/* History: money in and out, and the net, on one card (behind "In and out") */
 :root[data-style] #hist-hero { padding: var(--hv-s4); }
 :root[data-style] #hist-hero .hero-label { font-size: var(--hv-fs-label); font-weight: 400; color: var(--hv-ink-2); letter-spacing: 0; }
 :root[data-style] #hist-hero .hero-amount { margin: 2px 0 10px; font-size: var(--hv-fs-figure); font-weight: 600; letter-spacing: -0.035em; color: var(--hv-ink); text-shadow: none; }
 :root[data-style] #hist-hero .hero-amount.negative { color: var(--hv-bad); }
-:root[data-style] #hist-hero #hist-days { background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; }
-:root[data-style] #hist-hero .hist-days__title { display: none; }
-:root[data-style] #hist-hero .hist-days__bars { display: flex; align-items: end; gap: 3px; height: 54px; padding: 0; background: none; box-shadow: none; }
-:root[data-style] #hist-hero .hist-days__col { flex: 1; min-width: 0; }
-:root[data-style] #hist-hero .hist-days__bar { background: var(--hv-well); box-shadow: inset 0 0 0 1px var(--hv-hair); border-radius: 3px 3px 1px 1px; opacity: 1; }
-:root[data-style] #hist-hero .hist-days__bar.is-top { background: linear-gradient(180deg, var(--hv-tide-b), var(--hv-tide-a)); box-shadow: none; }
-:root[data-style] #hist-hero .hist-days__ticks, :root[data-style] #hist-hero .hist-days__read { color: var(--hv-ink-3); font-size: var(--hv-fs-micro); }
 :root[data-style] #hist-hero .hero-under { display: flex; gap: var(--hv-s4); margin: 10px 0 0; padding: 0; background: none; box-shadow: none; }
 :root[data-style] #hist-hero .stat { display: flex; gap: 6px; padding: 0; border: 0; }
 :root[data-style] #hist-hero .stat-k { font-size: var(--hv-fs-label); color: var(--hv-ink-2); }

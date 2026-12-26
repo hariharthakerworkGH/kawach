@@ -41,6 +41,7 @@
 .k .txn-expanded { gap: var(--k-2); }
 .k .hist-edit { display: grid; gap: var(--k-2); margin-top: var(--k-2); }
 .k .hist-edit__top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--k-2); align-items: stretch; }
+.k .hist-edit__top > .hist-amount:only-child { grid-column: 1 / -1; }
 .k .hist-amount { display: flex; align-items: center; gap: var(--k-1); min-width: 0; padding: 0 var(--k-3);  border: 1px solid var(--k-border-subtle); border-radius: var(--k-r-md); background: var(--k-glass-1); color: var(--k-text-2); font-size: 18px; }
 .k .hist-amount:focus-within { border-color: var(--k-accent); box-shadow: 0 0 0 1px var(--k-accent); }
 .k .hist-amount .rv-amount-input { flex: 1; min-width: 0; width: 100%; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--k-text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }

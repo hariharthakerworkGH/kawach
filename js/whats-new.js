@@ -14,6 +14,22 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.7',
+    items: [
+      {
+        icon: 'history',
+        title: "A calmer History",
+        text: "One picture at a time: where it went, which days, or a calendar. Tap a category or a day to see its payments.",
+        guide: [{ view: 'transactions', target: '.mxh-sw', text: "Where, Days or Calendar. It opens the way you left it." }],
+      },
+      {
+        icon: 'card',
+        title: "Card spending counts in each category",
+        text: "History now adds card and bank payments together. Before, its ring left the card out.",
+      },
+    ],
+  },
+  {
     version: '9.6',
     items: [
       {

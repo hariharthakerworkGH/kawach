@@ -395,22 +395,6 @@ html:root[data-style] .view-container.k { background: transparent; }
 html:root[data-style] #tabs .nav-btn[data-view="add"] .nav-icon { position: relative; }
 html:root[data-style] #tabs .nav-btn[data-view="add"][data-waiting] .nav-icon::after { content: ""; position: absolute;   width: 14px; height: 14px; border-radius: 50%; background: var(--hv-bad); box-shadow: 0 0 0 3px var(--hv-paper); }
 
-/* ---- History's ring (5.74, mockups/7.12-cards-and-ring) ---- */
-.hv-ring__wrap { position: relative; width: min(300px, 100%); aspect-ratio: 1; margin: 0 auto; }
-.hv-ring__svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); }
-.hv-ring__arc { fill: none; stroke-width: 26; cursor: pointer; transition: opacity .25s, stroke-width .25s; }
-.hv-ring__arc.dim { opacity: 0.25; }
-.hv-ring__arc.on { stroke-width: 32; }
-.hv-ring__mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; padding: 0 70px; }
-.hv-ring__mid b { font-size: 30px; letter-spacing: -0.03em; color: var(--hv-ink); line-height: 1.1; }
-.hv-ring__mid span { font-size: 13px; color: var(--hv-ink-2); }
-.hv-ring__mid em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--hv-L1); }
-.hv-ring__badge { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; transition: transform .25s, opacity .25s; }
-.hv-ring__badge .hv-ic { width: 36px; height: 36px; border-radius: 50%; background: var(--hv-core); box-shadow: 0 0 0 1px var(--hv-hair), 0 4px 12px #0004; color: var(--hv-gem-ink); }
-.hv-ring__badge .hv-ic svg { width: 18px; height: 18px; }
-.hv-ring__badge.dim { opacity: 0.35; }
-.hv-ring__badge.on { transform: scale(1.15); }
-.hv-ring__badge.on .hv-ic { box-shadow: 0 0 0 2px var(--hv-L1), 0 6px 16px #0005; }
 .hv-histfold { margin: 0 0 10px; }
 
 /* The app does not zoom: a two-finger pinch or a double tap changes nothing (5.74.1). */

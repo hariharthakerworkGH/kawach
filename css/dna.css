@@ -2494,27 +2494,10 @@ body:has(:is(#view-container, .view-still).k) .nav-btn.active .nav-icon {
 /* ---- Plan: this month (4.25) ---- */
 .k .plan-month { padding: var(--k-4) var(--k-4) var(--k-3); }
 .is-arriving .committed-bar i { transform-origin: left center; animation: grow-x 700ms var(--k-ease) 120ms both; }
-@keyframes grow-up { from { transform: scaleY(0); } }
 @keyframes grow-x { from { transform: scaleX(0); } }
 
-/* ---- History: the month day by day (4.26) --------------------------------
- * A bar for what went out each day, the biggest day named under it; tapping a
- * bar takes the list to that day, which glows for a moment. The bars draw
- * themselves left to right as the screen arrives. */
-.k .hist-days { margin: var(--k-4) 0 var(--k-2); }
-.k .hist-days__bars { display: flex; align-items: flex-end; gap: 2px; height: 84px; }
-.k .hist-days__bar, .k .hist-days__none { flex: 1 1 0; min-width: 0; }
-.k .hist-days__bar { height: var(--h); padding: 0; border: 0; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--k-cyan) 55%, transparent); cursor: pointer; transform-origin: bottom center; }
-.k .hist-days__bar:focus-visible { outline: 2px solid var(--k-text); outline-offset: 2px; }
-.k .hist-days__none { height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--k-text) 8%, transparent); }
-
+/* ---- History ------------------------------------------------------------- */
 .k .hist-day { scroll-margin-top: 80px; }
-.k .hist-day.is-picked .hist-day-card { animation: day-picked 1.4s var(--k-ease); }
-@keyframes day-picked { 0%, 35% { box-shadow: 0 0 0 1.5px var(--k-cyan), 0 0 22px color-mix(in srgb, var(--k-cyan) 35%, transparent); } }
-.is-arriving .hist-days__bar { animation: grow-up 520ms var(--k-ease) calc(var(--i) * 14ms) both; }
-@media (prefers-reduced-motion: reduce) {
-  .k .hist-day.is-picked .hist-day-card { animation: none; }
-}
 
 /* ---- Coach: the answer card (4.27) -----------------------------------------
  * "Can I afford this?" answers with its verdict as a coloured pill, a bar for
@@ -2612,11 +2595,6 @@ body:has(:is(#view-container, .view-still).k) .nav-btn.active .nav-icon {
 .k .bar-in { fill: var(--k-grad-2a); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--k-grad-2a) 45%, transparent)); }
 .k .bar-out { fill: var(--k-grad-1a); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--k-grad-1a) 45%, transparent)); }
 .k #hist-hero .hero-amount { font-weight: 300; letter-spacing: -0.035em; }
-.k .hist-days__bar { background: linear-gradient(180deg, var(--k-grad-1a), var(--k-grad-1b)); opacity: 0.55; }
-.k .hist-days__bar.is-top { opacity: 1; background: linear-gradient(180deg, var(--k-grad-1a), var(--k-grad-1b)); box-shadow: 0 0 12px color-mix(in srgb, var(--k-grad-1a) 55%, transparent); }
-
-.k .hist-day.is-picked .hist-day-card { animation-name: day-picked-charts; }
-@keyframes day-picked-charts { 0%, 35% { box-shadow: 0 0 0 1.5px var(--k-grad-1a), 0 0 22px color-mix(in srgb, var(--k-grad-1a) 35%, transparent); } }
 
 /* ---- Coach in the Charts style (5.5): the answer's share bar on the gradients */
 .k .coach-share--good i { background: linear-gradient(90deg, var(--k-grad-2a), var(--k-grad-2b)); }
@@ -2837,20 +2815,6 @@ body:has(:is(#view-container, .view-still).k) .app-header {
 .k .tl-cols i.tl-other, .k .tl-hatch-note { display: none; }
 .k .tl-cols em { font-style: normal; font-size: 10.5px; line-height: 1; color: var(--k-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* --- History: what went out each day ------------------------------------------ */
-.k .hist-days__title { margin: 0 0 var(--k-3); font-size: var(--k-caption); font-weight: var(--k-w-fig); letter-spacing: var(--k-track-caption); text-transform: uppercase; color: var(--k-text-2); }
-.k .hist-days__col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 1px; margin: 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
-.k .hist-days__col .hist-days__bar { display: block; width: 100%; flex: none; }
-.k .hist-days__col.is-picked .hist-days__bar { opacity: 1; box-shadow: 0 0 10px color-mix(in srgb, var(--k-grad-1a) 55%, transparent); }
-.k .hist-days__col:focus-visible { outline: 2px solid var(--k-text); outline-offset: 2px; }
-.k .seg-fixed { display: block; width: 100%; min-height: 3px; border-radius: 2px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--k-text) 34%, transparent) 0 2px, transparent 2px 4px); }
-.k .seg-fixed.is-cut { clip-path: polygon(0 4px, 25% 0, 50% 4px, 75% 0, 100% 4px, 100% 100%, 0 100%); }
-.k .hist-days__ticks { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10.5px; color: var(--k-text-2); font-variant-numeric: tabular-nums; }
-.k .hist-days__read { margin: var(--k-2) 0 0; font-size: var(--k-caption); line-height: 1.4; color: var(--k-text-2); }
-.k .hist-days__read strong { color: var(--k-text); font-variant-numeric: tabular-nums; }
-.k .hist-days__fixed { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 0; font-size: var(--k-caption); line-height: 1.4; color: var(--k-text-2); }
-.k .hist-days__fixed i { flex: none; width: 12px; height: 8px; margin-top: 4px; border-radius: 2px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--k-text) 34%, transparent) 0 2px, transparent 2px 4px); }
-
 /* --- tick boxes: ours, not the browser's orange square ------------------------ */
 .k .hist-flag input[type="checkbox"], .k .checkbox-row input[type="checkbox"] {
   -webkit-appearance: none; appearance: none;
@@ -2886,7 +2850,6 @@ body:has(:is(#view-container, .view-still).k) .app-header {
 /* Small text that was already here, brought up to AA on the light looks. */
 .k .waves__key { color: var(--k-text-2); }
 .k .waves__key { gap: 2px; }
-.k .hist-days__bar.is-cut { clip-path: polygon(0 4px, 25% 0, 50% 4px, 75% 0, 100% 4px, 100% 100%, 0 100%); }
 
 /* ---- 5.24: the tap-to-explain bubble in Charts, with the colouring's own rim ---- */
 :root:not([data-style]) .explain-pop { border: 1px solid color-mix(in srgb, var(--k-grad-1a) 45%, transparent); box-shadow: 0 14px 28px -8px rgb(0 0 0 / 0.6), 0 0 18px color-mix(in srgb, var(--k-grad-1a) 22%, transparent); }

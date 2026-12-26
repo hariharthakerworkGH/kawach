@@ -182,8 +182,11 @@ Periods:
   it is work (`workCycle`, `workOwed` on `cards` in free-to-spend.js).
 - Every month chart says what it is, reads any day by dragging, and uses plain
   names: "You've spent", "Budget so far", "Most in one day". The days are drawn
-  once: "When it goes" is gone. History's day chart draws what you spent apart
-  from bills and moves, and cuts a day far above a usual one short.
+  once: "When it goes" is gone. History (9.7) shows one picture at a time, where
+  it went, the days or a calendar, and an arrow folds it away. All three are cut
+  from the rows behind Summary's Spent (`monthParts`, `js/month-parts.js`), card
+  and bank together, and each adds up to it; bills and moves stand apart in one
+  line, and a day far above a usual one is cut short.
 - Lent and borrowed (`js/people.js`): a payment carries `personId`, and
   gave or got decides the rest. Money lent from a bank account you spend
   from or a card comes off Left to spend; money back goes on again in the
@@ -536,7 +539,7 @@ classes are prefixed `hv-`, its properties `--hv-`), and `css/style-haven.css` i
 prototype did not show. Its screens are drawn with their own markup and real figures: Summary (`summary-looks.js` `havenTop`: the vault with the tide and its moods in words, "How <month> is
 going" you can drag across, the three shortcuts, Needs you, Latest payments, Where it went), Plan (`plan-looks.js`
 `havenMonth` and `plan.js` `havenArrange`: still to pay as cards with Mark paid, then Commitments, then Next 3 months),
-Accounts (`haven-ui.js` `havenAccounts`: cards you slide through), History (one net card with the days under it), Coach
+Accounts (`haven-ui.js` `havenAccounts`: cards you slide through), History (one picture over one list of payments), Coach
 (a vault on top). Add is a sheet that springs up from the raised middle button (`haven-sheet.js`), amount first on its own
 keypad with everything else behind "Details" (`add.js` `havenArrangeAdd`); a guide or the demo uses the Add screen instead.
 The tab bar is five tabs with Add raised in the middle; Coach is a button on Plan, and Plan stays lit while it is open.

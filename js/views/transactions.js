@@ -1,4 +1,4 @@
-import { getAll, put, remove, getSetting, setSetting } from '../db.js';
+import { getAll, put, remove, getSetting, setSetting, onLocalChange } from '../db.js';
 import { holdFocus } from '../overlay.js';
 import { isMoney, paiseFrom } from '../records.js';
 import { countsFor, nextMonthKey, salaryLike, monthKeyOf } from '../spending-month.js';
@@ -9,12 +9,11 @@ import { learnFromAssignment, fitsDirection, isIncomeCategory } from '../merchan
 import { filingSwipe } from '../haven-life.js';
 import { formatCurrency, formatRupees, formatMonthYear, formatDateNice } from '../format.js';
 import { categoryStyle } from '../category-style.js';
-import { lgIco } from './summary-looks.js';
 
 // The month stepper is drawn in the header (js/haven-ui.js moves it there once the screen is on show); until then it is in the screen.
 const navEl = (container, selector) => container.querySelector(selector) || document.querySelector(`.app-header ${selector}`);
-import { ringSlices, ringHtml, wireRing } from '../haven-ring.js';
-import { mixHistoryFigures, mixHistory, wireMixHistory } from '../mix.js';
+import { mixHistoryFigures, drawMixHistory, wireMixHistory, mixHistorySay, historyView, REST } from '../mix.js';
+import { monthParts, businessSpends } from '../month-parts.js';
 import { categoryIcon } from '../category-icons.js';
 import { isSplit, categorySlices, needsCategory, splitTotal } from '../splits.js';
 import { showToast } from '../toast.js';
@@ -23,7 +22,7 @@ import { dragToClose } from '../sheet-drag.js';
 import { isLiveCommitment, salaryDayPayments, aheadPayments, commitmentFor, tagCost } from '../commitments.js';
 import { markOf } from '../marker.js';
 import { commitmentField, cardPaymentField, isMonthEnd } from './add.js';
-import { looksLikeCardPayment, cashSide, spendMoves, moveWord } from '../transfers.js';
+import { looksLikeCardPayment, cashSide, spendMoves } from '../transfers.js';
 import { bankBalance, balanceAt } from '../account-metrics.js';
 import { isoLocal } from '../frequency.js';
 import { icon } from '../icons.js';
@@ -74,16 +73,32 @@ let moveForm = null; // the two questions of the open payment (js/views/move-fie
 let moveSaving = Promise.resolve(); // their last answer still being written, so Save can wait for it
 let shownIn = null;
 
+// The top of History (js/mix.js, page 9.24). `pick` is what is tapped in its picture, and the list follows it. `parts` is what the
+// month on screen went on (js/month-parts.js): null while it is being read, false when there is nothing to draw (a month still to
+// come). `before` is the month before's, for "more than Nov". Searching and filtering (`finding`) take the picture's place;
+// `foundHere` when they were opened on this screen and not by another one, so back closes them.
+const pick = { cat: '', day: '', all: false };
+let parts = null;
+let before = null;
+let finding = false;
+let foundHere = false;
+let lane = 'home';
+const picking = () => !finding && Boolean(pick.cat || pick.day);
+const pickKey = () => (picking() ? `${pick.cat}|${pick.day}` : '');
+let listedFor = ''; // the pick the list was last drawn for
+// The payments under a tapped category (or under Bills, moved) and how much of each is in it.
+const pickedIds = () => (picking() && pick.cat && parts ? (pick.cat === REST ? parts.rest : parts.cats.find((c) => c.name === pick.cat))?.ids || new Map() : null);
+
 // The phone's back button closes what is open here first: a payment, then
-// Select. Filters stay: arriving from Summary with one set, back should
-// return to Summary.
+// Select, then what is tapped at the top, then a search opened here. Filters
+// stay: arriving from Summary with one set, back should return to Summary.
 // The payment this screen was opened on (from Accounts): it is open because you tapped it over there, so back leaves the screen
 // instead of first closing it.
 let openedFor = null;
 
 // What this screen is showing, so that coming back to it from another puts it the way it was left (app.js).
 export function keep() {
-  return { search: filters.search, accountId: filters.accountId, categoryId: filters.categoryId, commitmentId: filters.commitmentId, amount: filters.amount, filter: null, month: filters.month };
+  return { search: filters.search, accountId: filters.accountId, categoryId: filters.categoryId, commitmentId: filters.commitmentId, amount: filters.amount, filter: null, month: filters.month, pick: { ...pick }, finding, foundHere };
 }
 
 export function onBack() {
@@ -97,6 +112,9 @@ export function onBack() {
   if (selecting) {
     selecting = false;
     selected.clear();
+  } else if (picking() || (finding && foundHere)) {
+    showAll(shownIn);
+    return true;
   } else {
     return false;
   }
@@ -108,6 +126,7 @@ export async function render(container, params = {}) {
   shownIn = container;
   const [allTransactions, categories, allAccounts, recurring, space, people, goals] = await Promise.all([getAll('transactions'), getAll('categories'), getAll('accounts'), getAll('recurring'), activeSpace(), getSetting('people', []), getGoals()]);
   moveDraft = null;
+  lane = space;
   // Only the lane on screen: Home's payments, or one business's.
   const accounts = allAccounts.filter(accountInSpace(space));
   const inLane = new Set(accounts.map((a) => a.id));
@@ -153,6 +172,11 @@ export async function render(container, params = {}) {
     expanded = openAfter;
     openedFor = openAfter;
   }
+  Object.assign(pick, { cat: '', day: '', all: false }, params.pick);
+  parts = null;
+  before = null;
+  foundHere = Boolean(params.foundHere);
+  finding = Boolean(params.finding || acrossMonths() || filters.accountId || filters.categoryId);
 
   container.classList.add('k');
   container.innerHTML = `
@@ -162,32 +186,42 @@ export async function render(container, params = {}) {
       <button type="button" id="month-next" aria-label="Month after">${icon('forward')}</button>
     </div>
     <div id="hist-salary"></div>
-    <section class="hero" id="hist-hero">
-      <div class="hero-top"><span class="hero-label">Net this month</span><span class="hero-label" id="hist-period"></span></div>
-      <p class="hero-amount" id="hist-net">&nbsp;</p>
-      <p class="hero-status" id="txn-count"></p>
-      <p class="hist-carry" id="hist-carry" hidden></p>
-      ${sixMonthCharts(lastSixMonths(transactions, accounts))}
-    </section>
-    <div class="hero-under" id="hist-stats"></div>
-    <div id="hist-days"></div>
-    <div class="hist-top">
-      <label class="lg-search">${icon('history')}<input type="search" id="txn-search" class="hist-search" placeholder="Name or amount" value="${escapeAttr(filters.search)}" aria-label="Search all months"></label>
-      <button type="button" id="txn-select" class="lg-ib hist-select-btn" aria-label="Select payments to change together" title="Select payments" aria-pressed="false">${icon('tick')}</button>
+    <section class="mx-hist" aria-label="Spending" aria-busy="true" style="--mxh-h:${topRoom()}px"></section>
+    <div class="hist-top mxh-3">
+      <label class="lg-search">${icon('search')}<input type="search" id="txn-search" class="hist-search" placeholder="Name or amount" value="${escapeAttr(filters.search)}" aria-label="Search all months"></label>
+      <span id="hist-say"></span>
+      <span>
+        <button type="button" id="txn-find" class="mxh-ic" aria-label="Search and filter" title="Search and filter">${icon('search')}</button>
+        <button type="button" id="txn-select" class="mxh-ic hist-select-btn" aria-label="Select payments to change together" title="Select payments" aria-pressed="false">${icon('tick')}</button>
+        <button type="button" id="hist-off" class="mxh-ic" aria-label="Show all payments" title="Show all payments" hidden>${icon('close')}</button>
+      </span>
     </div>
-    <div class="hist-chips">
-      <button type="button" id="txn-needs" class="hist-chip hist-needs lg-tag warn" hidden></button>
-      <button type="button" id="txn-scope" class="hist-chip hist-scope lg-tag" hidden></button>
-      <span class="lg-pick"><select id="txn-account" class="hist-chip" aria-label="Account">
-        <option value="">All accounts</option>
-        ${az(accounts).map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join('')}
-      </select></span>
-      <span class="lg-pick"><select id="txn-category" class="hist-chip" aria-label="Category">
-        <option value="">All categories</option>
-        <option value="uncategorized">Need a category</option>
-        ${categoryOptions(null)}
-      </select></span>
-      <button type="button" id="hist-charts" class="lg-tag hist-charts" aria-expanded="false">Charts ${icon('chevdown')}</button>
+    <div id="hist-tools" hidden>
+      <div class="hist-chips">
+        <button type="button" id="txn-needs" class="hist-chip hist-needs lg-tag warn" hidden></button>
+        <button type="button" id="txn-scope" class="hist-chip hist-scope lg-tag" hidden></button>
+        <span class="lg-pick"><select id="txn-account" class="hist-chip" aria-label="Account">
+          <option value="">All accounts</option>
+          ${az(accounts).map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join('')}
+        </select></span>
+        <span class="lg-pick"><select id="txn-category" class="hist-chip" aria-label="Category">
+          <option value="">All categories</option>
+          <option value="uncategorized">Need a category</option>
+          ${categoryOptions(null)}
+        </select></span>
+        <button type="button" id="hist-charts" class="lg-tag hist-charts" aria-expanded="false">In and out ${icon('chevdown')}</button>
+      </div>
+      <details class="section-fold hv-histfold" id="hist-fold">
+        <summary>In and out, month by month</summary>
+        <section class="hero" id="hist-hero">
+          <div class="hero-top"><span class="hero-label">Net this month</span><span class="hero-label" id="hist-period"></span></div>
+          <p class="hero-amount" id="hist-net">&nbsp;</p>
+          <div class="hero-under" id="hist-stats"></div>
+          <p class="hero-status" id="txn-count"></p>
+          <p class="hist-carry" id="hist-carry" hidden></p>
+          ${sixMonthCharts(lastSixMonths(transactions, accounts))}
+        </section>
+      </details>
     </div>
     <div class="txn-summary-row" id="select-row" hidden>
       <span id="select-note"></span>
@@ -204,27 +238,42 @@ export async function render(container, params = {}) {
       <button type="button" id="bulk-delete" class="bulk-del">Delete</button>
     </div>
   `;
-  arrangeHistory(container);
+  const fold = container.querySelector('#hist-fold');
+  container.querySelector('#hist-charts').addEventListener('click', () => { fold.open = !fold.open; });
+  fold.addEventListener('toggle', () => container.querySelector('#hist-charts').setAttribute('aria-expanded', String(fold.open)));
   // Redrawing the screen on show: its month box already sits in the header, so the new one takes its place there. A screen being
   // built out of sight keeps its own, for havenHeader to move once it is swapped in: handing it to the old header lost it when the
   // header was rebuilt (tapping History while on History emptied it, 4 Dec 2026).
   const shownNav = container.id === 'view-container' && document.querySelector('.app-header #hist-month');
   if (shownNav) shownNav.replaceWith(container.querySelector('#hist-month'));
-  // One card: the net, the days as little bars under it, In and Out beneath; the six-month chart folds away under
-  // "Month by month". The elements move with their ids, so filling them in later is unchanged.
-  const net = container.querySelector('#hist-net');
-  net.after(container.querySelector('#hist-days'));
-  container.querySelector('#hist-days').after(container.querySelector('#hist-stats'));
-  const chart = container.querySelector('#hist-hero > svg.chart');
-  if (chart) {
-    const more = document.createElement('details');
-    more.className = 'hv-more';
-    more.innerHTML = '<summary>Month by month</summary>';
-    const legend = container.querySelector('#hist-hero > .river-legend');
-    more.append(chart, ...(legend ? [legend] : []));
-    container.querySelector('#hist-hero').append(more);
-  }
   syncControls(container);
+
+  // The button pressed goes away, so a keyboard is handed the one in its place. A finger is not: it would leave a ring behind.
+  const byKey = (e) => e.detail === 0;
+  // A tap in the picture, or on the words under it.
+  const changed = () => {
+    drawTop(container);
+    if (pickKey() !== listedFor) resetPage(container);
+  };
+  wireMixHistory(container.querySelector('.mx-hist'), { pick, parts: () => parts, changed });
+  container.querySelector('#hist-say').addEventListener('click', (e) => {
+    if (!e.target.closest('#hist-rest')) return;
+    pick.cat = REST;
+    pick.day = '';
+    changed();
+    if (byKey(e)) container.querySelector('#hist-off').focus({ preventScroll: true });
+  });
+  container.querySelector('#hist-off').addEventListener('click', (e) => {
+    showAll(container);
+    if (byKey(e)) container.querySelector('#txn-find').focus({ preventScroll: true });
+  });
+  container.querySelector('#txn-find').addEventListener('click', () => {
+    finding = true;
+    foundHere = true;
+    drawTop(container);
+    renderList(container);
+    container.querySelector('#txn-search').focus({ preventScroll: true });
+  });
 
   const searchEl = container.querySelector('#txn-search');
   searchEl.addEventListener('input', () => {
@@ -253,14 +302,22 @@ export async function render(container, params = {}) {
 
   const step = (delta) => {
     // The slide's direction only (8.10's Mix shelf could jump two months at once; the sign is kept, harmless).
-    monthSwap(Math.sign(delta), () => ['#hist-month', '#hist-net', '#hist-stats', '#hist-days', '#txn-list'].map((q) => navEl(container, q)), () => {
+    monthSwap(Math.sign(delta), () => ['#hist-month', '.mx-hist', '.hist-top', '#txn-list'].map((q) => navEl(container, q)), () => {
       filters.month = shiftMonth(filters.month, delta);
       expanded = null;
       splitDraft = null;
+      Object.assign(pick, { cat: '', day: '', all: false });
+      const sec = container.querySelector('.mx-hist');
+      if (sec.offsetHeight) sec.style.setProperty('--mxh-h', `${sec.offsetHeight}px`);
+      sec.innerHTML = '';
+      sec.setAttribute('aria-busy', 'true');
+      parts = null;
+      before = null;
+      drawTop(container);
       resetPage(container);
-      drawMixTop();
+      loadTop(container);
       // A new month is a new page: start at its top.
-      const top = container.querySelector('#hist-ring').getBoundingClientRect().top + window.scrollY - 120;
+      const top = (finding ? container.querySelector('.hist-top') : sec).getBoundingClientRect().top + window.scrollY - 120;
       if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
     });
   };
@@ -307,37 +364,6 @@ export async function render(container, params = {}) {
     renderList(container);
   });
 
-  // A day on the chart takes you to that day in the list.
-  container.querySelector('#hist-days').addEventListener('click', (e) => {
-    // A day's column is about 10px wide, so a tap anywhere in the chart goes to the
-    // nearest day that has something (a thumb is not 10px).
-    let bar = e.target.closest('[data-day]');
-    const strip = e.target.closest('.hist-days__bars');
-    if (!bar && strip) {
-      const cols = [...strip.querySelectorAll('[data-day]')];
-      bar = cols.reduce((best, c) => {
-        const r = c.getBoundingClientRect();
-        const d = Math.abs(r.left + r.width / 2 - e.clientX);
-        return !best || d < best.d ? { c, d } : best;
-      }, null)?.c;
-    }
-    const day = bar && container.querySelector(`.hist-day[data-day="${bar.dataset.day}"]`);
-    if (!day) return;
-    // The line under the chart says what the day was; the list scrolls to it.
-    container.querySelectorAll('#hist-days .hist-days__col').forEach((c) => c.classList.toggle('is-picked', c === bar));
-    const read = container.querySelector('#hist-days [data-read]');
-    if (read) {
-      const e = Number(bar.dataset.e);
-      const f = Number(bar.dataset.f);
-      read.innerHTML = `${formatDateNice(bar.dataset.day)}: <strong>${formatRupees(e)}</strong> spent${f ? `, <strong>${formatRupees(f)}</strong> in bills and moves` : ''} · ${bar.dataset.n} payment${bar.dataset.n === '1' ? '' : 's'}`;
-    }
-    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    day.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-    day.classList.remove('is-picked');
-    void day.offsetWidth;
-    day.classList.add('is-picked');
-  });
-
   const listEl = container.querySelector('#txn-list');
   // The empty state's one button is the only thing on this screen that leaves it.
   listEl.addEventListener('click', (e) => {
@@ -350,34 +376,108 @@ export async function render(container, params = {}) {
   wireQuick(listEl, container);
   container.querySelector('#upi-card').addEventListener('click', (e) => { inflight = handleUpiCard(e, container); });
 
+  drawTop(container);
   renderList(container);
+  loadTop(container);
+  watchTop(container);
+}
 
-  drawMixTop();
+/* ---- The top (page 9.24): the month in one line, one picture, and the words under it ------------------------------------------- */
 
-  // js/mix.js: the month shown, day by day against its daily amount, above the ring, as a calendar or as bars. It follows
-  // History's own month arrows. The month's figures take a moment, so the list is drawn first and the top fills a space kept for
-  // it (css/mix.css).
-  function drawMixTop() {
-    const old = container.querySelector('.mx-hist');
-    if (filters.accountId || acrossMonths()) { old?.remove(); return; }
-    const key = filters.month;
-    if (old && old.dataset.key === key) return;
-    const slot = document.createElement('section');
-    slot.className = 'mx-hist';
-    slot.dataset.key = key;
-    slot.setAttribute('aria-busy', 'true');
-    const ring = container.querySelector('#hist-ring');
-    if (old) old.replaceWith(slot); else if (ring) ring.before(slot); else container.prepend(slot);
-    mixHistoryFigures(key)
-      .then((f) => {
-        if (!container.contains(slot)) return;
-        const html = f ? mixHistory(f, key) : '';
-        if (!html) { slot.remove(); return; }
-        slot.outerHTML = html;
-        wireMixHistory(container);
-      })
-      .catch((err) => { console.warn('Mix History top could not be drawn', err); slot.remove(); });
+// The room kept for the top while its figures are read, so the list does not jump when they arrive.
+const topRoom = () => { const v = historyView(); return v.shut ? 92 : v.view === 'cal' ? 316 : v.view === 'days' ? 200 : 188; };
+
+// What a month's spending went on, from the one calculation Summary reads; a business's own month is what its accounts paid out.
+// Null for a month still to come.
+async function partsOf(key) {
+  const now = isoLocal(new Date());
+  if (key > now.slice(0, 7)) return null;
+  const [y, m] = key.split('-').map(Number);
+  const rows = cache.transactions.filter((t) => countsFor(t) === key);
+  const month = { month: key, today: key === now.slice(0, 7) ? now : isoLocal(new Date(y, m, 0)), all: cache.transactions, rows, nameOf: catName };
+  if (lane !== 'home') {
+    const spends = businessSpends(rows);
+    return monthParts({ ...month, spends, spent: spends.reduce((s, x) => s + x.amount, 0) });
   }
+  const f = await mixHistoryFigures(key);
+  return monthParts({ ...month, spends: f.spends, spent: f.spentThisCycle, left: f.free, skip: new Set([...f.returned.map((r) => r.sent.id), ...(cache.cancelled || [])]) });
+}
+
+// Reads the figures of the month on screen and draws them; the list is on show already. Called again after a save, when the old
+// figures stay up until the new ones are ready.
+let topRun = 0;
+async function loadTop(container) {
+  topRun += 1;
+  const run = topRun;
+  const key = filters.month;
+  try {
+    const now = await partsOf(key);
+    if (run !== topRun) return;
+    parts = now || false;
+    // The category that was tapped can be gone after a change.
+    if (parts && pick.cat && pick.cat !== REST && !parts.cats.some((c) => c.name === pick.cat)) pick.cat = '';
+    drawTop(container);
+    if (picking() || pickKey() !== listedFor) {
+      if (!expanded && !splitDraft) renderList(container);
+    } else {
+      paintList(container);
+    }
+    const then = await partsOf(shiftMonth(key, -1));
+    if (run !== topRun) return;
+    before = then;
+    drawSay(container);
+  } catch (err) {
+    if (run !== topRun) return;
+    console.warn('The top of History could not be drawn', err);
+    parts = false;
+    drawTop(container);
+  }
+}
+
+// Anything saved while History is on show (a category, a new amount, a payment deleted) can change the top.
+let offWatch = () => {};
+function watchTop(container) {
+  offWatch();
+  let wait = 0;
+  const off = onLocalChange(() => {
+    clearTimeout(wait);
+    wait = setTimeout(() => {
+      if (!container.isConnected || shownIn !== container) off();
+      else loadTop(container);
+    }, 300);
+  });
+  offWatch = off;
+}
+
+function drawSay(container) {
+  container.querySelector('#hist-say').innerHTML = !finding && parts ? mixHistorySay(parts, pick, before) : '';
+}
+
+// The picture or the search, never both; one X undoes whichever is on.
+function drawTop(container) {
+  const sec = container.querySelector('.mx-hist');
+  sec.hidden = finding || parts === false || !cache.transactions.length;
+  sec.dataset.key = filters.month;
+  if (!sec.hidden && parts) drawMixHistory(sec, parts, pick);
+  drawSay(container);
+  const picked = picking();
+  container.querySelector('.hist-top').classList.toggle('finding', finding);
+  container.querySelector('.hist-top').hidden = !cache.transactions.length;
+  container.querySelector('#hist-tools').hidden = !finding;
+  container.querySelector('#txn-find').hidden = finding || picked;
+  container.querySelector('#txn-select').hidden = picked;
+  container.querySelector('#hist-off').hidden = !finding && !picked;
+}
+
+// Back to the whole month: nothing tapped, nothing searched for.
+function showAll(container) {
+  Object.assign(pick, { cat: '', day: '' });
+  if (finding) Object.assign(filters, { search: '', accountId: '', categoryId: '', commitmentId: '', amount: 0 });
+  finding = false;
+  foundHere = false;
+  syncControls(container);
+  drawTop(container);
+  resetPage(container);
 }
 
 // The controls show the filters as they are, so what you are looking at is
@@ -561,9 +661,14 @@ async function takeBack(undos, container) {
 
 function matching() {
   const needle = filters.search.trim().toLowerCase();
-  const month = acrossMonths() ? null : filters.month;
+  // What is tapped at the top: the payments its figure is made of, whichever day they carry; or one day's.
+  const only = pickedIds();
+  const day = picking() ? pick.day : '';
+  const month = acrossMonths() || only ? null : filters.month;
   return cache.transactions
     .filter((t) => {
+      if (only && !only.has(t.id)) return false;
+      if (day && t.date !== day) return false;
       // A payment is on the day it happened as well as in the month it counts for (tagged "For Nov"): what you did today is
       // always in today's list, whichever month the salary it was paid from belongs to.
       if (month && countsFor(t) !== month && t.date.slice(0, 7) !== month) return false;
@@ -652,65 +757,6 @@ function sideOf(t) {
   return cashSide(t, byId(t.accountId), cache.moves);
 }
 
-// Haven: the month's ring first, In and Out under it, and the old charts (net, day by day, month by month) behind a tap.
-function arrangeHistory(container) {
-  const hero = container.querySelector('#hist-hero');
-  const days = container.querySelector('#hist-days');
-  if (!hero || !days || container.querySelector('#hist-ring')) return;
-  const ring = document.createElement('section');
-  ring.id = 'hist-ring';
-  ring.className = 'lg-card lg-ringcard';
-  const fold = document.createElement('details');
-  fold.className = 'section-fold hv-histfold';
-  fold.id = 'hist-fold';
-  fold.innerHTML = '<summary>Day by day, and month by month</summary>';
-  hero.before(ring);
-  fold.append(hero, days);
-  // the charts wait behind a small tag among the chips, under the chips themselves
-  container.querySelector('.hist-chips').after(fold);
-  const chip = container.querySelector('#hist-charts');
-  const sync = () => chip.setAttribute('aria-expanded', String(fold.open));
-  chip.addEventListener('click', () => { fold.open = !fold.open; sync(); });
-  fold.addEventListener('toggle', sync);
-  container.querySelector('#hist-stats')?.setAttribute('hidden', '');
-}
-
-// A name for every slice of the ring (7.16). Money that left the bank with no category used to pour into one "No category" slice, which
-// counted a card bill, a cash withdrawal and a move to savings and said nothing about any of them. The category wins when there is one;
-// then what the money was: a card bill, cash, a move (and to what), the commitment it counts towards (an EMI, rent).
-function ringName(t) {
-  const named = catName(t.categoryId);
-  if (named) return named;
-  if (cardBill(t)) return 'Card bill';
-  if (/\b(ATW|NWD|ATM)\b/i.test(t.rawDescription || '')) return 'Cash withdrawal';
-  if (t.isTransfer) {
-    const why = putWord(t, { commitments: towardsList(), goals: cache.goals });
-    if (why) return why;
-    const to = cache.accounts.find((a) => a.id === t.movedTo);
-    return to && to.type === 'savings' ? 'Moved to savings' : to && isLoanAccount(to) ? 'Loan payment' : 'Moved elsewhere';
-  }
-  const c = commitmentFor(t, towardsList(), cache.accounts);
-  return c ? c.label || 'A commitment' : 'No category';
-}
-
-// What the ring and its legend say for the rows shown.
-function drawRing(container, rows, sum, across) {
-  const ring = container.querySelector('#hist-ring');
-  if (!ring) return;
-  ring.hidden = across;
-  if (across) return;
-  const byName = new Map();
-  for (const x of rows.filter((r) => sideOf(r) === 'out')) {
-    const name = ringName(x);
-    const cur = byName.get(name) || { name, amount: 0, icon: categoryStyle(catName(x.categoryId)).icon };
-    cur.amount += x.amount;
-    byName.set(name, cur);
-  }
-  const slices = ringSlices([...byName.values()]);
-  ring.innerHTML = ringHtml(slices, sum.in);
-  wireRing(ring, slices);
-}
-
 function totals(rows) {
   const sum = (side) => rows.filter((t) => sideOf(t) === side).reduce((s, t) => s + t.amount, 0);
   return { out: sum('out'), in: sum('in') };
@@ -723,6 +769,7 @@ function renderList(container) {
   cache.cancelled = new Set(refundPairs(cache.transactions, cardIds, isoLocal(new Date())).flatMap((p) => [p.purchase.id, p.refund.id]));
   const rows = matching();
   const across = acrossMonths();
+  listedFor = pickKey();
   // A month is always shown whole; only a search across years is shown in
   // parts.
   const visible = across ? rows.slice(0, filters.shown) : rows;
@@ -766,8 +813,6 @@ function renderList(container) {
     heroEl.className = 'hero';
     statsEl.innerHTML = '';
   }
-  container.querySelector('#hist-days').innerHTML = across ? '' : dayChart(rows, filters.month);
-  drawRing(container, counted, sum, across);
   const carried = carryLine(container, across, net);
   salaryQuestion(container, across);
   // The month in one sentence, said once (the six months below used to say
@@ -775,6 +820,13 @@ function renderList(container) {
   // went: taken from what last month left, or carried into the next.
   const prev = monthName(shiftMonth(filters.month, -1));
   const next = monthName(shiftMonth(filters.month, 1));
+  const nothing = filters.categoryId === 'uncategorized'
+    ? 'Every payment has a category'
+    : across || filters.accountId || filters.categoryId
+      ? 'Nothing matches'
+      : picking()
+        ? pick.day ? 'Nothing paid this day' : 'Carried over, no payment of its own'
+        : 'Nothing this month';
   container.querySelector('#txn-count').textContent = rows.length
     ? net > 0
       ? carried != null ? `${formatRupees(net)} more came in than went out, carried into ${next}.` : 'More came in than went out.'
@@ -785,11 +837,7 @@ function renderList(container) {
             ? `${formatRupees(-net)} more went out than came in, taken from what ${prev} left.`
             : `${formatRupees(-net)} more went out than came in, more than ${prev} left.`
         : 'In and out came to the same.'
-    : filters.categoryId === 'uncategorized'
-      ? 'Every payment has a category'
-      : across
-        ? 'Nothing matches'
-        : 'Nothing this month';
+    : '';
 
   // The "need a category" chip counts across everything, so it shows whether
   // or not this month has any.
@@ -807,7 +855,7 @@ function renderList(container) {
   container.querySelector('#txn-select-all').textContent = selected.size === rows.length && rows.length ? 'Clear' : `Select all ${rows.length}`;
 
   container.querySelector('#txn-list').innerHTML = cache.transactions.length
-    ? groupTemplate(visible, across)
+    ? visible.length ? groupTemplate(visible, across) : `<p class="hist-none">${nothing}</p>`
     : emptyState({
         what: 'No payments yet.',
         why: 'Kawach is empty until it sees your spending. Import a statement and the budget, the categories and the months all fill in.',
@@ -845,7 +893,7 @@ function renderList(container) {
 /* ---- UPI payments to people (7.13): one card above the list, one tap files the lot --------------------------------------------- */
 // What the card files is what the list shows: this month's (or the search's) payments to people that still have no category.
 function upiState(shape = upiShape(cache.transactions)) {
-  const rows = selecting ? [] : upiPeopleRows(matching());
+  const rows = selecting || picking() ? [] : upiPeopleRows(matching());
   return { rows, guess: groupGuess(rows, shape), tap: oneTap(rows, shape) };
 }
 
@@ -1132,91 +1180,46 @@ function groupTemplate(rows, across) {
       month = day.slice(0, 7);
       html += `<h3 class="hist-month-head">${formatMonthYear(day)}</h3>`;
     }
-    // The day's figure by the same rule as the month's (sideOf).
-    const net = list.reduce((s, t) => s + (sideOf(t) === 'in' ? t.amount : sideOf(t) === 'out' ? -t.amount : 0), 0);
+    // One day tapped at the top: the words above the list name it and its total already.
+    const head = picking() && pick.day ? '' : `<div class="hist-day-head"><span>${dayLabel(day)}</span><span class="hist-day-sum">${daySum(list)}</span></div>`;
     html += `
       <div class="hist-day" data-day="${day}">
-        <div class="hist-day-head"><span>${dayLabel(day)}</span>${net ? `<span class="${net > 0 ? 'in' : 'out'}">${net > 0 ? '+' : '−'}${formatRupees(Math.abs(net))}</span>` : ''}</div>
+        ${head}
         <div class="hist-day-card">${list.map(rowTemplate).join('')}</div>
       </div>`;
   }
   return html;
 }
 
-// The month day by day: a bar for what went out each day (money moved between
-// your own accounts left out, as in the totals), the biggest day named under
-// it. A bar is a button that takes you to that day in the list. Nothing went
-// out, no chart. Exported so it can be tested.
-/* What a payment is on the day chart: 'day' (spent that day: a purchase on a card
- * or from the bank), 'fixed' (left in one go: a card bill, a fixed cost, money
- * moved to savings), or null (money in, or moved between your own accounts). A
- * card purchase counts on the day it was swiped, which is when you spent it. */
-function dayKind(t) {
-  if (t.direction !== 'debit') return null;
-  const account = cache.accounts.find((a) => a.id === t.accountId);
-  const bill = Boolean(t.paysCardId || looksLikeCardPayment(t, 'bank'));
-  if (account && account.type === 'card') return t.isTransfer ? null : 'day';
-  if (sideOf(t) !== 'out') return null;
-  return t.isTransfer || bill || t.commitmentId ? 'fixed' : 'day';
+// What a day came to, said only when it has more than one payment: the part of each that counts as spending (card purchases too), or the
+// part that is in what is tapped at the top. A search can reach other months, whose spending is not worked out here: there it is what
+// was paid, less money moved.
+function daySum(list) {
+  if (list.length < 2) return '';
+  const own = pickedIds();
+  const part = own
+    ? (t) => own.get(t.id) || 0
+    : parts && list[0].date.startsWith(parts.month)
+      ? (t) => parts.counted.get(t.id) || 0
+      : (t) => (finding && t.direction === 'debit' && !t.isTransfer && !cardBill(t) ? t.amount : 0);
+  const sum = list.reduce((s, t) => s + part(t), 0);
+  return sum > 0 ? formatRupees(sum) : '';
 }
 
-export function dayChart(rows, month, kind = dayKind) {
-  const [y, m] = month.split('-').map(Number);
-  const days = new Date(y, m, 0).getDate();
-  // Two kinds of money out (5.23): what you spent through the day, and what
-  // left in one go - card bills, rent and other fixed costs, money moved to
-  // savings. On salary day the second is most of the month and flattened every
-  // other day to a stub, so the bar says each, and the tall one is cut short.
-  const every = new Array(days).fill(0);
-  const fixed = new Array(days).fill(0);
-  const count = new Array(days).fill(0);
-  for (const t of rows) {
-    const k = kind(t);
-    if (!k || t.date.slice(0, 7) !== month) continue;
-    const d = Number(t.date.slice(8, 10)) - 1;
-    (k === 'fixed' ? fixed : every)[d] += t.amount;
-    count[d] += 1;
+// The list is on show before the month's figures are read. When they arrive, only what depends on them is written again: each day's
+// total, and the payments that count towards a cost (part of one can be past its plan).
+function paintList(container) {
+  const byId = new Map(cache.transactions.map((t) => [t.id, t]));
+  for (const dayEl of container.querySelectorAll('.hist-day')) {
+    const rows = [...dayEl.querySelectorAll('.hist-row')];
+    const list = rows.map((r) => byId.get(r.dataset.id)).filter(Boolean);
+    const sum = dayEl.querySelector('.hist-day-sum');
+    if (sum) sum.textContent = daySum(list);
+    for (const r of rows) {
+      const t = byId.get(r.dataset.id);
+      if (t && costOf(t)) refreshRowLines(r, t);
+    }
   }
-  const top = Math.max(...every) || Math.max(...fixed);
-  if (!(top > 0)) return '';
-  const spent = every.filter((v) => v > 0).sort((a, b) => a - b);
-  const usual = spent.length ? spent[Math.floor((spent.length - 1) / 2)] : 0;
-  const big = every.indexOf(Math.max(...every));
-  const bills = fixed.reduce((a, b) => a + b, 0);
-  // A day far above a usual one (salary day, a big purchase) would flatten all the
-  // others to stubs, so the scale stops at four usual days and that bar is cut short.
-  const scaleTop = spent.length > 1 && usual > 0 ? Math.min(top, usual * 4) : top;
-  let cutBars = 0;
-  const iso = (i) => `${month}-${String(i + 1).padStart(2, '0')}`;
-  const bars = every
-    .map((v, i) => {
-      if (!v && !fixed[i]) return '<i class="hist-days__none"></i>';
-      const cutDay = v > scaleTop;
-      if (cutDay) cutBars += 1;
-      const e = Math.min(70, (v / scaleTop) * 70);
-      const fRaw = (fixed[i] / scaleTop) * 70;
-      const f = Math.min(30, fRaw);
-      const said = `${formatDateNice(iso(i))}: ${formatRupees(v)} spent${fixed[i] ? `, ${formatRupees(fixed[i])} in bills and moves` : ''}`;
-      return `<button type="button" class="hist-days__col" data-day="${iso(i)}" data-e="${v}" data-f="${fixed[i]}" data-n="${count[i]}" style="--i:${i}" aria-label="${said}">
-          ${fixed[i] ? `<i class="seg-fixed${fRaw > 30 ? ' is-cut' : ''}" style="height:${Math.max(3, f).toFixed(1)}%"></i>` : ''}
-          ${v ? `<i class="hist-days__bar${i === big ? ' is-top' : ''}${cutDay ? ' is-cut' : ''}" style="--h:${Math.max(4, e).toFixed(1)}%"></i>` : ''}
-        </button>`;
-    })
-    .join('');
-  const ticks = [1, 8, 15, 22, days].map((d) => `<span>${d}</span>`).join('');
-  return `<div class="hist-days">
-      <p class="hist-days__title">What you spent each day</p>
-      <div class="hist-days__bars">${bars}</div>
-      <div class="hist-days__ticks" aria-hidden="true">${ticks}</div>
-      <p class="hist-days__read" data-read aria-live="polite">${
-        !every[big]
-          ? 'Only bills and moves went out.'
-          : spent.length === 1
-            ? `<strong>${formatRupees(every[big])}</strong> spent, all on ${formatDateNice(iso(big))}`
-            : `Usual day <strong>${formatRupees(usual)}</strong> · most <strong>${formatRupees(every[big])}</strong> on ${formatDateNice(iso(big))}`
-      }</p>
-      ${bills || cutBars ? `<p class="hist-days__fixed"><i></i>${[bills ? `Hatched: bills and moves, ${formatRupees(bills)} in all (card bills, rent, savings).` : '', cutBars ? 'A zigzag top: a much bigger day, cut short. Tap it for the amount.' : ''].filter(Boolean).join(' ')}</p>` : ''}
-    </div>`;
 }
 
 // Opening or closing a payment redraws that payment alone (and the one it replaces). Redrawing the whole
@@ -1259,25 +1262,19 @@ function cancelledClass(t) {
 
 function rowTemplate(t) {
   const isOpen = expanded === t.id;
-  const split = isSplit(t);
-  const account = cache.accounts.find((a) => a.id === t.accountId);
-  const style = split ? { icon: categoryIcon('split'), color: 'var(--cat-none)' } : t.categoryId ? categoryStyle(catName(t.categoryId)) : { icon: categoryIcon('question'), color: 'var(--cat-uncategorized)' };
-  const sign = t.direction === 'credit' ? '+' : '−';
-  // Money moved between your own accounts is neither in nor out: grey.
+  const picture = isSplit(t) ? categoryIcon('split') : t.categoryId ? categoryStyle(catName(t.categoryId)).icon : categoryIcon(needsCategory(t) ? 'question' : 'transfer');
   const tone = t.isTransfer ? 'muted' : t.direction === 'credit' ? 'in' : 'out';
-  const sub = subHtml(t);
   return `
-    <div class="hist-row ${isOpen ? 'open' : ''} ${selected.has(t.id) ? 'selected' : ''}${cancelledClass(t)}" data-id="${t.id}">
+    <div class="hist-row ${isOpen ? 'open' : ''} ${selected.has(t.id) ? 'selected' : ''}${cancelledClass(t)}${isQuiet(t) ? ' is-quiet' : ''}" data-id="${t.id}">
       <div class="hist-line">
         ${selecting ? `<input type="checkbox" class="txn-check" ${selected.has(t.id) ? 'checked' : ''} aria-label="Select">` : ''}
         <button type="button" class="txn-main hist-main" aria-expanded="${isOpen}">
-          ${t.categoryId && !split ? lgIco(catName(t.categoryId), style.icon) : `<span class="lg-ico">${style.icon}</span>`}
+          <span class="hist-ic" aria-hidden="true">${picture}</span>
           <span class="hist-text">
             <span class="hist-name">${escapeHtml(displayName(t.rawDescription))}</span>
-            <span class="hist-sub">${sub}</span>
-            <span class="hist-towards-slot">${towardsHtml(t)}</span>
+            <span class="hist-sub">${subHtml(t)}</span>
           </span>
-          <span class="txn-amount ${tone}">${sign}${formatRupees(t.amount)}</span>
+          <span class="txn-amount ${tone}">${amountHtml(t)}</span>
         </button>
       </div>
       ${!selecting && !isOpen && t.joined && t.joined.at >= weekAgo() ? joinedLine(t) : ''}
@@ -1318,14 +1315,11 @@ function shutOpen(container) {
   swapRows(container, was);
 }
 
-// The small line under a payment's name. Pulled out of rowTemplate so the Edit
-// panel can refresh it in place when a work flag is ticked.
-//
-// NEW: a quiet tag for a work cost still to be claimed, and for the money that
-// settled one. Not shown on money moved between your own accounts, which the
-// totals ignore too.
+// The small words beside a payment's name (9.7: one line a row). The Edit panel refreshes them in place. In order: money that moved
+// says where to; a payment towards a cost on Plan says which; anything else says its category, unless that category is what is tapped at
+// the top. A tag (counts for another month, a person, owed back) takes the category's place and follows a cost's name. The account is
+// in the opened payment.
 function subHtml(t) {
-  const account = cache.accounts.find((a) => a.id === t.accountId);
   const person = t.personId && !t.isTransfer ? cache.people.find((p) => p.id === t.personId) : null;
   const elsewhere = countsFor(t) !== t.date.slice(0, 7);
   const workTag = t.isTransfer
@@ -1343,18 +1337,48 @@ function subHtml(t) {
         : t.direction === 'credit' && t.isShareBack
           ? '<span class="hist-tag hist-tag--in">Paid back by someone</span>'
           : '';
-  const bill = cardBill(t);
-  const text = [account ? escapeHtml(account.label) : '', bill ? 'card bill paid' : t.isTransfer ? moveWord(t, account) : '', isSplit(t) ? 'split' : ''].filter(Boolean).join(' · ');
   // A purchase and the refund that undid it say so in a tag (a line through the row hid the words and the amount).
   const refundTag = cache.cancelled && cache.cancelled.has(t.id) ? `<span class="hist-tag">${t.direction === 'credit' ? 'Refund' : 'Refunded'}</span>` : '';
-  const tags = workTag + refundTag;
-  // With a tag, the words go in their own box so that on a narrow screen it is
-  // the account name that is cut short, never the tag.
-  return tags ? `<span class="hist-sub-text">${text}</span>${tags}` : text;
+  const tags = [workTag, refundTag].filter(Boolean).join(', ');
+  const then = tags && `, ${tags}`;
+  const cost = costOf(t);
+  if (cardBill(t)) return `Card bill${then}`;
+  if (t.isTransfer) return `${escapeHtml(putWord(t, { commitments: towardsList(), goals: cache.goals }) || 'Moved')}${then}`;
+  if (cost) {
+    const name = cost.label || 'A commitment';
+    const same = name.trim().toLowerCase() === displayName(t.rawDescription).trim().toLowerCase();
+    // What went past the plan comes first: on a narrow phone the end of the line is what is cut.
+    const over = parts && parts.counted.get(t.id) > 0 && parts.counted.get(t.id) < t.amount ? `${formatRupees(parts.counted.get(t.id))} over ` : '';
+    return `<span class="hist-towards">${over}${same ? (over ? 'plan' : 'On Plan') : escapeHtml(name)}</span>${then}`;
+  }
+  if (tags) return tags;
+  const own = isSplit(t) ? 'Split' : catName(t.categoryId);
+  if (own && picking() && pick.cat === own) return '';
+  return own ? `<span class="hist-word">${escapeHtml(own)}</span>` : needsCategory(t) ? '<span class="hist-word">No category</span>' : '';
 }
 
-// The commitment a payment counts towards, on its own line under the account. A payment that is not one shows nothing there, so a row
-// with the line is mapped and a row without it is ordinary spending. The list is built once per set of records, not per row.
+// The cost on Plan a payment counts towards, if there is one.
+function costOf(t) {
+  if (t.direction !== 'debit' || t.isTransfer || cardBill(t) || (cache.cancelled && cache.cancelled.has(t.id))) return null;
+  return commitmentFor(t, towardsList(), cache.accounts) || null;
+}
+
+// Not day-to-day spending: money moved, a card's bill, a cost already set aside on Plan, a bill someone owes you back.
+function isQuiet(t) {
+  if (t.isTransfer || cardBill(t)) return true;
+  if (t.direction !== 'debit') return false;
+  return Boolean(t.isReimbursable) || (Boolean(costOf(t)) && !(parts && parts.counted.get(t.id) > 0));
+}
+
+// Money out carries no sign; money in does. With something tapped at the top, a payment that is only partly in it shows that part.
+function amountHtml(t) {
+  const sign = t.direction === 'credit' ? '+' : '';
+  const own = pickedIds()?.get(t.id);
+  if (own === undefined || Math.abs(own) === t.amount) return `${sign}${formatRupees(t.amount)}`;
+  return `<small>of ${formatRupees(t.amount)}</small> ${sign}${formatRupees(Math.abs(own))}`;
+}
+
+// Every cost a payment can count towards: Plan's, and each loan's EMI. Built once per set of records, not per row.
 let towardsFor = { commitments: null, accounts: null, list: [] };
 function towardsList() {
   if (towardsFor.commitments !== cache.commitments || towardsFor.accounts !== cache.accounts) {
@@ -1364,21 +1388,11 @@ function towardsList() {
   return towardsFor.list;
 }
 
-function towardsHtml(t) {
-  if (t.direction !== 'debit' || cardBill(t) || (cache.cancelled && cache.cancelled.has(t.id))) return '';
-  // Money put away says what for (9.3); a move with no reason has nothing to say here.
-  const name = t.isTransfer
-    ? putWord(t, { commitments: towardsList(), goals: cache.goals })
-    : (commitmentFor(t, towardsList(), cache.accounts) || { label: '' }).label ?? 'A commitment';
-  return name ? `<span class="hist-towards">${icon('bill')}<span class="hist-towards-name">${escapeHtml(name)}</span></span>` : '';
-}
-
-// Redraws the two small lines of a row in place after an edit, so an open Edit panel keeps the finger's place.
+// Redraws a row's small words and amount in place after an edit, so an open Edit panel keeps the finger's place.
 function refreshRowLines(rowEl, t) {
-  const subEl = rowEl.querySelector('.hist-sub');
-  if (subEl) subEl.innerHTML = subHtml(t);
-  const towardsEl = rowEl.querySelector('.hist-towards-slot');
-  if (towardsEl) towardsEl.innerHTML = towardsHtml(t);
+  rowEl.querySelector('.hist-sub').innerHTML = subHtml(t);
+  rowEl.querySelector('.hist-main .txn-amount').innerHTML = amountHtml(t);
+  rowEl.classList.toggle('is-quiet', isQuiet(t));
 }
 
 // The categories that fit a payment's account: business or home.
@@ -1391,6 +1405,7 @@ function fitting(t) {
 function expandedTemplate(t) {
   if (splitDraft && splitDraft.id === t.id) return splitTemplate(t);
   const split = isSplit(t);
+  const account = cache.accounts.find((a) => a.id === t.accountId);
   const fits = fitting(t);
   const timeValue = /^\d{2}:\d{2}/.test(t.time || '') ? t.time.slice(0, 5) : '';
   const moving = showsMove(t);
@@ -1401,7 +1416,7 @@ function expandedTemplate(t) {
   // says it is kept (every field also keeps itself as it is changed, so nothing is lost if you walk away).
   return `
     <div class="txn-expanded">
-      <p class="muted-note hist-raw">${escapeHtml(t.rawDescription)}</p>
+      <p class="muted-note hist-raw">${[t.isTransfer && account ? account.label : '', t.rawDescription].filter(Boolean).map(escapeHtml).join(' · ')}</p>
       <div class="hist-edit">
         <div class="hist-edit__top">
           <label class="hist-amount"><span aria-hidden="true">₹</span>
@@ -1901,8 +1916,7 @@ async function handleChange(e, container) {
   // The line under "What for" goes by the amount and the day.
   if (field !== 'rawDescription') moveForm?.refresh();
   // A new amount, day or wording can change which commitment the payment fits.
-  const towardsEl = rowEl.querySelector('.hist-towards-slot');
-  if (towardsEl) towardsEl.innerHTML = towardsHtml(t);
+  refreshRowLines(rowEl, t);
 }
 
 // The other half of a move follows a change to this one, on screen as well.

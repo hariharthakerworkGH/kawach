@@ -694,7 +694,7 @@ the answer, it is wrong.
 | Add | how fast can I record this? | the amount | what, category chips by recent use, account, date |
 | Accounts | where does my money sit? | the total, from statements only | one card per account, by kind |
 | Plan | what is fixed each month? | the hero: budget each month, with the committed bar | commitments (must, then flex), goals, budgets |
-| History | how do I find a payment? | the month and its in and out | six months in and out, then the list |
+| History | how do I find a payment? | spent and left, and one picture: where, days or calendar | the payments, in one compact list |
 | Coach | what should I do next? | the hero: left at this pace | one question at a time, one thing noticed |
 | Categories | where is my spending going? | the list | a quiet share bar on each row that has one |
 | Import | did it read my statement right? | Choose, Check, Done | the check table as one row group |
