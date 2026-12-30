@@ -20,6 +20,7 @@ import { MAX_PAISE, paiseFrom } from '../records.js';
 import { icon } from '../icons.js';
 import { moveContext, mountMove } from './move-fields.js';
 import { costBox } from './cost-sheet.js';
+import { askWhichCosts, saidLine } from './payback-sheet.js';
 import { displayName } from './transactions.js';
 
 // Bank alerts you've shared or pasted, each shown as a draft to check and
@@ -242,6 +243,24 @@ function otherField(d) {
 // 9.3: money moved out of a bank account, or into one, is asked where and what for, as in Add (js/views/move-fields.js). Money arriving on
 // a card is that card's bill and keeps its own two questions above.
 const moveForms = new WeakMap();
+// The work costs each open card's payback was ticked for (9.8), kept until it is saved.
+const paidBack = new WeakMap();
+// "This pays back a work cost" ticked: the window asks which, at once. Closed with no answer, the tick comes off again.
+async function askPaidBack(card) {
+  const box = card.querySelector('.al-reimb-in input');
+  const line = card.querySelector('.al-paid');
+  const draft = drafts.find((d) => d.item.id === card.dataset.id);
+  const typed = card.querySelector('.al-amount');
+  const payback = { amount: typed ? paiseFrom(typed.value) || 0 : draft.parsed.amount, date: card.querySelector('.al-date').value || localDay(), settles: paidBack.get(card) };
+  if (!box.checked) paidBack.delete(card);
+  else {
+    const ids = await askWhichCosts(payback, context.transactions, context.accounts);
+    if (ids) paidBack.set(card, ids);
+    else if (ids === null && !payback.settles) box.checked = false;
+  }
+  line.innerHTML = saidLine(paidBack.get(card), payback, context.transactions, context.accounts);
+  line.hidden = !line.innerHTML;
+}
 function moveFormOf(card) {
   const host = card.querySelector('.al-move');
   if (!host || !context.moves) return null;
@@ -394,6 +413,7 @@ function draftTemplate(d) {
         <input type="checkbox">
         <span>This pays back a work cost</span>
       </label>
+      <div class="al-paid" hidden></div>
 
       <label class="checkbox-row">
         <input type="checkbox" class="al-transfer" ${parsed.suggestTransfer ? 'checked' : ''}>
@@ -483,6 +503,11 @@ function wire(root, container) {
     // swapped for the commitment's own (owner, 1 Dec 2026: "if I select a commitment the category should be auto assigned").
     if (e.target.matches('.al-category')) c.dataset.catByHand = '1';
     if (e.target.matches('.al-commitment') && !c.dataset.catByHand) followCommitment(c);
+    if (e.target.matches('.al-reimb-in input')) askPaidBack(c);
+  });
+  root.addEventListener('click', (e) => {
+    const again = e.target.closest('.al-paid .pb-said');
+    if (again) askPaidBack(again.closest('.alert-card'));
   });
   root.querySelectorAll('.alert-card').forEach(syncOther);
   // 9.5: the cost is picked from the same list as in Add (js/views/cost-sheet.js)
@@ -550,6 +575,8 @@ function wire(root, container) {
       if (spent && pick.selectedOptions[0] && pick.selectedOptions[0].dataset.income) pick.value = '';
       card.querySelectorAll('.al-reimb-out').forEach((el) => (el.hidden = !spent));
       card.querySelectorAll('.al-reimb-in').forEach((el) => (el.hidden = spent));
+      const paid = card.querySelector('.al-paid');
+      paid.hidden = spent || !paid.innerHTML;
       return;
     }
 
@@ -784,6 +811,7 @@ function readEdits(card, draft, inline = false) {
     // A work cost to be paid back, or a payment that is one being paid back.
     isReimbursable: direction === 'debit' && Boolean(card.querySelector('.al-reimb-out input')?.checked),
     isSettlement: direction === 'credit' && Boolean(card.querySelector('.al-reimb-in input')?.checked),
+    settles: paidBack.get(card),
     isTransfer,
     paysCardId,
     commitmentId: card.querySelector('.al-commitment') ? card.querySelector('.al-commitment').value || null : null,

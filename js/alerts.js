@@ -452,7 +452,8 @@ export function resolveAccount(p, accounts, transactions) {
   // payment is never about the deposit: of several, the ones money is spent from come first.
   const spendable = byDigits.filter((a) => a.type === 'bank' || a.type === 'card' || a.type === 'cash');
   if (byDigits.length > 1 && spendable.length >= 1) byDigits = spendable;
-  if (byDigits.length === 1) return byDigits[0];
+  // A deposit with a number of its own still pays nobody: the message is about the account it belongs to.
+  if (byDigits.length === 1) return accounts.find((a) => a.id === byDigits[0].depositOf) || byDigits[0];
   if (byDigits.length > 1 && p.bank) {
     const bank = p.bank.toLowerCase();
     const named = (a) => {

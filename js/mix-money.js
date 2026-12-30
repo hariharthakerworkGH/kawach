@@ -7,7 +7,8 @@
  *  Q1  Summary: "In the bank". (Q1's "kept in <month>" line, Q2's jar and Q3's ask on Plan were taken out in 9.6, the owner's K3:
  *      "it doesn't make sense at all". Money moved to savings by Q3 stays as the move it was.)
  *  T   Summary: "Coming back to you", one line that opens (9.6 U2). A friend's share was counted as spent, so their payback raises Left; a work claim never
- *      was, so its money lands in the bank and Left stays. "Got it" writes the payback as Add would (person / settlement).
+ *      was, so its money lands in the bank and Left stays. "Got it" writes the payback as Add would (person / settlement), unless the
+ *      money is in the bank already: then it is matched to that deposit and nothing is added (9.8).
  *
  * Every figure comes from free-to-spend (or flexReport for a finished month); nothing here works money out again. A screen that
  * shows a figure after a change reads free-to-spend again and counts to it. */
@@ -16,7 +17,9 @@ import { computeFreeToSpend, bankNowLines, spareInBank } from './free-to-spend.j
 import { cardBillDue } from './account-metrics.js';
 import { cardStandings } from './card-standing.js';
 import { spendsFrom } from './transfers.js';
-import { accountInSpace, activeSpace } from './business.js';
+import { accountInSpace, activeSpace, homeRows } from './business.js';
+import { sparePaybacks, isGot, GOT, ROUNDED } from './reimbursable.js';
+import { openSheet } from './mix-sheet.js';
 import { sortAccounts, az } from './list-order.js';
 import { markBillPaid, markBillUnpaid, moveBillPayment, billSources, cardName } from './bill-pay.js';
 import { clockOf, isoLocal } from './frequency.js';
@@ -121,7 +124,7 @@ export function paybackRow(item, intoId, today, time = clockOf()) {
     accountId: intoId,
     date: today,
     time,
-    rawDescription: item.kind === 'friend' ? `From ${item.name}` : `Work claim paid back · ${item.name}`,
+    rawDescription: item.kind === 'friend' ? `From ${item.name}` : `${GOT}${item.name}`,
     amount: item.amount,
     direction: 'credit',
     categoryId: null,
@@ -142,24 +145,79 @@ export async function sayAdded(words) {
   const f = await computeFreeToSpend();
   lastSaid = { html: escapeHtml(`${words} Left to spend ${formatRupees(f.free)}.`), at: Date.now() };
 }
+
+/* The money may be in the bank already: its SMS was pasted, or its statement imported. Writing it again counted it twice (owner,
+ * 30 Dec 2026), so "Got" looks first. A deposit of the last week already marked as a work payback, with enough of it unused, is
+ * taken without a word. Money in that only could be it is asked about, once each. Resolves with that deposit, undefined when the
+ * money is new, or null when the question was closed. */
+const isNew = new Set(); // deposits he said are something else, until the app is closed
+async function alreadyIn(item, rows, accounts, today) {
+  const days = (t) => Math.round((at(today) - at(t.date)) / 864e5);
+  const home = homeRows(rows, accounts).filter((t) => t.direction === 'credit' && !t.isTransfer && !isGot(t) && days(t) >= 0);
+  const plain = home.filter((t) => !t.isSettlement && !t.personId && !t.isShareBack && !t.notRepayment);
+  let maybe;
+  if (item.kind === 'friend') maybe = plain.filter((t) => t.amount === item.amount && days(t) <= 14);
+  else {
+    const from = rows.find((t) => t.id === item.costId)?.date || '';
+    const spare = sparePaybacks(homeRows(rows, accounts)).filter((s) => s.transaction.date >= from && !isGot(s.transaction)).sort((a, b) => (a.transaction.date < b.transaction.date ? 1 : -1));
+    const sure = spare.find((s) => s.spare + ROUNDED >= item.amount && days(s.transaction) <= 7);
+    if (sure) return sure.transaction;
+    maybe = [...spare.map((s) => s.transaction).filter((t) => days(t) <= 60), ...plain.filter((t) => t.date >= from && t.amount + ROUNDED >= item.amount && days(t) <= 3)];
+  }
+  maybe = maybe.filter((t) => !isNew.has(t.id)).slice(0, 4);
+  if (!maybe.length) return undefined;
+  const id = await openSheet({
+    title: 'Is it already in the bank?',
+    sub: `${formatRupees(item.amount)} · ${item.name}`,
+    headLabel: 'Cancel',
+    body: `<div class="pb-ins">${maybe.map((t) => `<button type="button" class="pb-said" data-in="${escapeAttr(t.id)}"><span>${formatRupees(t.amount)}<small>${escapeHtml(displayName(t.rawDescription || ''))} · ${shortDay(t.date)}</small></span><i>This one</i></button>`).join('')}</div>
+      <button type="button" class="mx-step mxq-fill mxq-wide pb-new">No, add ${formatRupees(item.amount)}</button>`,
+    onOpen: (box, close) => box.addEventListener('click', (e) => {
+      const one = e.target.closest('[data-in]');
+      if (one) close(one.dataset.in);
+      else if (e.target.closest('.pb-new')) close('new');
+    }),
+  });
+  if (id === 'new') maybe.forEach((t) => isNew.add(t.id));
+  return id ? maybe.find((t) => t.id === id) : null;
+}
+
+// Saves what "Got" said: on the deposit already there, or as money in of its own. 'in', 'new', or null when nothing was saved.
+async function saveGot(item, into, today) {
+  const [rows, accounts] = await Promise.all([getAll('transactions'), getAll('accounts')]);
+  const was = await alreadyIn(item, rows, accounts, today);
+  if (was === null) return null;
+  if (!was) await put('transactions', paybackRow(item, into.id, today));
+  else await put('transactions', { ...was, ...(item.kind === 'friend' ? { personId: item.personId } : { isSettlement: true, settles: [...(was.settles || []), item.costId] }), updatedAt: Date.now() });
+  return was ? 'in' : 'new';
+}
+let saving = Promise.resolve(); // one at a time: two quick taps can name the same deposit
+
 async function gotIt(sum, li, item, into, f, today) {
-  if (!li || li.classList.contains('back')) return;
+  const btn = li && li.querySelector('.mx-got');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  const turn = saving.then(() => saveGot(item, into, today));
+  saving = turn.catch(() => {});
+  const how = await turn.catch(() => null);
+  if (!how) {
+    btn.disabled = false;
+    return;
+  }
   li.classList.add('back');
-  li.querySelector('.mx-got').disabled = true;
-  await put('transactions', paybackRow(item, into.id, today));
   const now = await computeFreeToSpend();
   const hf = sum.querySelector('.mx-hf');
   const bk = sum.querySelector('.mx-bk');
-  await flyTo(li.querySelector('.mx-num'), item.kind === 'friend' ? hf : bk || hf, 'fig', `+${formatRupees(item.amount)}`);
+  if (how === 'new' || item.kind === 'friend') await flyTo(li.querySelector('.mx-num'), item.kind === 'friend' ? hf : bk || hf, 'fig', `+${formatRupees(item.amount)}`);
   const said = sum.querySelector('.mx-said');
-  if (bk) { tween(bk, bankTotal(f, today), bankTotal(now, today)); pulse(bk); }
+  if (bk && how === 'new') { tween(bk, bankTotal(f, today), bankTotal(now, today)); pulse(bk); }
   if (now.free !== f.free) {
     tween(hf, Math.abs(f.free), Math.abs(now.free), (v) => formatRupees(v));
     pulse(hf);
   } else sum.querySelector('.mx-same')?.classList.add('show');
   const words = item.kind === 'friend'
     ? `${num(item.amount)} back from ${escapeHtml(item.name)}. Left to spend goes up.`
-    : `${num(item.amount)} claim paid into the bank. Left to spend stays.`;
+    : how === 'in' ? `${num(item.amount)} matched to money already in the bank.` : `${num(item.amount)} claim paid into the bank. Left to spend stays.`;
   lastSaid = { html: words, at: Date.now() };
   if (said) said.innerHTML = words;
   // Then the screen is drawn again from the saved rows, so every figure under the top is the new one too.

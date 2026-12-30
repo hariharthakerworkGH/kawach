@@ -1621,7 +1621,7 @@ function renderBill(bill, account) {
         <span class="bill-when bill-paid"><i class="bill-dot" aria-hidden="true"></i>Paid${account.statementPeriodEnd ? ` · bill of ${formatDateNice(account.statementPeriodEnd)}` : ''}</span>
         <span class="bill-amount in">${formatRupees(bill.amount)}</span>
       </div>
-      <div class="bill-actions"><button type="button" class="link-btn bill-toggle-paid" data-id="${account.id}">Mark unpaid</button></div>
+      ${bill.onCard ? '' : `<div class="bill-actions"><button type="button" class="link-btn bill-toggle-paid" data-id="${account.id}">Mark unpaid</button></div>`}
     `;
   }
   const overdue = bill.daysLeft != null && bill.daysLeft < 0;

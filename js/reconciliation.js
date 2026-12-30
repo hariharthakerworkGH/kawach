@@ -55,6 +55,28 @@ export function doubledOnCard(rows, importedAt = new Map()) {
   return pairs;
 }
 
+// A deposit linked to a bank account shares its number but pays nobody, so a bank's message saved on it is about the bank account.
+export const messagesOnDeposits = (accountId, accounts, rows) => {
+  const deposits = new Set(accounts.filter((a) => a.type === 'savings' && a.depositOf === accountId).map((a) => a.id));
+  return rows.filter((t) => deposits.has(t.accountId) && t.source === 'alert' && !t.isTransfer && !t.settledWith && !t.notSame);
+};
+
+// Those already saved beside the bank's own line for the same payment (same day, amount and direction), one line to one message: the
+// money had left both the account and its deposit. A message saved after the statement was read cannot be on it.
+export function doubledOnDeposits(accounts, rows, importedAt = new Map()) {
+  const pairs = [];
+  for (const bank of accounts.filter((a) => a.type === 'bank')) {
+    const messages = messagesOnDeposits(bank.id, accounts, rows);
+    for (const line of messages.length ? rows.filter((t) => t.accountId === bank.id && t.source === 'statement') : []) {
+      if (line.alertKey || line.alertRef || line.joined) continue;
+      const read = importedAt.get(line.importBatchId);
+      const at = messages.findIndex((m) => m.date === line.date && m.amount === line.amount && m.direction === line.direction && !(m.createdAt && read && m.createdAt > read));
+      if (at >= 0) pairs.push({ line, entry: messages.splice(at, 1)[0] });
+    }
+  }
+  return pairs;
+}
+
 export function matchAgainstManualEntries(rows, loggedTxns, { cardStatement = false } = {}) {
   const pool = loggedTxns.map((t) => ({ ...t, _claimed: false }));
   const proposals = [];

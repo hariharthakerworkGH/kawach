@@ -1,6 +1,7 @@
 import { settleOtherSide } from './transfers.js';
 import { setMove } from './move-money.js';
 import { get, getAll, put, remove, newId } from './db.js';
+import { foldTapped } from './import-safety.js';
 import { splitAlerts, parseAlert, alertFingerprint } from './alerts.js';
 import { learnFromAssignment } from './merchant-rules.js';
 import { loadLearned, learnFrom } from './alert-learning.js';
@@ -184,8 +185,8 @@ export async function saveAlert(item, edits) {
   // that fits the way the money went.
   if (edits.direction === 'debit' && edits.isReimbursable) transaction.isReimbursable = true;
   if (edits.direction === 'credit' && edits.isSettlement) transaction.isSettlement = true;
-  // 9.12 P1: the work costs this payback was ticked for in Add (an alert opened there, 9.15 F1); js/reimbursable.js pays them first.
-  if (transaction.isSettlement && Array.isArray(edits.settles) && edits.settles.length) transaction.settles = edits.settles;
+  // The work costs this payback was ticked for (js/views/payback-sheet.js), [] for none of them; js/reimbursable.js pays them first.
+  if (transaction.isSettlement && Array.isArray(edits.settles)) transaction.settles = edits.settles;
   // Money in from someone you shared a bill with, and a commitment payment made early for next month: as Add saves them.
   if (edits.direction === 'credit' && !edits.isSettlement && edits.isShareBack) transaction.isShareBack = true;
   if (edits.direction === 'debit' && edits.forNextMonth && edits.commitmentId) transaction.forNextMonth = true;
@@ -198,6 +199,7 @@ export async function saveAlert(item, edits) {
   if (edits.transferDecided) transaction.transferManual = true;
 
   await put('transactions', transaction);
+  await foldTapped(transaction);
   markFresh(transaction.id);
   // A move of money has two ends: the account you said it came from / went to shows it too, so both balances are right.
   if (edits.move) await setMove(transaction, edits.move); // with what it was for (9.3, js/move-money.js)

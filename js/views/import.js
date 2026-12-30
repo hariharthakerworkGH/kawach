@@ -11,7 +11,7 @@ import { detectParser, parsers } from '../parsers/registry.js';
 import { hidesAmounts } from '../parsers/secret-digits.js';
 import { matchCategoryForDescription, learnFromAssignment, fitsDirection } from '../merchant-rules.js';
 import { detectTransfers } from '../transfers.js';
-import { matchAgainstManualEntries, applyProposal } from '../reconciliation.js';
+import { matchAgainstManualEntries, applyProposal, messagesOnDeposits } from '../reconciliation.js';
 import { formatCurrency, formatDateNice, formatMonthYear, formatRupees, ordinal } from '../format.js';
 import { computeFreeToSpend } from '../free-to-spend.js';
 import { loanPosition } from '../loans.js';
@@ -859,7 +859,9 @@ async function analyse() {
   );
   // An entry already answered "a different payment" (or "decide later") is not asked about again in this review.
   const answers = (state.answers ||= new Map());
-  const pool = [...listRows, ...logged].map((t) => (['no', 'later'].includes(answers.get(t.id)) ? { ...t, notSame: true } : t));
+  // A message saved on this account's linked deposit is about this account (js/reconciliation.js): the line takes it over.
+  const onDeposits = messagesOnDeposits(account.id, await getAll('accounts'), allTxns).filter((t) => rows.some((r) => r && r.date === t.date && r.amount === t.amount && r.direction === t.direction));
+  const pool = [...listRows, ...logged, ...onDeposits].map((t) => (['no', 'later'].includes(answers.get(t.id)) ? { ...t, notSame: true } : t));
   const { unmatchedManual, proposals } = matchAgainstManualEntries(rows.filter(Boolean), pool, { cardStatement: account.type === 'card' && !provisional });
   // Same amount a day or two off is a guess, so it is a question (28 Nov 2026: the app counts, never binds), but for the one certain
   // case on a card (cardTwin, js/reconciliation.js). "Yes" pairs it exactly like a certain match; anything else leaves both as they are.

@@ -18,7 +18,7 @@ import { categoryStyle } from '../category-style.js';
 import { categoryIcon } from '../category-icons.js';
 import { isoLocal } from '../frequency.js';
 import { spareInBank, bankNowLines } from '../free-to-spend.js';
-import { needsYou } from '../free-to-spend-parts.js';
+import { needsYou, periodMonth } from '../free-to-spend-parts.js';
 import { asShown } from '../renewal-moves.js';
 
 /* What is left of the money set aside that Kawach can follow: the same rows
@@ -28,9 +28,12 @@ export function keptBack(f) {
 }
 
 /* The set-asides Kawach can follow, split in two: what still has something left (most left first), and what is used up or
- * over. The first list adds up to keptBack(); the second is folded away. */
-export function keptItems(f) {
-  const rows = (f.tracker || []).filter((t) => t.setAside && !t.skipped && t.status !== 'untracked' && t.amount > 0);
+ * over. The first list adds up to keptBack(); the second is folded away.
+ * One paid by card runs by the card's cycle, and in a month's last days that is already the next month's: its money is not kept back
+ * for this month, so it waits until the 1st (30 Dec 2026). */
+export function keptItems(f, today = isoLocal(new Date())) {
+  const nextMonths = (t) => t.period === 'cycle' && t.periodStart && periodMonth(t.periodStart) > today.slice(0, 7);
+  const rows = (f.tracker || []).filter((t) => t.setAside && !t.skipped && t.status !== 'untracked' && t.amount > 0 && !nextMonths(t));
   const left = rows.filter((t) => t.left > 0 && ['ok', 'heading-over', 'part'].includes(t.status)).sort((a, b) => b.left - a.left);
   return { left, usedUp: rows.filter((t) => !left.includes(t)) };
 }

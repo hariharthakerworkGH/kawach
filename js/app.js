@@ -9,7 +9,7 @@ import { getSyncConfig, getSyncPassphrase, syncNow } from './sync.js';
 import { CASH_ACCOUNT_ID } from './config.js';
 import { detectTransfers } from './transfers.js';
 import { statementDayFixes } from './account-metrics.js';
-import { forgetOldUndo, joinCardPairs } from './import-safety.js';
+import { forgetOldUndo, joinCardPairs, joinDepositPairs, joinGot } from './import-safety.js';
 import { showToast } from './toast.js';
 import { setCustomStyles } from './category-style.js';
 import { APP_VERSION, pokeUpdate, noteUpdate } from './version.js';
@@ -876,6 +876,8 @@ async function init() {
   await forgetOldUndo();
   // A clean-up that fails must not keep the app shut; it is tried again next time.
   await joinCardPairs().catch(() => {});
+  await joinDepositPairs().catch(() => {});
+  await joinGot().catch(() => {});
   // NEW (5.18): the short Summary is for people starting out. Someone who
   // already had payments or commitments when it arrived keeps the full one
   // they know, until they choose otherwise in How it looks.

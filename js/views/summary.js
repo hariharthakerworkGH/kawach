@@ -33,6 +33,8 @@ import { showToast } from '../toast.js';
 import { askConfirm } from '../dialog.js';
 import { redraw } from '../redraw.js';
 import { tidyFlags } from '../reimbursable.js';
+import { askWhichCosts, markPayback } from './payback-sheet.js';
+import { foldTapped } from '../import-safety.js';
 import { installCard, wireInstallCard } from '../install.js';
 import { backupStatus } from '../drive.js';
 import { incomeWords, isVariableIncome, businesses, activeSpace, setCurrentSpace, accountInSpace, commitmentInSpace, businessSpace, businessRunway } from '../business.js';
@@ -607,9 +609,14 @@ async function renderDashboard(container) {
   on('.owed-report', () => dashboardEl.dispatchEvent(new CustomEvent('navigate', { bubbles: true, detail: { view: 'workreport' } })));
   // One tap: this money in was the employer paying back (the same flag as ticking "This pays back a work cost").
   on('.owed-yes', async (btn) => {
-    const txn = (await getAll('transactions')).find((t) => t.id === btn.dataset.txn);
+    const [rows, accounts] = await Promise.all([getAll('transactions'), getAll('accounts')]);
+    const txn = rows.find((t) => t.id === btn.dataset.txn);
     if (!txn) return;
-    await put('transactions', tidyFlags({ ...txn, isSettlement: true, updatedAt: Date.now() }));
+    const ids = await askWhichCosts(txn, rows, accounts);
+    if (ids === null) return;
+    const payback = tidyFlags({ ...markPayback({ ...txn }, ids), updatedAt: Date.now() });
+    await put('transactions', payback);
+    await foldTapped(payback);
     showToast('Marked as paid back by your employer');
     redraw(container, () => renderDashboard(container));
   });

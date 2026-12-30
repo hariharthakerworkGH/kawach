@@ -20,8 +20,8 @@ const ROWS = 3;
 
 export async function render(container, params = {}) {
   const [categories, allAccounts, recurring, space] = await Promise.all([getAll('categories'), getAll('accounts'), getAll('recurring'), activeSpace()]);
-  // As Add's account list: the lane on screen, and never a loan or the provident fund
-  const accounts = allAccounts.filter(accountInSpace(space)).filter((a) => ['bank', 'card', 'cash', 'savings'].includes(a.type));
+  // As Add's account list: the lane on screen, and never a loan, the provident fund or a deposit linked to a bank account
+  const accounts = allAccounts.filter(accountInSpace(space)).filter((a) => ['bank', 'card', 'cash', 'savings'].includes(a.type) && !a.depositOf);
   const today = isoLocal(new Date());
   // The same first account as Add: the cash pocket, else the first bank you spend from, else a card.
   const spendable = (a) => a.type === 'bank' && a.spending !== false;

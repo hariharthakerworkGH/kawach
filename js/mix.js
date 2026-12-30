@@ -316,7 +316,8 @@ const shortDay = (iso) => at(iso).toLocaleDateString('en-GB', { day: 'numeric', 
 const WAL_SHUT = 38;
 const WAL_TALL = 56;
 const WAL_OPEN = 76;
-const billWords = (d) => (d < 0 ? 'bill overdue' : d === 0 ? 'bill today' : d === 1 ? 'bill tomorrow' : `bill in ${d} days`);
+// "bill in 18 days" read as a bill still to be made (30 Dec 2026); it is how long is left to pay the one there is
+const billWords = (d) => (d < 0 ? 'overdue' : d === 0 ? 'due today' : d === 1 ? 'due tomorrow' : `due in ${d} days`);
 let walletOpen = false;
 let shownCard = null;
 // the screen the wallet was last drawn in: app.js builds a new one for each visit, a redraw (a bill marked paid, an edit) reuses it
@@ -369,7 +370,7 @@ export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null)
       + (pct > SAFE_USE && !pay ? `<span class="mx-wp b${band}">${pct}% used</span>` : '')
       + (pay ? `<span class="mx-wp pay">pay ${rupees(pay.amount)} by ${shortDay(pay.by)}</span>` : '');
     const said = `${name}, ${rupees(owed)} owed now${free != null ? `, a spend today is paid in ${free} days${r === best ? ', the one to use today' : ''}` : ''}`
-      + `${due ? `, ${billWords(billIn)} (${shortDay(due.dueDate)})` : ''}${pct != null ? `, ${pct}% of its limit used${pct > SAFE_USE ? ', lenders like under 30%' : ''}` : ''}`
+      + `${due ? `, bill ${billWords(billIn)} (${shortDay(due.dueDate)})` : ''}${pct != null ? `, ${pct}% of its limit used${pct > SAFE_USE ? ', lenders like under 30%' : ''}` : ''}`
       + `${pay ? `. Pay ${rupees(pay.amount)} by ${shortDay(pay.by)} and its statement on ${shortDay(pay.statement)} shows ${pay.after}% used` : ''}. Tap for its bill and details`;
     return `<button type="button" class="mx-wc" data-g="card" style="--c:${r.ink};top:${i * (walletOpen ? WAL_OPEN : tall ? WAL_TALL : WAL_SHUT)}px" data-id="${escapeAttr(account.id)}" aria-label="${escapeAttr(said)}"${walletOpen ? '' : ' inert'}><span class="mx-wnm">${escapeHtml(name)}</span>${num(owed)}`
       + `${end || pills ? `<span class="mx-wtg">${end ? `<span class="mx-we">•• ${escapeHtml(end)}</span>` : ''}${pills}</span>` : ''}`
@@ -379,7 +380,7 @@ export function mixAccounts(f, cards, today = isoLocal(new Date()), root = null)
   const next = cards.map((c) => c.bill).filter((b) => b && !b.paid && b.amount > 0 && b.dueDate).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))[0];
   const n = cards.length;
   return `<section class="mx-acc" aria-label="Your money">${bankLine}
-    <div class="mx-ctot"><span><small>${n} card${n === 1 ? ' owes' : 's owe'} now</small>${num(total)}</span>${next ? `<span class="mx-cchip hot">Bill ${shortDay(next.dueDate)} · ${rupees(next.amount)}</span>` : ''}</div>
+    <div class="mx-ctot"><span><small>${n} card${n === 1 ? ' owes' : 's owe'} now</small>${num(total)}</span>${next ? `<span class="mx-cchip hot">Due ${shortDay(next.dueDate)} · ${rupees(next.amount)}</span>` : ''}</div>
     <div class="mx-wal${walletOpen ? ' open' : ''}${tall ? ' tall' : ''}" style="--n:${n}">${faces.join('')}<button type="button" class="mx-wopen" aria-label="Your ${n} card${n === 1 ? '' : 's'}. Tap to spread them"${walletOpen ? ' hidden' : ''}></button></div>
     ${panelHtml('card')}
     <p class="mx-wtap">${walletTap(walletOpen)}</p>${tiles}</section>`;

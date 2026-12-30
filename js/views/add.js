@@ -9,8 +9,8 @@ import { categoryStyle } from '../category-style.js';
 import { showToast } from '../toast.js';
 import { FREQUENCIES, DEFAULT_FREQUENCY, toMonthly, toYearly, isoLocal, clockOf } from '../frequency.js';
 import { formatCurrency, formatRupees, formatDateNice } from '../format.js';
-import { unsettledCosts } from '../reimbursable.js';
-import { displayName } from './transactions.js';
+import { askWhichCosts, saidLine, markPayback } from './payback-sheet.js';
+import { foldTapped } from '../import-safety.js';
 import { MAX_PAISE, paiseFrom } from '../records.js';
 import { isLiveCommitment } from '../commitments.js';
 import { isBusinessCategory, isBusinessAccount, activeSpace, accountInSpace } from '../business.js';
@@ -73,8 +73,8 @@ export async function render(container, params = {}) {
           <span class="k-picker__mark" id="add-account-mark"></span>
           <select id="add-account" class="k-select">
             ${az(accounts)
-              // A loan or the provident fund is not somewhere you spend from.
-              .filter((a) => ['bank', 'card', 'cash', 'savings'].includes(a.type))
+              // A loan, the provident fund or a deposit linked to a bank account is not somewhere you spend from.
+              .filter((a) => (['bank', 'card', 'cash', 'savings'].includes(a.type) && !a.depositOf) || a.id === initialAccountId)
               .map((a) => `<option value="${a.id}" ${a.id === initialAccountId ? 'selected' : ''}>${escapeHtml(a.label)}</option>`)
               .join('')}
           </select>
@@ -277,6 +277,7 @@ export async function render(container, params = {}) {
         container.querySelector(`#${other.id}-toggle`).setAttribute('aria-checked', 'false');
       }
       if (box.checked) setMoved(false); // money moved is never a work cost, nor anyone paying you back
+      if (box === settleEl && box.checked) askPick();
       paintPick();
     });
   });
@@ -314,43 +315,29 @@ export async function render(container, params = {}) {
     moveForm = null;
   };
   movedToggle.addEventListener('click', () => setMoved(!movedEl.checked));
-  // 9.12 P1: which work costs this payback is for. The costs still owed are listed oldest first; the one owed exactly the
-  // amount typed is ticked for you until you tick something yourself. Saved as `settles` (js/reimbursable.js): what is
-  // left of the payback after the ticked costs still goes on the oldest, as before.
+  // Which work costs this payback is for: asked in a window of its own the moment the switch goes on (9.8; it was a list under the
+  // switch, easy to miss). The answer stands under the switch and a tap opens it again. Saved as `settles` (js/reimbursable.js).
   const pickEl = container.querySelector('#add-pick');
   const amountBox = container.querySelector('#add-amount');
-  const homeIds = new Set(allAccounts.filter((a) => !isBusinessAccount(a)).map((a) => a.id));
-  let picked = null; // null: the app's guess; a Set once ticked by hand
-  const owedCosts = () => unsettledCosts(transactions.filter((t) => homeIds.has(t.accountId) || t.accountId === CASH_ACCOUNT_ID));
-  const pickedIds = () => [...pickEl.querySelectorAll('input:checked')].map((b) => b.value);
-  function paintPick() {
-    const costs = settleEl.checked && direction === 'credit' ? owedCosts() : [];
-    pickEl.hidden = costs.length === 0;
-    if (!costs.length) {
-      pickEl.innerHTML = '';
-      return;
+  let picked = null; // the ids ticked, [] for none of them; null until answered
+  const payback = () => ({ amount: paiseFrom(amountBox.value) || 0, date: container.querySelector('#add-date').value || today, settles: picked });
+  async function askPick() {
+    const ids = await askWhichCosts(payback(), transactions, allAccounts);
+    if (ids) picked = ids;
+    else if (ids === null && !picked) {
+      // closed with no answer: the switch goes back off
+      settleEl.checked = false;
+      container.querySelector('#add-settle-toggle').setAttribute('aria-checked', 'false');
     }
-    const amount = paiseFrom(amountBox.value) || 0;
-    const exact = costs.find((u) => u.amount === amount);
-    const on = picked || new Set(exact ? [exact.transaction.id] : []);
-    pickEl.innerHTML = `<p class="add-pick__q">Which work costs does it pay back?</p>${costs
-      .map((u) => `<label class="add-pick__row"><input type="checkbox" value="${escapeHtml(u.transaction.id)}"${on.has(u.transaction.id) ? ' checked' : ''}><span class="add-pick__n">${escapeHtml(displayName(u.transaction.rawDescription || u.transaction.description || ''))}<small>${formatDateNice(u.transaction.date)}${u.amount < u.transaction.amount ? ' · part paid' : ''}</small></span><b>${formatRupees(u.amount)}</b></label>`)
-      .join('')}<p class="add-pick__sum" aria-live="polite"></p>`;
-    paintMatched(costs);
+    paintPick();
   }
-  function paintMatched(costs = owedCosts()) {
-    const amount = paiseFrom(amountBox.value) || 0;
-    const ids = new Set(pickedIds());
-    const ticked = costs.filter((u) => ids.has(u.transaction.id)).reduce((t, u) => t + u.amount, 0);
-    const line = pickEl.querySelector('.add-pick__sum');
-    if (line) line.textContent = amount ? `${formatRupees(Math.min(ticked, amount))} of ${formatRupees(amount)} matched` : 'Type the amount first';
+  function paintPick() {
+    if (!settleEl.checked || direction !== 'credit') picked = null;
+    pickEl.innerHTML = saidLine(picked, payback(), transactions, allAccounts);
+    pickEl.hidden = !pickEl.innerHTML;
   }
-  pickEl.addEventListener('change', () => {
-    picked = new Set(pickedIds());
-    paintMatched();
-  });
-  // The amount is typed after the switch as often as before it: the guess follows it until a tick is made by hand.
-  amountBox.addEventListener('input', () => (picked ? paintMatched() : paintPick()));
+  pickEl.addEventListener('click', (e) => { if (e.target.closest('.pb-said')) askPick(); });
+  amountBox.addEventListener('input', () => { if (picked) paintPick(); });
   // Shows the row that fits the way the money went, and clears the other: a
   // payment switched from Spent to Received must not carry "Reimbursable" with it.
   // Cash is a pocket (js/cash.js): a cash spend counts today, and the screen says so. Not shown while the rule is off.
@@ -747,9 +734,7 @@ export async function render(container, params = {}) {
     // Never Income for a spend, whatever slipped through.
     if (direction === 'debit' && categories.some((c) => c.id === transaction.categoryId && isIncomeCategory(c))) transaction.categoryId = null;
     if (direction === 'credit' && settleEl.checked) {
-      transaction.isSettlement = true;
-      const ids = pickEl.hidden ? [] : pickedIds();
-      if (ids.length) transaction.settles = ids;
+      markPayback(transaction, picked);
     } else if (direction === 'credit' && shareEl.checked) transaction.isShareBack = true;
     // NEW: only with a commitment to apply it to (the switch is disabled
     // without one, and this is the second lock).
@@ -775,7 +760,10 @@ export async function render(container, params = {}) {
       moreAlerts = await pendingCount();
     } else {
       if (move) await setMove(transaction, move);
-      else await put('transactions', transaction);
+      else {
+        await put('transactions', transaction);
+        await foldTapped(transaction);
+      }
       // Kept in this screen's list too, so the next payback typed here sees this one's costs as paid.
       transactions.push(transaction);
       markFresh(transaction.id);

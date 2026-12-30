@@ -14,6 +14,26 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.8',
+    items: [
+      {
+        icon: 'history',
+        title: "Work money: tick what it paid",
+        text: "Mark money in as paid back by your employer and a window asks which work costs it covers. \"Got it\" now uses a deposit you already saved, so the bank goes up once.",
+      },
+      {
+        icon: 'card',
+        title: "Card bills settle themselves",
+        text: "A card's own \"payment received\" message for the whole bill marks it paid. Card faces now say when the bill is due.",
+      },
+      {
+        icon: 'history',
+        title: "Doubled money put right",
+        text: "Work money or a payment that was counted on two rows is now one. Undo is in History.",
+      },
+    ],
+  },
+  {
     version: '9.7',
     items: [
       {

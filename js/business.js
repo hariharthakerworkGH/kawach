@@ -4,6 +4,7 @@ import { monthKeyOf } from './spending-month.js';
 import { isDemo } from './demo-flag.js';
 import { isLiveCommitment, commitmentMatcher } from './commitments.js';
 import { bankBalance } from './account-metrics.js';
+import { CASH_ACCOUNT_ID } from './config.js';
 
 // Everyone who doesn't live on a salary.
 //
@@ -117,7 +118,12 @@ export async function activeSpace() {
 }
 
 export const accountInSpace = (space) => (a) => (space === 'home' ? !isBusinessAccount(a) : isBusinessAccount(a) && a.space === space);
-export const commitmentInSpace = (space) => (r) => (space === 'home' ? !r.space || r.space === 'home' : r.space === space);
+// Work costs and what pays them back are the home's: business accounts are left out, cash with no account of its own is in.
+export function homeRows(transactions, accounts) {
+  const home = new Set(accounts.filter(accountInSpace('home')).map((a) => a.id));
+  return transactions.filter((t) => home.has(t.accountId) || t.accountId === CASH_ACCOUNT_ID);
+}
+export const commitmentInSpace =(space) => (r) => (space === 'home' ? !r.space || r.space === 'home' : r.space === space);
 
 // Business accounts from before there were spaces, and a business chosen as
 // the main income with none named yet, get a business to belong to.

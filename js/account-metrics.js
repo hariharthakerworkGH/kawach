@@ -87,14 +87,25 @@ export function billPayments(card, transactions) {
   );
 }
 
-// `transactions` (optional): a payment filed another way also marks the bill paid.
+// The card's own "payment received", when it covers the bill: the whole amount, or rounded up by under ₹100. It used to lower what
+// the card owes and leave the bill asking to be paid (30 Dec 2026). Kept apart from billPayments, because "Mark unpaid" removes
+// those and this row is the card's own. A smaller payment is a part payment; "Paying ahead" was said not to be for the bill.
+export function cardSidePayment(card, transactions) {
+  if (!card || card.type !== 'card' || !(card.statementDue > 0) || !transactions) return null;
+  const over = (t) => t.amount - card.statementDue;
+  return transactions.find((t) => t.accountId === card.id && t.direction === 'credit' && t.isTransfer && !t.paysCurrent && over(t) >= 0 && over(t) < 10000 && (!card.statementPeriodEnd || t.date > card.statementPeriodEnd)) || null;
+}
+
+// `transactions` (optional): a payment filed another way also marks the bill paid. `onCard`: the card itself says it was paid.
 export function cardBillDue(account, transactions = null) {
   if (account.type !== 'card' || account.statementDue == null) return null;
+  const onCard = Boolean(cardSidePayment(account, transactions));
   return {
     amount: account.statementDue,
     minimum: account.statementMinDue ?? null,
     dueDate: account.statementDueDate ?? null,
-    paid: account.statementDuePaid === true || billPayments(account, transactions).length > 0,
+    onCard,
+    paid: account.statementDuePaid === true || onCard || billPayments(account, transactions).length > 0,
     daysLeft: account.statementDueDate ? daysUntil(account.statementDueDate) : null,
   };
 }

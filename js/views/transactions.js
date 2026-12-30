@@ -29,13 +29,14 @@ import { icon } from '../icons.js';
 import { categoriesFor, activeSpace, accountInSpace, isBusinessAccount, isVariableIncome, moveToAccount } from '../business.js';
 import { sortCommitments, sortCategories, usageCounts, az } from '../list-order.js';
 import { tidyFlags } from '../reimbursable.js';
-import { undoJoin } from '../import-safety.js';
+import { undoJoin, undoFold, foldTapped } from '../import-safety.js';
 import { inOutBars, cashRiver } from '../charts.js';
 import { escapeHtml, escapeAttr, emptyState, monthSwap, foldAway, takeFresh, washRow, slidingPill } from '../ui.js';
 import { putWord } from '../put-away.js';
 import { setMove, clearMove, followHalf, removeWithHalf, otherEnd, debitHalf, otherHalfOf, isWrittenHalf } from '../move-money.js';
 import { moveContext, mountMove, NOWHERE } from './move-fields.js';
 import { choiceOf, costBox } from './cost-sheet.js';
+import { askWhichCosts, saidLine, markPayback } from './payback-sheet.js';
 import { getGoals } from '../goals.js';
 import { openSheet } from '../mix-sheet.js';
 import { refundPairs } from '../card-refunds.js';
@@ -1277,8 +1278,8 @@ function rowTemplate(t) {
           <span class="txn-amount ${tone}">${amountHtml(t)}</span>
         </button>
       </div>
-      ${!selecting && !isOpen && t.joined && t.joined.at >= weekAgo() ? joinedLine(t) : ''}
-      ${isOpen ? `<div class="win-dim" data-keep-live></div><section class="win hist-win${held.id === t.id ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="Edit a payment"><div class="win-hd"><b>Edit a payment</b><button type="button" class="mxq-lnk win-shut">Close</button></div><div class="win-in">${t.joined ? joinedLine(t) : ''}${expandedTemplate(t)}</div></section>` : ''}
+      ${!selecting && !isOpen && (t.folded || t.joined)?.at >= weekAgo() ? joinedLine(t) : ''}
+      ${isOpen ? `<div class="win-dim" data-keep-live></div><section class="win hist-win${held.id === t.id ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="Edit a payment"><div class="win-hd"><b>Edit a payment</b><button type="button" class="mxq-lnk win-shut">Close</button></div><div class="win-in">${t.folded || t.joined ? joinedLine(t) : ''}${expandedTemplate(t)}</div></section>` : ''}
     </div>
   `;
 }
@@ -1287,7 +1288,7 @@ function rowTemplate(t) {
 // opened payment.
 const weekAgo = () => isoLocal(new Date(Date.now() - 7 * 864e5));
 const joinedLine = (t) =>
-  `<div class="hist-joined"><span>Joined with your entry of ${formatDateNice(t.joined.entry.date)}</span><button type="button" class="mxq-lnk hist-unjoin">Undo</button></div>`;
+  `<div class="hist-joined"><span>${t.folded ? `${t.folded.rows.length} &quot;Got&quot; ${t.folded.rows.length === 1 ? 'entry' : 'entries'} joined into this` : `Joined with your entry of ${formatDateNice(t.joined.entry.date)}`}</span><button type="button" class="mxq-lnk hist-unjoin">Undo</button></div>`;
 
 /* The open payment is a window over the list (9.6, the look of js/window.js), drawn inside its own row so that everything that
  * looks for the row's fields finds them. Called after every drawing: focus stays in it, and it stays scrolled where it was. */
@@ -1486,6 +1487,8 @@ function reportField(t) {
 // saving writes the same field back. Money out can be Reimbursable; money in
 // can settle one. Neither is offered on money moved between your own accounts
 // or on a business account, where the app would ignore the flag anyway.
+const paidLine = (t) => (t.isSettlement ? saidLine(t.settles, t, cache.transactions, cache.accounts, 'Paid the oldest work costs first') : '');
+
 function workFlagField(t) {
   const account = cache.accounts.find((a) => a.id === t.accountId);
   if (t.isTransfer || (account && isBusinessAccount(account))) return '';
@@ -1494,7 +1497,7 @@ function workFlagField(t) {
   const work = `<label class="hist-flag">
       <input type="checkbox" class="rv-field" data-field="${field}" ${t[field] ? 'checked' : ''}>
       <span>${debit ? 'Work cost: my employer pays this back' : 'This pays back a work cost'}</span>
-    </label>`;
+    </label>${debit ? '' : `<div class="hist-paid">${paidLine(t)}</div>`}`;
   // Money in can also be someone paying back their share of what you paid up front: it comes off what you spent.
   return debit || t.personId
     ? work
@@ -1808,16 +1811,32 @@ async function handleChange(e, container) {
       box?.focus();
       return;
     }
-    if (e.target.checked) t[field] = true;
+    const box = e.target;
+    if (field === 'isSettlement' && box.checked) {
+      // which work costs it paid (9.8); closed with no answer, the tick comes off again
+      const ids = await askWhichCosts(t, cache.transactions, cache.accounts);
+      if (ids === null) {
+        box.checked = false;
+        return;
+      }
+      markPayback(t, ids);
+    } else if (box.checked) t[field] = true;
     else delete t[field];
     // No longer a work cost: it has nothing to be handed in for (js/work-report.js).
-    if (field === 'isReimbursable' && !e.target.checked) delete t.claimSubmitted;
+    if (field === 'isReimbursable' && !box.checked) delete t.claimSubmitted;
     // No longer a payback: the costs it was for are owed again (js/reimbursable.js, settles).
-    if (field === 'isSettlement' && !e.target.checked) delete t.settles;
+    if (field === 'isSettlement' && !box.checked) delete t.settles;
     // Money in is an employer paying back or someone else, never both.
-    if (e.target.checked && field === 'isSettlement') delete t.isShareBack;
-    if (e.target.checked && field === 'isShareBack') { delete t.isSettlement; delete t.settles; }
+    if (box.checked && field === 'isSettlement') delete t.isShareBack;
+    if (box.checked && field === 'isShareBack') { delete t.isSettlement; delete t.settles; }
     await save(t);
+    if (await foldTapped(t)) {
+      await reread();
+      renderList(container);
+      return;
+    }
+    const paid = rowEl.querySelector('.hist-paid');
+    if (paid) paid.innerHTML = paidLine(t);
     // Refreshed in place, so the Edit panel stays open under the finger.
     refreshRowLines(rowEl, t);
     return;
@@ -2095,9 +2114,19 @@ function openQuick(id, container) {
   release = holdFocus(sheet, { initial: '.month-act' });
   const on = (cls, fn) => sheet.querySelector(cls)?.addEventListener('click', fn);
   on('.q-flag', async () => {
-    if (t[flag]) delete t[flag];
-    else t[flag] = true;
+    if (t[flag]) {
+      delete t[flag];
+      delete t[debit ? 'claimSubmitted' : 'settles'];
+    } else if (debit) t[flag] = true;
+    else {
+      close(); // the question has a window of its own
+      const ids = await askWhichCosts(t, cache.transactions, cache.accounts);
+      if (ids === null) return;
+      markPayback(t, ids);
+      delete t.isShareBack;
+    }
     await save(t);
+    if (await foldTapped(t)) await reread();
     close();
     renderList(container);
     showToast(t[flag] ? (debit ? 'Marked as a work cost' : 'Marked as paying one back') : 'Marked as ordinary');
@@ -2144,15 +2173,29 @@ async function handleClick(e, container) {
     return;
   }
 
+  // the work costs a payback was for, chosen again
+  const paidBox = e.target.closest('.hist-paid');
+  if (paidBox) {
+    if (!e.target.closest('.pb-said')) return;
+    const ids = await askWhichCosts(t, cache.transactions, cache.accounts);
+    if (!ids) return;
+    markPayback(t, ids);
+    await save(t);
+    if (await foldTapped(t)) {
+      await reread();
+      renderList(container);
+    } else paidBox.innerHTML = paidLine(t);
+    return;
+  }
   if (e.target.closest('.hist-unjoin')) {
     await inflight;
-    await undoJoin(t);
+    await (t.folded ? undoFold(t) : undoJoin(t));
     await reread();
     expanded = null;
     splitDraft = null;
     moveDraft = null;
     renderList(container);
-    showToast('Two payments again');
+    showToast(t.folded ? 'Separate payments again' : 'Two payments again');
     return;
   }
   if (e.target.closest('.win-shut')) return void shutOpen(container);
