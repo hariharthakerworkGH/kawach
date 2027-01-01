@@ -33,6 +33,13 @@ export async function moveContext() {
   };
 }
 
+/* Whether a payment can be money put by for every policy at once: it left an account you spend from. */
+export const canPutBy = (account, direction) => direction === 'debit' && spendsFrom(account) && !isBusinessAccount(account);
+
+/* Where the policies' money goes, as the other end of a move: an account's id, null when you keep it yourself, undefined when nobody has
+ * said yet (or it is the account the payment left, which cannot be where it went). */
+export const keptEnd = (keep, accountId) => (!keep ? undefined : keep.self ? null : keep.accountId === accountId ? undefined : keep.accountId);
+
 const monthWord = (iso) => new Date(`${iso.slice(0, 7)}-15T12:00:00`).toLocaleDateString('en-IN', { month: 'long' });
 
 /* What the answer does, in one line, or ''. `row` is the payment as it would be saved; `held` what Plan keeps back for each pot. */
@@ -70,7 +77,7 @@ export function moveLine({ row, from, to, otherId, choice, ctx, held }) {
  *   start     { otherId, choice } already saved, or null to have them filled in for you
  *   toClass   a class for the account box, for a screen that reads it itself
  *   onPick    called after the person changes either answer
- * Returns { value(quiet), refresh(), set({ otherId, choice }) }. */
+ * Returns { value(quiet), refresh(), setPolicies(), words() }. */
 export function mountMove(host, { ctx, read, start = null, guess = '', toClass = '', onPick = () => {} }) {
   let otherId = start ? start.otherId || '' : guess;
   let choice = start ? start.choice || '' : '';
@@ -152,6 +159,14 @@ export function mountMove(host, { ctx, read, start = null, guess = '', toClass =
   });
   return {
     refresh,
+    /* "All policies" picked in the cost list: what for is answered, and where too when it is known where that money is kept. */
+    setPolicies() {
+      const end = keptEnd(ctx.keep, read().accountId);
+      if (end !== undefined) otherId = end === null ? NOWHERE : end;
+      choice = 'policies';
+      choiceByHand = true;
+      refresh();
+    },
     /* The answer for js/move-money.js, or null with the box saying why. */
     value(quiet = false) {
       otherId = select.value; // the box is the truth, however it was filled in

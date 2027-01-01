@@ -112,7 +112,7 @@ export async function buildDiagnosticReport(now = new Date(), describe = null, f
     return map.get(id);
   };
 
-  const settingKeys = new Set(['monthlyIncome', 'salaryDay', 'keepInBank', 'cycleAwareMonths', 'budgets', 'incomeType', 'salaryNextMonth', 'cashRuleFrom']);
+  const settingKeys = new Set(['monthlyIncome', 'salaryDay', 'keepInBank', 'cycleAwareMonths', 'budgets', 'incomeType', 'salaryNextMonth', 'cashRuleFrom', 'renewalKept']);
   const figures = await computeFreeToSpend(now); // the figure on screen
 
   const importReading = describe ? describe(redact, numberFor) : undefined;
@@ -161,7 +161,9 @@ export async function buildDiagnosticReport(now = new Date(), describe = null, f
       .map((s) => ({
         id: s.id,
         // Budgets are keyed by category id.
-        value: s.id === 'budgets' && s.value ? Object.fromEntries(Object.entries(s.value).map(([k, v]) => [idFor('c', k), v])) : s.value,
+        value: s.id === 'budgets' && s.value ? Object.fromEntries(Object.entries(s.value).map(([k, v]) => [idFor('c', k), v]))
+          // Where the policy money is kept, by the account's stand-in.
+          : s.id === 'renewalKept' && s.value && s.value.accountId ? { ...s.value, accountId: idFor('a', s.value.accountId) } : s.value,
       })),
     categories: categories.map((c) => ({ id: idFor('c', c.id), name: c.name, parentId: idFor('c', c.parentId) })),
     accounts: accounts.map((a) => ({

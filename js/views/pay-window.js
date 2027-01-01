@@ -3,11 +3,13 @@
 
 import { getAll, getSetting, put } from '../db.js';
 import { openSheet, pickOne } from '../mix-sheet.js';
-import { openCostList } from './cost-sheet.js';
-import { moveContext } from './move-fields.js';
+import { openCostList, TOGETHER } from './cost-sheet.js';
+import { moveContext, canPutBy, keptEnd, NOWHERE } from './move-fields.js';
+import { setMove, clearMove } from '../move-money.js';
+import { putWord, policiesWord } from '../put-away.js';
 import { commitmentFor, tagCost, isLiveCommitment, NO_COST } from '../commitments.js';
 import { isLoanAccount, loanCommitment } from '../loans.js';
-import { categoriesFor } from '../business.js';
+import { categoriesFor, isBusinessAccount } from '../business.js';
 import { fitsDirection, learnFromAssignment } from '../merchant-rules.js';
 import { displayName } from './transactions.js';
 import { formatRupees, formatDateNice } from '../format.js';
@@ -25,7 +27,7 @@ export function payWords(t, { costs, categories, accounts, people = [] }) {
   const cost = commitmentFor(t, costs, accounts);
   const person = t.personId ? people.find((p) => p.id === t.personId) : null;
   return {
-    cost: cost ? cost.label || 'A commitment' : '',
+    cost: t.isTransfer ? putWord(t, { commitments: costs }) : cost ? cost.label || 'A commitment' : '',
     category: isSplit(t) ? `Split in ${t.splits.length}` : categories.find((c) => c.id === t.categoryId)?.name || '',
     fixed: t.personId ? (person ? `With ${person.name}` : 'With a person') : t.isReimbursable ? 'Work cost' : '',
   };
@@ -66,6 +68,7 @@ export async function openPayWindow(id) {
           b.firstElementChild.textContent = text;
           b.setAttribute('aria-label', `${b.dataset.k === 'cost' ? 'Cost' : 'Category'}: ${text}`);
           b.classList.toggle('is-empty', !now[b.dataset.k]);
+          if (b.dataset.k === 'category') b.closest('.mxw-f').hidden = Boolean(t.isTransfer); // money moved has no category
         }
       };
       const save = async (word) => {
@@ -76,15 +79,31 @@ export async function openPayWindow(id) {
         note.textContent = word;
         note.hidden = false;
       };
+      // Put by for every policy: money moved to where that money is kept, asked only when that was never said.
+      const forPolicies = async ({ keep }) => {
+        let end = keptEnd(keep, t.accountId);
+        if (end === undefined) {
+          const places = az(accounts.filter((a) => ['bank', 'savings'].includes(a.type) && a.id !== t.accountId && !isBusinessAccount(a)));
+          const to = await pickOne({ title: 'Moved to', rows: [...places.map((a) => ({ value: a.id, label: a.label })), { value: NOWHERE, label: "Somewhere I don't track here" }] });
+          if (!to) return;
+          end = to === NOWHERE ? null : to;
+        }
+        await setMove(t, { otherId: end, putFor: 'policies' });
+        const to = accounts.find((a) => a.id === end)?.label;
+        await save(`Saved. Moved${to ? ` to ${to}` : ''} for ${policiesWord(costs).toLowerCase()}.`);
+      };
       const ask = {
         async cost() {
-          const now = commitmentFor(t, costs, accounts);
+          const now = t.isTransfer ? { id: TOGETHER } : commitmentFor(t, costs, accounts);
+          const ctx = await moveContext(); // read afresh: this window saves as it goes
           const picked = await openCostList({
             commitments: costs, transactions: rows, accounts, none: true, value: now ? now.id : '',
-            figures: (await moveContext()).figures(), // read afresh: this window saves as it goes
+            figures: ctx.figures(), together: canPutBy(account, t.direction),
             payment: { id, amount: t.amount || 0, date: t.date, counts: !t.forNextMonth },
           });
           if (picked === null || picked === (now ? now.id : NO_COST)) return;
+          if (picked === TOGETHER) return forPolicies(ctx);
+          if (t.isTransfer) await clearMove(t); // it was for all the policies until now
           tagCost(t, picked, costs, { categories, accounts });
           await save(picked === NO_COST ? 'Saved. Counted in no cost.' : `Saved. Now counted in ${costs.find((c) => c.id === picked)?.label || 'that cost'}.`);
         },

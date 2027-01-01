@@ -14,7 +14,8 @@ import { refundPairs } from './card-refunds.js';
 import { cashPocket, CASH_GRACE_DAYS, addDaysIso } from './cash.js';
 import { formatRupees } from './format.js';
 import { MIN_DAYS_FOR_PACE, CARRY_SINCE, carries, periodMonth, addDays, dateOf, daysBetweenInclusive, trackCommitments, spendSeries } from './free-to-spend-parts.js';
-import { putAway, isPutAwayMove } from './put-away.js';
+import { putAway, isPutAwayMove, policiesMoved } from './put-away.js';
+import { getKeep, activeKeep } from './renewal-moves.js';
 import { renews } from './calendar.js';
 
 // THE RULE - how much you can spend this month (the 1st to the last day).
@@ -515,7 +516,8 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
   };
   // "Mark paid" on the Summary - for payments the app can't see, like cash or
   // another bank.
-  const markedPaid = (item) => choseFor(item.paidCycles, item);
+  // Moving the money for the policies says the same of them (`putBy`, below).
+  const markedPaid = (item) => choseFor(item.paidCycles, item) || putBy.has(item.id);
   // "Skip this month": you've chosen not to have this expense this period. It
   // comes out of the budget, isn't held back from the bank, and anything you
   // do spend on it anyway counts as ordinary spending.
@@ -525,6 +527,9 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
   const skipped = (item) =>
     choseFor(item.skippedCycles, item) ||
     ((paidBy(item) === 'card' || periodOf(item).kind === 'reset') && (item.skippedCycles || []).some((k) => k < periodOf(item).start && k.slice(0, 7) === today.slice(0, 7)));
+  // The yearly costs whose share for this month was moved to where it is kept. Left to spend is the same either way: the budget holds
+  // their share from the 1st. What it ends is asking for money that has already gone.
+  const putBy = policiesMoved({ transactions, accounts, items: live.filter((i) => paidBy(i) !== 'cash' && !skipped(i)), today, keep: activeKeep(await getKeep(), accounts) });
 
   // --- Extra carried from the period before (9.4) ---------------------------
   // A set-aside that went past its plan starts its next period lower by the extra: Eating out used 6,200 of 5,000 in December, so
@@ -1119,7 +1124,7 @@ export async function computeFreeToSpend(now, { carry = true } = {}) {
   for (const b of budgetItems) {
     b.elsewhere = sum((b.matches || []).filter((m) => returnedIds.has(m.id) || (claimedBy.has(m.id) && claimedBy.get(m.id) !== b.label)));
   }
-  const tracker = trackCommitments(budgetItems, { periodOf, today, markedPaid });
+  const tracker = trackCommitments(budgetItems, { periodOf, today, markedPaid, putBy });
   if (!carry) return { tracker };
   // --- Why a commitment found nothing ------------------------------------
   // "₹0 used" on its own leaves you guessing. Look for the words (or amount)

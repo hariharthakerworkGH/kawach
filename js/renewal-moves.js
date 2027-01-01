@@ -7,6 +7,7 @@
 import { getSetting, setSetting } from './db.js';
 import { toMonthly, frequencyOf } from './frequency.js';
 import { formatRupees } from './format.js';
+import { isPolicyMove, policyMonth, firstMark } from './put-away.js';
 
 export const KEPT_KEY = 'renewalKept'; // { accountId, since } or { self: true, ticks: ['2026-12'], since }
 export const LATER_KEY = 'renewalLater'; // an ISO day: the To do row stays away until it
@@ -68,10 +69,12 @@ export function activeKeep(keep, accounts) {
   return accounts.some((a) => a.id === keep.accountId) ? keep : null;
 }
 
-/* The months from the one the choice was made in up to this one, newest first. Months before the choice are never judged.
+/* The months from the one the choice was made in up to this one, newest first. Months before the choice are never judged; one you marked
+ * paid by hand is listed all the same, because the year's total counts it.
  * status: 'moved' (the slice or more arrived, or was ticked), 'part', 'notyet' (this month, nothing yet), 'missed' (a past month with
- * nothing), 'unticked' (a past month the person has not ticked; said calmly, never as a failure). moved is paise. */
-export function renewalMonths({ keep, transactions, slice, today }) {
+ * nothing), 'unticked' (a past month the person has not ticked; said calmly, never as a failure). moved is paise.
+ * `items` (the yearly costs themselves) lets a month they were marked paid in by hand count as put by, as the year's total does. */
+export function renewalMonths({ keep, transactions, slice, today, items = [] }) {
   if (!keep || !(slice > 0)) return [];
   const now = keyOf(today);
   const out = [];
@@ -81,10 +84,12 @@ export function renewalMonths({ keep, transactions, slice, today }) {
   const said = transactions.some((t) => t.putFor === 'policies');
   if (said) {
     for (const t of transactions) {
-      if (!t.isTransfer || t.direction !== 'debit' || t.date > today || !(t.putFor === 'policies' || (t.addedVia === 'renewal-move' && !t.putFor))) continue;
+      if (!isPolicyMove(t) || t.date > today) continue;
       const k = keyOf(t.date);
-      const cur = byMonth.get(k) || { sum: 0, date: t.date };
-      cur.sum += t.accountId === keep.accountId ? -t.amount : t.amount; // brought back out of it
+      const cur = byMonth.get(k) || { sum: 0, date: t.date, moves: [] };
+      const amount = t.accountId === keep.accountId ? -t.amount : t.amount; // brought back out of it
+      cur.sum += amount;
+      cur.moves.push({ item: t.putItem, amount });
       if (t.date > cur.date) cur.date = t.date;
       byMonth.set(k, cur);
     }
@@ -98,18 +103,23 @@ export function renewalMonths({ keep, transactions, slice, today }) {
       byMonth.set(k, cur);
     }
   }
-  for (let k = now, guard = 0; k >= keep.since && guard < 240; k = stepMonth(k, -1), guard++) {
+  // Under a rupee short is rounding: the screen asks for whole rupees.
+  const whole = (sum) => slice - sum < 100;
+  const from = [keep.since, firstMark(items)].filter(Boolean).sort()[0];
+  for (let k = now, guard = 0; k >= from && guard < 240; k = stepMonth(k, -1), guard++) {
     const here = k === now;
+    const sum = byMonth.get(k)?.sum || 0;
+    const marked = items.length ? policyMonth({ moves: byMonth.get(k)?.moves || [{ amount: sum }], items, key: k }).marked : 0;
+    if (k < keep.since && !marked) continue; // before the choice only a month you marked yourself is shown
     if (keep.self) {
-      // byMove: a move said it, so there is no tick to take back
-      const byMove = (byMonth.get(k)?.sum || 0) >= slice;
+      // byMove: a move, or the costs themselves marked paid, said it, so there is no tick to take back
+      const byMove = whole(sum + marked);
       const ticked = byMove || keep.ticks.includes(k);
       out.push({ key: k, slice, moved: ticked ? slice : 0, date: null, byMove, status: ticked ? 'moved' : here ? 'notyet' : 'unticked' });
       continue;
     }
-    const found = byMonth.get(k);
-    const got = found && found.sum > 0 ? found : { sum: 0, date: null };
-    out.push({ key: k, slice, moved: got.sum, date: got.date, status: got.sum >= slice ? 'moved' : got.sum > 0 ? 'part' : here ? 'notyet' : 'missed' });
+    const got = Math.max(0, sum + marked);
+    out.push({ key: k, slice, moved: got, marked, date: sum > 0 ? byMonth.get(k).date : null, status: whole(got) ? 'moved' : got > 0 ? 'part' : here ? 'notyet' : 'missed' });
   }
   return out;
 }

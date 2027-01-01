@@ -15,7 +15,11 @@
 //   - Money brought back lowers what was put away in its own month, and never raises Left in a later one.
 import { spendsFrom } from './transfers.js';
 import { monthsOn, nextRenewal, renews, RENEWAL_MONTHS } from './calendar.js';
-import { frequencyOf } from './frequency.js';
+import { frequencyOf, toMonthly } from './frequency.js';
+
+// Under a rupee is rounding: screens show whole rupees, and moving exactly what they ask for has to be enough.
+const RUPEE = 100;
+const enough = (have, need) => need - have < RUPEE;
 
 const keyOf = (iso) => String(iso).slice(0, 7);
 const nextKey = (key) => {
@@ -31,13 +35,15 @@ export const hasPurpose = (from, to) => (spendsFrom(from) && keepsAside(to)) || 
 
 /* A move put away for the policies, savings or a goal. One for a cost is that cost's own payment, not this. */
 export const isPutAwayMove = (t) => Boolean(t && t.isTransfer && t.direction === 'debit' && t.putFor && t.putFor !== 'cost');
+/* One put away for the policies. "Move it" on Plan did that before 9.3 too, when a move could not yet say what it was for. */
+export const isPolicyMove = (t) => Boolean(t && t.isTransfer && t.direction === 'debit' && (t.putFor === 'policies' || (t.addedVia === 'renewal-move' && !t.putFor)));
 
 // Every put-away move as { t, amount }: more than nothing when it went away, less when it came back.
-function signed(transactions, accounts, today) {
+function signed(transactions, accounts, today, which = isPutAwayMove) {
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const out = [];
   for (const t of transactions) {
-    if (!isPutAwayMove(t) || t.date > today) continue;
+    if (!which(t) || t.date > today) continue;
     const from = byId.get(t.accountId);
     if (spendsFrom(from)) out.push({ t, amount: t.amount });
     else if (keepsAside(from)) out.push({ t, amount: -t.amount });
@@ -66,7 +72,8 @@ function walk(rows, held, month) {
     if (over !== extra) now.days.push({ id: r.t.id, date: r.t.date, amount: over - extra });
     extra = over;
   }
-  return { ...now, put: Math.max(0, now.put), left: Math.max(0, held - Math.max(0, now.put)), extra, short: behind, ahead };
+  const put = Math.max(0, now.put);
+  return { ...now, put, left: enough(put, held) ? 0 : held - put, extra, short: behind, ahead };
 }
 
 /* Both pots for the month `today` is in. held: { policies, saved } in paise, what Plan takes out for each.
@@ -98,14 +105,90 @@ function premiumsSince(item, since, today) {
   return out;
 }
 
+// The month's share of one yearly cost: what the budget holds back for it.
+const shareOf = (item) => toMonthly(item.amount, frequencyOf(item));
+// "Mark paid" on a yearly cost says its share for that month is put by. Someone who keeps the money where Kawach cannot see ticks the
+// whole month instead (`renewalKept`, js/renewal-moves.js), which says it of all of them.
+const markedIn = (item, key, keep) => (item.paidCycles || []).some((k) => keyOf(k) === key) || Boolean(keep && keep.self && (keep.ticks || []).includes(key));
+
+/* The first month any of them was marked paid by hand, or undefined. */
+export const firstMark = (items) => items.filter(renews).flatMap((i) => i.paidCycles || []).map(keyOf).sort()[0];
+
+/* The paid marks worth keeping. A monthly cost needs only its last year; a yearly one is added up for as long as it is saved for, and
+ * dropping its oldest mark would lower what is saved. */
+export const keptMarks = (keys, item) => [...new Set(keys)].sort().slice(-(renews(item) ? 120 : 12));
+
+/* One month of the policies, from its moves as { item, amount } (`item` is the one it was for, or nothing when it was for all of them):
+ *   own     Map of id to what was moved for that one alone
+ *   shared  what was moved for all of them
+ *   marks   Map of id to what "Mark paid" adds. A mark only fills what no move covers, and the month never goes past its share by marks
+ *           alone: moving the money and then marking the costs too is one month's money, not two. */
+export function policyMonth({ moves, items, key, keep = null }) {
+  const own = new Map(items.map((i) => [i.id, 0]));
+  let shared = 0;
+  for (const m of moves) {
+    if (own.has(m.item)) own.set(m.item, own.get(m.item) + m.amount);
+    else shared += m.amount;
+  }
+  const gap = (i) => Math.max(0, shareOf(i) - Math.max(0, own.get(i.id)));
+  let room = items.reduce((s, i) => s + gap(i), 0) - Math.max(0, shared);
+  const marks = new Map();
+  for (const i of items) {
+    const more = markedIn(i, key, keep) ? Math.min(gap(i), Math.max(0, room)) : 0;
+    if (more > 0) marks.set(i.id, more);
+    room -= more;
+  }
+  return { own, shared, marks, marked: [...marks.values()].reduce((s, v) => s + v, 0) };
+}
+
+/* The yearly costs whose share for this month is already put by, by a move you said was for them: moving the money IS paying the month,
+ * so Plan ticks them without being asked (9.8.1). Map of id to { date, accountId }, where it went and when. A move for one of them
+ * ticks that one; money for all of them ticks all of them, or, when it is less than they need, the ones due first. */
+export function policiesMoved({ transactions, accounts, items, today, keep = null }) {
+  const out = new Map();
+  const key = keyOf(today);
+  const saving = items.filter(renews);
+  const rows = signed(transactions, accounts, today, isPolicyMove).filter((r) => keyOf(r.t.date) === key);
+  const last = (list) => {
+    const r = list.filter((x) => x.amount > 0).pop();
+    return r ? { date: r.t.date, accountId: r.t.movedTo || null } : null;
+  };
+  const { own, shared } = policyMonth({ moves: rows.map((r) => ({ item: r.t.putItem, amount: r.amount })), items: saving, key });
+  for (const i of saving) if (own.get(i.id) > 0 && enough(own.get(i.id), shareOf(i))) out.set(i.id, last(rows.filter((r) => r.t.putItem === i.id)));
+  const all = last(rows.filter((r) => !own.has(r.t.putItem)));
+  const need = (i) => shareOf(i) - Math.max(0, own.get(i.id));
+  let rest = saving.filter((i) => !out.has(i.id));
+  if (all && shared > 0) {
+    if (!enough(shared, rest.reduce((s, i) => s + need(i), 0))) rest = rest.filter((i) => !markedIn(i, key, null)); // one marked by hand needs none of it
+    let free = shared;
+    for (const i of rest.sort((a, b) => (nextRenewal(a, today) || '9999').localeCompare(nextRenewal(b, today) || '9999') || String(a.label).localeCompare(String(b.label)))) {
+      if (!enough(free, need(i))) break;
+      out.set(i.id, all);
+      free -= need(i);
+    }
+  }
+  // Kept where Kawach cannot see it: the month's own tick says the same.
+  if (keep && keep.self && (keep.ticks || []).includes(key)) for (const i of saving) if (!out.has(i.id)) out.set(i.id, { date: null, accountId: null });
+  return out;
+}
+
 /* What is saved towards the policies and still there: everything put away for them, less the premiums paid out of it. A premium that left
  * an account you spend from, or a card, was not paid out of it. Each policy gets what was put away for it alone, then the policy due
- * first is filled first. null before the first move that says so. Paise throughout. */
-export function policyPot({ transactions, accounts, items, today }) {
+ * first is filled first. A month you marked paid by hand counts too, whenever it was, once a move or `keep` says the money is really
+ * put somewhere. null when nothing says anything was saved. Paise throughout. */
+export function policyPot({ transactions, accounts, items, today, keep = null }) {
   const saving = items.filter(renews);
-  const rows = signed(transactions, accounts, today).filter((r) => r.t.putFor === 'policies');
-  if (!saving.length || !rows.length) return null;
-  const since = rows[0].t.date;
+  const rows = signed(transactions, accounts, today, isPolicyMove);
+  if (!saving.length) return null;
+  const month = keyOf(today);
+  const first = [rows[0] && keyOf(rows[0].t.date), keep && keep.since, (rows.length || keep) && firstMark(saving)].filter(Boolean).sort()[0];
+  const marks = [];
+  for (let key = first, guard = 0; key && key <= month && guard < 600; key = nextKey(key), guard += 1) {
+    const moves = rows.filter((r) => keyOf(r.t.date) === key).map((r) => ({ item: r.t.putItem, amount: r.amount }));
+    for (const [id, amount] of policyMonth({ moves, items: saving, key, keep }).marks) marks.push({ key, id, amount });
+  }
+  if (!rows.length && !marks.length) return null;
+  const since = [rows[0] && rows[0].t.date, marks[0] && `${marks[0].key}-01`].filter(Boolean).sort()[0];
   const spend = new Set(accounts.filter((a) => spendsFrom(a) || a.type === 'card').map((a) => a.id));
   const paidElsewhere = (p) => transactions.some((t) => spend.has(t.accountId) && t.direction === 'debit' && !t.isTransfer && t.amount === p.amount && near(t.date, p.date, 5));
   const own = new Map(saving.map((i) => [i.id, 0]));
@@ -114,6 +197,7 @@ export function policyPot({ transactions, accounts, items, today }) {
     if (own.has(r.t.putItem)) own.set(r.t.putItem, own.get(r.t.putItem) + r.amount);
     else shared += r.amount;
   }
+  for (const m of marks) own.set(m.id, own.get(m.id) + m.amount);
   for (const item of saving) {
     for (const p of premiumsSince(item, since, today)) {
       if (paidElsewhere(p)) continue;

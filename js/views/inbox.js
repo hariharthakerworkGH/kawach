@@ -18,7 +18,7 @@ import { redraw } from '../redraw.js';
 import { escapeHtml, escapeAttr, invalidField, slidingPill } from '../ui.js';
 import { MAX_PAISE, paiseFrom } from '../records.js';
 import { icon } from '../icons.js';
-import { moveContext, mountMove } from './move-fields.js';
+import { moveContext, mountMove, canPutBy } from './move-fields.js';
 import { costBox } from './cost-sheet.js';
 import { askWhichCosts, saidLine } from './payback-sheet.js';
 import { displayName } from './transactions.js';
@@ -281,6 +281,14 @@ function moveFormOf(card) {
   return moveForms.get(host);
 }
 
+// "All policies" is offered for a payment that can be a move: not a card's bill, nor cash from a machine (the same rule as syncOther).
+function mayPutBy(card) {
+  const draft = drafts.find((x) => x.item.id === card.dataset.id);
+  const direction = card.querySelector('.al-direction .dir-btn.active')?.dataset.dir || draft?.parsed.direction;
+  const account = context.accounts.find((a) => a.id === card.querySelector('.al-account').value);
+  return Boolean(context.moves && card.querySelector('.al-transfer') && canPutBy(account, direction) && !card.querySelector('.al-pays-card')?.value && draft?.parsed.kind !== 'atm-withdrawal');
+}
+
 // Shows the "other end" question when the alert is a move of money, and says which way it ran.
 function syncOther(card) {
   const wrap = card.querySelector('.al-other-wrap');
@@ -519,6 +527,12 @@ function wire(root, container) {
       transactions: context.transactions,
       accounts: context.accounts,
       figures: context.moves && context.moves.figures(),
+      onTogether: mayPutBy(card) ? () => {
+        const box = card.querySelector('.al-transfer');
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        moveFormOf(card).setPolicies();
+      } : null,
       payment: {
         // the amount has a box of its own only when the message was partly read
         amount: card.querySelector('.al-amount') ? paiseFrom(card.querySelector('.al-amount').value) || 0 : read,

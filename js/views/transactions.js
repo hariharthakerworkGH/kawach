@@ -34,7 +34,7 @@ import { inOutBars, cashRiver } from '../charts.js';
 import { escapeHtml, escapeAttr, emptyState, monthSwap, foldAway, takeFresh, washRow, slidingPill } from '../ui.js';
 import { putWord } from '../put-away.js';
 import { setMove, clearMove, followHalf, removeWithHalf, otherEnd, debitHalf, otherHalfOf, isWrittenHalf } from '../move-money.js';
-import { moveContext, mountMove, NOWHERE } from './move-fields.js';
+import { moveContext, mountMove, canPutBy, keptEnd, NOWHERE } from './move-fields.js';
 import { choiceOf, costBox } from './cost-sheet.js';
 import { askWhichCosts, saidLine, markPayback } from './payback-sheet.js';
 import { getGoals } from '../goals.js';
@@ -569,14 +569,32 @@ function wireCost(container) {
   const id = select.closest('.hist-row').dataset.id;
   costBox(select, cache.commitments, async () => {
     const t = cache.transactions.find((x) => x.id === id) || {};
+    const ctx = await moveContext(); // read afresh: this screen's edits save as they are made
     return {
       commitments: cache.commitments,
       transactions: cache.transactions,
       accounts: cache.accounts,
-      figures: (await moveContext()).figures(), // read afresh: this screen's edits save as they are made
+      figures: ctx.figures(),
+      onTogether: canMove(t) && canPutBy(cache.accounts.find((a) => a.id === t.accountId), t.direction) ? () => putByForPolicies(t, ctx.keep, container) : null,
       payment: { id, amount: t.amount || 0, date: t.date, counts: !t.isReimbursable && !t.forNextMonth },
     };
   });
+}
+
+// "All policies" in the cost list: saved at once as money moved for them when it is known where that money is kept, else "Moved to" is asked.
+let forPolicies = null;
+async function putByForPolicies(t, keep, container) {
+  const end = keptEnd(keep, t.accountId);
+  if (end === undefined) {
+    forPolicies = t.id;
+    moveDraft = t.id;
+    splitDraft = null;
+    return swapRows(container, t.id);
+  }
+  // The open payment says where it went and what for, and "Counts as spending" under it takes it back: a toast would only cover them.
+  await setMove(t, { otherId: end, putFor: 'policies' });
+  await reread();
+  renderList(container);
 }
 
 // Puts the two questions into the open payment, filled in with what is saved.
@@ -598,6 +616,8 @@ async function wireMove(container) {
     // Like every other field of the panel, an answer keeps itself as it is given.
     onPick: () => { moveSaving = moveSaving.catch(() => {}).then(() => keepMove(t.id, container)); },
   });
+  if (forPolicies === id && !t.isTransfer) moveForm.setPolicies();
+  forPolicies = null;
 }
 
 // Writes the answer of the open payment. `quiet`: not answered yet is not a mistake.

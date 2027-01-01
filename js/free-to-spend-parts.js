@@ -38,7 +38,8 @@ export function planOn(item, iso) {
 // Each commitment this cycle ----------------------------------------------------------------------------------
 // Paid in one go (EMI, rent): paid or still due. Spread through the cycle (Tiffin, Rapido, ATM cash): how much of it
 // is used, and whether the pace so far takes it over the planned amount by the statement day.
-export function trackCommitments(budgetItems, { periodOf, today, markedPaid }) {
+// `putBy`: the yearly costs whose share for this month was moved to where it is kept (js/put-away.js policiesMoved).
+export function trackCommitments(budgetItems, { periodOf, today, markedPaid, putBy = new Map() }) {
   return budgetItems.map((b) => {
     const variable = Boolean(b.item.spread) || frequencyOf(b.item) !== 'monthly';
     const p = periodOf(b.item);
@@ -73,7 +74,9 @@ export function trackCommitments(budgetItems, { periodOf, today, markedPaid }) {
       room,
       extra,
       nextMonth: extra && p.end >= CARRY_SINCE ? shiftMonth(periodMonth(p.start), 1) : null,
+      // By hand, or because its money was moved; `moved` says which, and where to, as there is no mark to take back then.
       marked: markedPaid(b.item),
+      moved: putBy.get(b.item.id) || null,
       // A loan's EMI is set up on the loan account, not on Plan.
       kind: b.item.source === 'loan' ? 'loan' : 'fixed',
       // Mark paid and Skip are saved against this key.

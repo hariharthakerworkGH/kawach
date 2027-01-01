@@ -14,6 +14,21 @@ import { holdFocus } from './overlay.js';
 
 const NOTES = [
   {
+    version: '9.8.1',
+    items: [
+      {
+        icon: 'card',
+        title: "All policies in one tap",
+        text: "Pick \"All policies\" as the cost of a payment and it is saved as money put away for them. Plan marks them paid by itself.",
+      },
+      {
+        icon: 'history',
+        title: "Saved for the year keeps up",
+        text: "It now counts policies you marked paid yourself as well as money you moved, once each month.",
+      },
+    ],
+  },
+  {
     version: '9.8',
     items: [
       {

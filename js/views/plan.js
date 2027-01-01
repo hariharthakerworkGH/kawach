@@ -24,7 +24,7 @@ import { RENEWAL_MONTHS, renews, nextRenewal, renewalsAhead } from '../calendar.
 import { renewalPlan } from '../renewal-plan.js';
 import { monthlySlice, shownSlices, activeKeep, getKeep, chooseAccount, chooseSelf, tickMonth, renewalMonths, renewalNudge, nudgeWords, monthShort } from '../renewal-moves.js';
 import { openMoveSheet } from './renewal-move.js';
-import { policyPot, withPot, INSURANCE } from '../put-away.js';
+import { policyPot, withPot, keptMarks, INSURANCE } from '../put-away.js';
 import { getGoals, saveGoals, goalProgress, GOAL_IDEAS, countsInCushion } from '../goals.js';
 import { committedBar, radialMeter } from '../charts.js';
 import { categoryIcon } from '../category-icons.js';
@@ -124,14 +124,14 @@ export async function render(container) {
   const renewalItems = fixed.filter((f) => renews(f));
   const slices = shownSlices(renewalItems);
   const keepSaved = inBusiness ? null : activeKeep(await getKeep(), accounts);
-  const keepMonths = renewalMonths({ keep: keepSaved, transactions, slice: monthlySlice(renewalItems), today: todayIso });
+  const keepMonths = renewalMonths({ keep: keepSaved, transactions, slice: monthlySlice(renewalItems), today: todayIso, items: renewalItems });
   const moves = {
     keep: keepSaved,
     keepName: keepSaved && !keepSaved.self ? (accounts.find((a) => a.id === keepSaved.accountId) || {}).label : '',
     months: keepMonths,
     nudge: renewalNudge({ keep: keepSaved, months: keepMonths, accounts }),
-    // 9.3 S1: what is saved for them all, once a move has said it was for them (js/put-away.js)
-    pot: inBusiness ? null : policyPot({ transactions, accounts, items: renewalItems, today: todayIso }),
+    // 9.3 S1: what is saved for them all, once a move or a mark has said so (js/put-away.js)
+    pot: inBusiness ? null : policyPot({ transactions, accounts, items: renewalItems, today: todayIso, keep: keepSaved }),
     // where it can be kept: your savings accounts, A to Z
     places: az(laneAccounts.filter((a) => a.type === 'savings' || (a.type === 'bank' && a.spending === false)), 'label'),
   };
@@ -708,7 +708,12 @@ export async function render(container) {
     const sheet = document.createElement('div');
     sheet.id = 'month-sheet';
     sheet.className = 'k';
-    const state = t.status === 'skipped' ? 'Skipped this month: not in the budget' : t.status === 'late' ? 'Not seen yet. If it was paid another way, mark it paid' : t.status === 'paid' ? (t.marked ? 'Marked paid' : 'Paid') : t.status === 'part' ? `Part paid, ${formatRupees(t.left)} to go` : t.setAside ? asideText(t) : 'Still to pay';
+    // Ticked by the move itself: to take it back, change or delete that move in History.
+    const movedWords = ({ date, accountId }) => {
+      const to = accounts.find((a) => a.id === accountId)?.label;
+      return date ? `Moved${to ? ` to ${escapeHtml(to)}` : ''} on ${formatDateNice(date)}` : 'Put by this month';
+    };
+    const state = t.status === 'skipped' ? 'Skipped this month: not in the budget' : t.status === 'late' ? 'Not seen yet. If it was paid another way, mark it paid' : t.status === 'paid' ? (t.moved ? movedWords(t.moved) : t.marked ? 'Marked paid' : 'Paid') : t.status === 'part' ? `Part paid, ${formatRupees(t.left)} to go` : t.setAside ? asideText(t) : 'Still to pay';
     // A set-aside that starts lower because the period before went past its plan (9.4, page 9.20 K1): the sum, and one button that lets it go.
     const into = t.carriedFrom ? monthWord(shiftMonth(t.carriedFrom, 1)) : '';
     const sum = (label, value, total) => `<div class="month-carry__row${total ? ' is-total' : ''}"><span>${label}</span><b>${value}</b></div>`;
@@ -736,7 +741,7 @@ export async function render(container) {
         ${lastHtml}
         <div class="k-rows">
           ${t.letGo && t.status !== 'skipped' ? btn('month-carry-back', `Take off ${monthWord(t.carriedFrom)}'s ${formatRupees(t.letGo)}`, `${into} started whole`) : ''}
-          ${own && t.status !== 'skipped' ? (t.marked ? btn('month-unpaid', 'Back to unpaid', 'You had marked it paid') : t.status === 'paid' ? '' : btn('month-paid', 'Mark paid', 'Paid in cash or elsewhere')) : ''}
+          ${own && t.status !== 'skipped' && !t.moved ? (t.marked ? btn('month-unpaid', 'Back to unpaid', 'You had marked it paid') : t.status === 'paid' ? '' : btn('month-paid', 'Mark paid', 'Paid in cash or elsewhere')) : ''}
           ${own ? (t.status === 'skipped' ? btn('month-unskip', 'Count it again', 'Back in this month') : btn('month-skip', 'Skip this month', 'Out of this month’s budget')) : ''}
           ${btn('month-see', 'See its payments', 'In History')}
           ${own ? btn('month-edit', 'Edit', 'Amount, day or what it matches') : ''}
@@ -761,7 +766,7 @@ export async function render(container) {
       if (on) set.add(t.cycleKey);
       else set.delete(t.cycleKey);
       const kept = !on && field === 'skippedCycles' ? clearSkip([...set], t.cycleKey) : [...set];
-      await put('recurring', { ...item, [field]: kept.sort().slice(-12) });
+      await put('recurring', { ...item, [field]: field === 'paidCycles' ? keptMarks(kept, item) : kept.sort().slice(-12) });
       showToast(message(item.label));
       close();
       redraw(container, () => render(container));
@@ -811,7 +816,7 @@ export async function render(container) {
     await paidOut(container, e.detail.id);
     const set = new Set(item.paidCycles || []);
     set.add(t.cycleKey);
-    await put('recurring', { ...item, paidCycles: [...set].sort().slice(-12) });
+    await put('recurring', { ...item, paidCycles: keptMarks(set, item) });
     showToast(`${item.label} marked paid`);
     redraw(container, () => render(container));
   };
@@ -1255,6 +1260,10 @@ function renewalKeep({ keep, months, places, keepName }) {
       st = m.status === 'moved'
         ? `<button type="button" class="renewal-tick st y" data-key="${m.key}" data-on="0" aria-label="Untick ${monthShort(m.key)}">done ✓</button>`
         : `<button type="button" class="renewal-tick st" data-key="${m.key}" data-on="1">Tick it</button>`;
+    } else if (m.status === 'moved' && m.marked && !m.date) {
+      // No move that month: you marked them paid yourself.
+      sub = `${formatRupees(m.moved)} marked paid`;
+      st = '<span class="st y">paid ✓</span>';
     } else if (m.status === 'moved') {
       sub = `${formatRupees(m.moved)}${now ? '' : ' moved'}${when(m)}`;
       st = '<span class="st y">moved ✓</span>';

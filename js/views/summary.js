@@ -39,6 +39,7 @@ import { installCard, wireInstallCard } from '../install.js';
 import { backupStatus } from '../drive.js';
 import { incomeWords, isVariableIncome, businesses, activeSpace, setCurrentSpace, accountInSpace, commitmentInSpace, businessSpace, businessRunway } from '../business.js';
 import { taxDates, renews, renewalsAhead, renewalAfter } from '../calendar.js';
+import { keptMarks } from '../put-away.js';
 import { isPolicy, markPaid } from '../policies.js';
 import { settleBills } from '../bills.js';
 import { escapeHtml, escapeAttr, sectionHead, pill, panel, arrivalNow, monthSwap } from '../ui.js';
@@ -580,7 +581,7 @@ async function renderDashboard(container) {
     if (on) cycles.add(key);
     else cycles.delete(key);
     const kept = !on && field === 'skippedCycles' ? clearSkip([...cycles], key) : [...cycles];
-    await put('recurring', { ...item, [field]: kept.sort().slice(-12) });
+    await put('recurring', { ...item, [field]: field === 'paidCycles' ? keptMarks(kept, item) : kept.sort().slice(-12) });
     showToast(message(item.label));
     redraw(container, () => renderDashboard(container));
   };
@@ -1452,7 +1453,7 @@ function commitmentPill(t) {
   if (t.status === 'due') return { text: `Due ${formatDateNice(t.due)}`, tone: '' };
   if (t.status === 'part') return { text: `${formatRupees(t.left)} to go`, tone: '' };
   if (t.status === 'untracked') return { text: 'Not tracked', tone: '' };
-  if (t.status === 'paid') return { text: t.marked && !t.used ? 'Marked paid' : 'Paid', tone: 'ok' };
+  if (t.status === 'paid') return { text: t.moved ? 'Moved' : t.marked && !t.used ? 'Marked paid' : 'Paid', tone: 'ok' };
   if (t.status === 'skipped') return { text: 'Skipped', tone: '' };
   return { text: `${formatRupees(Math.max(0, t.left))} left`, tone: '' };
 }
@@ -1465,6 +1466,8 @@ function commitmentRow(t) {
   const unpaid = !['paid', 'over', 'skipped'].includes(t.status) && t.kind !== 'loan';
   const buttons = t.skipped
     ? `<button type="button" class="btn-tiny commitment-unskip" data-id="${t.id}" data-key="${t.cycleKey}">Undo skip</button>`
+    : t.moved
+      ? '' // ticked by a move: that move is what to change
     : t.marked
       ? `<button type="button" class="btn-tiny commitment-unmark" data-id="${t.id}" data-key="${t.cycleKey}">Undo mark paid</button>`
       : unpaid
@@ -1717,7 +1720,8 @@ async function renderAttention(container, transactions, fts = null) {
     const todayIso = isoLocal(new Date());
     const keep = activeKeep(await getKeep(), accounts);
     if (keep && !keep.self) {
-      const months = renewalMonths({ keep, transactions, slice: monthlySlice(recurring.filter((r) => isLiveCommitment(r) && renews(r))), today: todayIso });
+      const yearly = recurring.filter((r) => isLiveCommitment(r) && renews(r));
+      const months = renewalMonths({ keep, transactions, slice: monthlySlice(yearly), today: todayIso, items: yearly });
       const n = renewalNudge({ keep, months, accounts });
       if (showOnSummary(n, todayIso, await getLater())) {
         renewNudge = n;

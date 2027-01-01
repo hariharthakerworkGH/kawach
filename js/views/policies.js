@@ -10,7 +10,7 @@ import { askConfirm } from '../dialog.js';
 import { showToast } from '../toast.js';
 import { escapeHtml, escapeAttr, sectionHead } from '../ui.js';
 import { KINDS, PREMIUM_EVERY, isPolicy, kindOf, kindLabel, policyDue, policyState, stateLine, stateParts, stateNote, markPaid, fyOf, paidInYear, yearlyPremium, maturitiesAhead, buildPolicy, familySummary, graceDays } from '../policies.js';
-import { shownSlices } from '../renewal-moves.js';
+import { shownSlices, getKeep, activeKeep } from '../renewal-moves.js';
 import { renews } from '../calendar.js';
 import { policyPot, withPot } from '../put-away.js';
 
@@ -205,7 +205,7 @@ export async function render(container, params) {
   // The month's lines as Plan shows them, worked out over the same renewals, so one policy never reads two figures.
   const yearly = recurring.filter((r) => isLiveCommitment(r) && inLane(r) && renews(r));
   const slices = shownSlices(yearly);
-  const pot = item && space === 'home' ? policyPot({ transactions: await getAll('transactions'), accounts, items: yearly, today }) : null;
+  const pot = item && space === 'home' ? policyPot({ transactions: await getAll('transactions'), accounts, items: yearly, today, keep: activeKeep(await getKeep(), accounts) }) : null;
   container.innerHTML = `<div class="pol">${mode === 'detail' ? detailHtml(item, today, slices.get(item.id), pot) :mode === 'form' ? formHtml(item, accounts, space === 'home') : mixList(policies, today)}</div>`;
 
   container.querySelectorAll('.pol-row').forEach((btn) => {

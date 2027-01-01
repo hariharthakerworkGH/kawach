@@ -113,12 +113,18 @@ export function costRows({ commitments, transactions = [], accounts = [], tracke
 
 /* Opens the list for one payment. Resolves with a commitment's id, '' for "App decides", or null when it is closed without a choice.
  *   figures   a promise of computeFreeToSpend(), or null; value: the id chosen now
- *   none      the second row says "No cost" and gives NO_COST: the small window on Summary shows what a payment counts in, not who chose it */
-export async function openCostList({ commitments, transactions, accounts, figures = null, value = '', payment = {}, none = false }) {
+ *   none      the second row says "No cost" and gives NO_COST: the small window on Summary shows what a payment counts in, not who chose it
+ *   together  one row for every policy at once (9.8.1). It gives TOGETHER, and the caller saves the payment as money moved for them all:
+ *             no one policy can hold it, and what is put by for them is counted from moves (js/put-away.js) */
+export const TOGETHER = 'policies';
+export async function openCostList({ commitments, transactions, accounts, figures = null, value = '', payment = {}, none = false, together = false }) {
   const f = await Promise.resolve(figures).catch(() => null);
   const today = isoLocal(new Date());
   const rows = costRows({ commitments, transactions, accounts, tracker: f && f.tracker, payment, today });
-  const every = [...rows.aside, ...rows.due, ...rows.paid, ...rows.yearly, ...rows.skipped];
+  const costs = [...rows.aside, ...rows.due, ...rows.paid, ...rows.yearly, ...rows.skipped];
+  const yearlyOnes = commitments.filter(renews);
+  const all = together && yearlyOnes.length > 1 ? [{ id: TOGETHER, label: policiesWord(commitments), group: 'together', end: `${formatRupees(monthlySlice(yearlyOnes))} a month` }] : [];
+  const every = [...costs, ...all];
   // `alone`: away from the line that says what the figures are, so the figure says it itself.
   const figure = (r, alone) => {
     if (r.end !== undefined) return r.group === 'paid' && alone ? 'paid' : esc(r.end);
@@ -144,20 +150,20 @@ export async function openCostList({ commitments, transactions, accounts, figure
   const unit = rows.after ? `after ${formatRupees(amount)}` : f ? 'left now' : '';
   const more = paid.length + yearly.length + skipped.length;
   const whole = `${aside.length ? label(rows.used ? 'Most used' : 'Set aside', unit) : due.length ? label('To pay') : ''}
-      ${list([...aside, ...due].map((r) => line(r)).join(''))}
+      ${list([...aside, ...due, ...all.filter((r) => r !== now)].map((r) => line(r)).join(''))}
       ${more
         ? `<details class="cl-more"><summary class="mxq-frow"><span class="mx-lnm">${more} more</span><i class="mxq-chev" aria-hidden="true"></i></summary>
         ${paid.length ? label(`Paid for ${month(today)}`) + list(paid.map((r) => line(r)).join('')) : ''}
         ${yearly.length ? label('Yearly') + list(yearly.map((r) => line(r)).join('')) : ''}
         ${skipped.length ? label('Skipped') + list(skipped.map((r) => line(r)).join('')) : ''}</details>`
         : ''}`;
-  const search = every.length >= SEARCH_FROM;
+  const search = costs.length >= SEARCH_FROM;
   const title = amount > 0 ? `Cost for ${formatRupees(amount)}` : 'Cost';
   return openSheet({
     title,
     headLabel: 'Close',
     body: `<div class="cs cl" role="radiogroup" aria-label="${esc(title)}">
-      ${search ? `<input type="search" class="cl-find" placeholder="Search ${every.length} costs" aria-label="Search ${every.length} costs" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">` : ''}
+      ${search ? `<input type="search" class="cl-find" placeholder="Search ${costs.length} costs" aria-label="Search ${costs.length} costs" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">` : ''}
       ${list(chosen + app, 'cl-top')}
       <div class="cl-body">${whole}</div>
     </div>`,
@@ -208,7 +214,8 @@ export function costBox(select, commitments, ask) {
   wireCostButton(button, select, ask);
 }
 
-/* The button's tap: one list at a time, and the choice goes through the drop-down's own "change". */
+/* The button's tap: one list at a time, and the choice goes through the drop-down's own "change". `onTogether` from `ask`, when this payment
+ * can be money moved for every policy, offers that row and is called when it is picked. */
 export function wireCostButton(button, select, ask) {
   let busy = false;
   button.addEventListener('click', async (e) => {
@@ -216,7 +223,9 @@ export function wireCostButton(button, select, ask) {
     if (busy) return;
     busy = true;
     try {
-      const picked = await openCostList({ value: select.value, ...(await ask()) });
+      const { onTogether = null, ...asked } = await ask();
+      const picked = await openCostList({ value: select.value, ...asked, together: Boolean(onTogether) });
+      if (picked === TOGETHER && button.isConnected) return void (await onTogether());
       if (picked === null || !button.isConnected || picked === select.value) return;
       select.value = picked;
       select.dispatchEvent(new Event('change', { bubbles: true }));

@@ -23,7 +23,7 @@ import { bestCardFor } from '../rewards.js';
 import { mixAdd } from '../mix-money.js';
 import { saveAlert, pendingCount, pendingAlerts, addToInbox, dismissAlert, alreadySaved } from '../alert-inbox.js';
 import { isDemo } from '../demo-flag.js';
-import { moveContext, mountMove } from './move-fields.js';
+import { moveContext, mountMove, canPutBy } from './move-fields.js';
 import { wireCostButton } from './cost-sheet.js';
 import { setMove } from '../move-money.js';
 import { isLoanAccount, loanCommitment } from '../loans.js';
@@ -999,6 +999,12 @@ export async function render(container, params = {}) {
       transactions: moveCtx.transactions,
       accounts,
       figures: moveCtx.figures(),
+      onTogether: canPutBy(accounts.find((a) => a.id === container.querySelector('#add-account').value), direction)
+        ? () => {
+            setMoved(true);
+            moveForm.setPolicies();
+          }
+        : null,
       payment: {
         amount: paiseFrom(amountInput.value) || 0,
         date: dateInput.value || today,
